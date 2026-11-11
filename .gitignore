@@ -6,3 +6,4 @@ dist/
 .remember/
 .playwright-mcp/
 .vercel
+.claude/settings.local.json
