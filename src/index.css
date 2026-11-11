@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/*
+ * Moment design tokens (style guide).
+ * Every color, font, radius and shadow used by the app is defined here,
+ * and /styles renders one example of each.
+ */
+@theme {
+  /* Fonts */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+
+  /* Core palette */
+  --color-canvas: #f8f7f4;      /* page background */
+  --color-surface: #ffffff;     /* cards, trays */
+  --color-ink: #252525;         /* primary text */
+  --color-ink-muted: #5a5a5a;   /* secondary text, >= 4.5:1 on canvas */
+  --color-line: #e4e1da;        /* borders, graph edges */
+
+  --color-lavender: #a99bef;    /* primary action fill, pending state */
+  --color-lavender-soft: #ece8fc;
+  --color-lavender-ink: #4f3fb0; /* lavender used as text (AA) */
+
+  --color-sage: #a8c9b0;        /* accepted connection fill */
+  --color-sage-soft: #e6f0e8;
+  --color-sage-ink: #35603f;    /* sage used as text (AA) */
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+
+  /* Interest accents (rings, tags, graph components) */
+  --color-books: #7a5fa8;
+  --color-coffee: #b5643c;
+  --color-food: #6b7a2c;
+  --color-music: #2f7f86;
+  --color-art: #c9566b;
+
+  /* Shape */
+  --radius-card: 16px;
+  --shadow-soft: 0 1px 2px rgb(37 37 37 / 0.06), 0 2px 8px rgb(37 37 37 / 0.05);
+  --shadow-lift: 0 4px 16px rgb(37 37 37 / 0.10);
+}
+
+html {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* Minimum readable size on phones */
+@media (max-width: 767px) {
+  body {
+    font-size: 16px;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-lavender-ink);
+  outline-offset: 2px;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.edge-pending {
+  animation: dash 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-pending {
+    animation: none;
+  }
+}
