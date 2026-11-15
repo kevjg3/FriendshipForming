@@ -308,6 +308,49 @@ Schema: see entity list in **Implementation brief v2 reconciliation**; add table
 6. **Real-time collaboration and group connections.** Two devices can send and accept connections, including group invites. When one user adds a moment or edits the plan, the other device updates within 2 seconds.
 7. **Shared planning and chat.** Connected users can build and edit the same plan (stops, locations, times) and message each other. Messages show up within ~1 second, and plans and chat persist after refresh.
 
+## Build bar — assignment minimums (from "Coding your prototype", 11/11)
+These are the grading gates for the 12/3 TA demo; every build decision checks against them.
+- **Full narrative, start to finish:** discover moment → shared interests → connect → shared space → chat + plan works end to end with no developer help.
+- **Off-path robustness:** TAs explore freely. Every visible control works or is removed; every screen reachable from nav has real content; no dead ends, crashes, or false states. Hard-coded data allowed only if indistinguishable from a real backend → broad seed (~60 moments, ~18 people, groups) covering all paths.
+- **Realistic data:** real-looking Philadelphia people, places, captions, photos (fixed Unsplash IDs, no random placeholders).
+- **Polish:** meets A4 criteria + looks like a real product (style guide tokens everywhere, consistent states).
+- **Responsiveness:** no long waits — optimistic UI, skeletons, <2s realtime, <1s chat.
+- **Correct device:** laptop browser primary; phone browser works.
+- **Multi-device demo:** bring 2 laptops (or laptop + phone) logged in as Maya / Alex; realtime verified on them before meeting.
+- **Accessible:** keyboard, labels, contrast, reduced motion.
+- **Defensible:** every design choice traceable to research/critique; keep a decision log in README.
+- **Team can debug it:** small files, clear structure, comments on non-obvious logic; every teammate runs it locally.
+- **Course paperwork:** AI-ATTRIBUTION.md updated per feature (with prompts); repo **public** by 12/7; record narrated hi-res demo video; Google Slides by 12/6.
+- **Commit attribution:** user prefers future commits **without** Claude Co-Authored-By trailer (credit lives in AI-ATTRIBUTION.md).
+
+Pre-demo checklist (run 12/1–12/2): 3-min pitch rehearsed · fresh-browser TA walkthrough without guidance · two-device realtime test · reset-demo works · Lighthouse a11y ≥ 90 · no console errors.
+
+## Mobile parity (11/15) — phone is a first-class target, not a fallback
+Overrides "laptop-first / phone also works" wording elsewhere: **both laptop and phone must look polished and correct**; every screen designed and verified at both sizes.
+- **Design per screen at 2 breakpoints:** phone 390×844 (also check 360 and 430) and laptop 1440×900; tablet 768 must not break. Build mobile layout first in Tailwind (base classes = phone, `md:`/`lg:` = laptop) so phone never feels like a squeezed desktop.
+- **Phone layouts:**
+  - Bottom tab bar (Explore, Moments, Connections, Profile) + center **Post** button; respects `env(safe-area-inset-bottom)`; hides on keyboard open.
+  - Side panel → **bottom sheet** (drag handle, 40%/90% snap, swipe down to close, Esc/back closes).
+  - Feed single column, full-bleed photos; Stream full-screen with swipe up/down.
+  - Graph canvas full screen; controls in a floating bottom bar; preview opens as sheet, not panel; pinch-zoom + one-finger pan; ≤20 visible nodes on phone (more collapsing).
+  - Shared space: tabs **Graph | Chat | Plan** instead of side-by-side; chat input pinned above keyboard (`dvh` units, `visualViewport`).
+  - Connect composer: nodes stacked vertically; drag up to connect.
+  - Post a Moment: full-screen steps, native camera/photo picker (`accept="image/*"`).
+- **Touch rules:** tap targets ≥44×44px; no hover-only affordances (every hover hint also visible/tappable); long-press 300ms to start drag on canvas so scroll/pan still works; `touch-action` set per surface; disable iOS double-tap zoom on controls; inputs ≥16px to prevent iOS auto-zoom.
+- **Viewport correctness:** `100dvh` not `100vh`; `viewport-fit=cover` + safe-area padding (notch/home bar); no horizontal scroll at 360px; images `object-cover` with fixed aspect to avoid layout shift.
+- **Performance on phone:** responsive image sizes (`w=` per breakpoint), lazy-load below fold, 60fps pan on a mid-range iPhone/Android.
+- **PWA polish (cheap):** web app manifest + icons + theme color so "Add to Home Screen" opens full-screen like an app.
+- **Verification per feature:** Playwright screenshots at 390 + 1440 for every route; real-device check on iPhone Safari and Android Chrome before each merge to main; demo includes one phone (e.g., Alex on phone, Maya on laptop).
+- Update Meeting II req 1/3/4 wording if asked: "laptop and phone both supported; gestures work with touch."
+
+## Deployment layout (11/15, set up by user)
+- Repo `kevjg3/CIS4120A5`.
+- **`hello` branch** = frozen Hello World / Hello Styles. Vercel project `cis-4120-a5`, production branch `hello` → **https://friendship-forming.vercel.app** (`/` Hello World, `/styles` Hello Styles). Never commit app work to `hello`.
+- **`main` branch** = real application. Vercel project `friendship-forming-app` deploys from `main`.
+- App build on `main`: `/` becomes Explore; keep `/styles` as living style guide (optional) — Hello requirement proof lives on `hello` link.
+- Preserve existing uncommitted local edits to `CLAUDE.md` and `docs/PLAN.md`; never overwrite, merge into them.
+- Workflow: feature branches off `main` → PR → `main` (auto-deploys app). Supabase env vars set only on `friendship-forming-app` project.
+
 ## Remaining open decision
 - Can TAs post a moment from the demo laptop with their own photo? Recommend yes via upload, sample-photo picker as fallback.
 

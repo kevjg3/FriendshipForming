@@ -7,8 +7,12 @@ Social discovery web app: interest feed + constellation map → connect moments 
 Status: Hello World (`/`) and Hello Styles (`/styles`) built. Design tokens live in `src/index.css` `@theme`.
 
 Key decisions:
-- Laptop-first responsive web app (1440×900 primary, works at 390px on phone).
+- Laptop AND phone are both first-class: every screen polished at 390×844 and 1440×900 (mobile-first Tailwind; see "Mobile parity" in PLAN).
 - React 19 + TS + Vite, Tailwind v4, React Flow, dnd-kit (outside canvas only), Motion, lucide-react, Supabase, Vercel.
 - Every drag gesture has a button/keyboard fallback. No AI features; plan suggestions are rule-based.
 - No star/sparkle icons on social actions.
 - Credit all AI-generated code in AI-ATTRIBUTION.md (course rule).
+
+Deployment (see "Deployment layout" in PLAN):
+- `hello` branch is FROZEN (Hello World/Styles at https://friendship-forming.vercel.app, Vercel project `cis-4120-a5`). Never commit app work to it.
+- `main` = real app, Vercel project `friendship-forming-app`. Work on feature branches off `main`.
