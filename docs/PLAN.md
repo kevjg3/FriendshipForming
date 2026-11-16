@@ -323,6 +323,11 @@ These are the grading gates for the 12/3 TA demo; every build decision checks ag
 - **Course paperwork:** AI-ATTRIBUTION.md updated per feature (with prompts); repo **public** by 12/7; record narrated hi-res demo video; Google Slides by 12/6.
 - **Commit attribution:** user prefers future commits **without** Claude Co-Authored-By trailer (credit lives in AI-ATTRIBUTION.md).
 
+- **Demo logistics:** meeting with mentor + support TA between Mon 11/30 and Thu 12/3 4pm (book early); ≥2 team members present (ideally all). Grading = TAs using the app themselves.
+- **3-min briefing:** purpose of the app + how to get started, ready to deliver in ~3 min.
+- **Success criteria:** (1) clearly useful + innovative, (2) polished look and feel, (3) works well on realistic inputs.
+- **Tools:** team must be able to learn/run the stack in time; app must run on intended devices (laptop + phone browsers).
+
 Pre-demo checklist (run 12/1–12/2): 3-min pitch rehearsed · fresh-browser TA walkthrough without guidance · two-device realtime test · reset-demo works · Lighthouse a11y ≥ 90 · no console errors.
 
 ## Mobile parity (11/15) — phone is a first-class target, not a fallback
