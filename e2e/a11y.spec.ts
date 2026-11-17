@@ -30,6 +30,7 @@ interface AxeResult {
 for (const path of SCREENS) {
   test(`no accessibility violations on ${path}`, async ({ page }) => {
     await page.goto(path)
+    await expect(page.locator('main#main')).toBeVisible()
     await settle(page)
     await page.addScriptTag({ path: AXE })
     const result = await page.evaluate(
