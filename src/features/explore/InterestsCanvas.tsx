@@ -1,0 +1,371 @@
+import type { OnNodeDrag } from '@xyflow/react'
+import { ArrowRight, Combine, Split, Users } from 'lucide-react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { Canvas } from '../../canvas/Canvas'
+import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { link, type LinkEdge } from '../../canvas/edges'
+import { angleOf, fan, midpoint, nearest, ring, type Point } from '../../canvas/geometry'
+import type { CanvasNode, DropState } from '../../canvas/nodes'
+import { useSyncedNodes } from '../../canvas/useSyncedNodes'
+import { NoMomentsState } from '../../components/NoMomentsState'
+import { Button } from '../../components/ui/Button'
+import { toast } from '../../components/ui/Toast'
+import type { Id } from '../../data/types'
+import { useIsDesktop } from '../../lib/hooks'
+import { allRoots, ancestorsOf, childrenOf, expand, formatInterests, getInterest, interestName, matchesAll, rootOf } from '../../lib/interests'
+import { styleFor } from '../../lib/interestStyle'
+import { mergeVerdict } from '../../lib/rules'
+import { overlapCount, rankedRoots } from '../../lib/selectors'
+import { interestBrowser } from '../../app/ui'
+import { useDb, useMe } from '../../lib/store'
+import { useExplore } from './useExplore'
+
+/*
+ * Interests sit on a ring (an ellipse shaped to the screen). Nothing sits in the middle, so no line runs
+ * behind a circle. Starter interests keep a fixed order that puts the pairs that overlap most side by
+ * side; interests people start join the ring after them, busiest first.
+ */
+const STARTER_RING = ['books', 'coffee', 'art', 'music', 'food']
+/** How many interests the ring shows before the rest go behind "+ more". */
+const MAX_ON_RING = { desktop: 9, phone: 7 }
+const RING_BASE = { desktop: { rx: 390, ry: 230, size: 126 }, phone: { rx: 118, ry: 200, size: 104 } }
+
+function ringLayout(ids: readonly string[], isDesktop: boolean): { spots: Record<string, Point>; size: number; bottom: number } {
+  const base = isDesktop ? RING_BASE.desktop : RING_BASE.phone
+  const extra = Math.max(0, ids.length - STARTER_RING.length)
+  // More interests: a wider ring (and on a laptop slightly smaller circles), so neighbours never touch.
+  // Phone circles are already small, so they keep their size and the ring grows taller instead.
+  const size = extra > 0 && isDesktop ? Math.round(base.size * 0.88) : base.size
+  const rx = isDesktop ? base.rx + extra * 46 : base.rx + extra * 14
+  const ry = isDesktop ? base.ry + extra * 26 : base.ry + extra * 44
+  const points = ring({ x: 0, y: 0 }, rx, ids.length, -Math.PI / 2, ry)
+  return { spots: Object.fromEntries(ids.map((id, index) => [id, points[index]])), size, bottom: ry + size }
+}
+
+const ORIGIN: Point = { x: 0, y: 0 }
+const MORE_ID = 'more-interests'
+const MERGED = { width: 220, height: 140 }
+const SUBTOPIC_RADIUS = 136
+const SUBTOPIC_SPREAD = 1.9
+const LEAF_ROW = 46
+const LEAF_OUT = 168
+
+/**
+ * Preference pills are wide and short, so they are stacked beside or beyond their subtopic (whichever
+ * points away from the interest) instead of fanned, which would lay them over it.
+ */
+function leafSpots(center: Point, subtopic: Point, count: number): Point[] {
+  const angle = angleOf(center, subtopic)
+  const sideways = Math.abs(Math.cos(angle)) > 0.5
+  return Array.from({ length: count }, (_, index) =>
+    sideways
+      ? { x: Math.round(subtopic.x + Math.sign(Math.cos(angle)) * LEAF_OUT), y: Math.round(subtopic.y + (index - (count - 1) / 2) * LEAF_ROW) }
+      : { x: subtopic.x, y: Math.round(subtopic.y + Math.sign(Math.sin(angle) || -1) * LEAF_ROW * (index + 1)) },
+  )
+}
+/** How close two cluster centres must be for a drop to count as "onto". */
+const MERGE_RADIUS = 104
+/** Zooming in past this reveals every interest's subtopics. */
+const DEEP_ZOOM = 1.3
+const PAIR_ID = 'pair'
+
+interface DragState {
+  id: string
+  target: { id: string; ok: boolean } | null
+}
+
+/**
+ * The top level of the constellation. Each circle is an interest; the line between two interests is
+ * as thick as the number of nearby moments they share. Drag one onto another to combine them.
+ */
+export function InterestsCanvas() {
+  const db = useDb()
+  const me = useMe()
+  const explore = useExplore()
+  const isDesktop = useIsDesktop()
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [deep, setDeep] = useState(false)
+  const dragRef = useRef<DragState | null>(null)
+  dragRef.current = drag
+
+  const selected = explore.interests
+  const selectedKey = selected.join(',')
+  const pairRoots = selected.length === 2 ? selected.map(rootOf) : null
+  const pair = pairRoots && pairRoots[0] && pairRoots[1] && pairRoots[0] !== pairRoots[1] ? ([pairRoots[0], pairRoots[1]] as [string, string]) : null
+  const ranked = useMemo(() => rankedRoots(db, me), [db, me])
+  const ringIds = useMemo(() => {
+    // Always show what is selected; fill the rest of the ring with the interests people are most into.
+    const limit = isDesktop ? MAX_ON_RING.desktop : MAX_ON_RING.phone
+    const wanted = [...new Set([...selected.map(rootOf).filter((id): id is string => Boolean(id)), ...ranked])].slice(0, limit)
+    const starters = STARTER_RING.filter((id) => wanted.includes(id))
+    return [...starters, ...wanted.filter((id) => !STARTER_RING.includes(id))]
+    // selectedKey stands in for selected.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ranked, selectedKey, isDesktop])
+  const ringKey = ringIds.join(',')
+  const { spots: layout, size: nodeSize, bottom: ringBottom } = useMemo(() => ringLayout(ringIds, isDesktop), [ringKey, isDesktop]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hiddenRoots = allRoots().length - ringIds.length
+  const focusId = selected.length === 1 ? selected[0] : null
+  const focusRoot = focusId ? rootOf(focusId) : null
+  const setInterests = explore.set
+
+  const count = useCallback((ids: readonly Id[]) => overlapCount(db, me.id, ids), [db, me.id])
+  // Counts leave out your own moments, so an interest only you have posted in says so instead of "0 nearby".
+  const noteFor = useCallback(
+    (root: Id) => (overlapCount(db, me.id, [root]) === 0 && db.moments.some((moment) => moment.ownerId === me.id && matchesAll(moment.interestIds, [root])) ? 'Just you' : undefined),
+    [db, me.id],
+  )
+
+  const merge = useCallback(
+    (a: Id, b: Id) => {
+      const shared = overlapCount(db, me.id, [a, b])
+      setInterests({ interests: [a, b], focus: null })
+      const names = `${interestName(a)} and ${interestName(b)}`
+      if (shared > 0) toast.success(`New overlap found: ${shared} ${shared === 1 ? 'moment shares' : 'moments share'} ${names}`)
+      else toast.info(`Nobody has combined ${names} yet`)
+    },
+    [db, me.id, setInterests],
+  )
+
+  const derived = useMemo<CanvasNode[]>(() => {
+    const result: CanvasNode[] = []
+    const hidden = new Set<string>(pair ?? [])
+    const dropFor = (id: string): DropState | undefined => {
+      if (!drag || drag.id === id) return undefined
+      if (drag.target?.id === id) return drag.target.ok ? 'valid' : 'invalid'
+      return id === PAIR_ID ? undefined : 'candidate'
+    }
+
+    for (const root of ringIds) {
+      if (hidden.has(root)) continue
+      result.push({
+        id: root, type: 'interest', position: layout[root], width: nodeSize, height: nodeSize, className: '',
+        draggable: true, zIndex: drag?.id === root ? 30 : 3,
+        data: { interestId: root, count: count([root]), note: noteFor(root), active: focusRoot === root, drop: dropFor(root) },
+      })
+    }
+
+    if (pair) {
+      result.push({
+        id: PAIR_ID, type: 'merged', position: midpoint(layout[pair[0]], layout[pair[1]]), className: '',
+        width: MERGED.width, height: MERGED.height, draggable: false, zIndex: 4,
+        data: { a: pair[0], b: pair[1], count: count(selected), fresh: true, drop: dropFor(PAIR_ID) },
+      })
+    }
+
+    if (drag) {
+      result.push({
+        id: 'ghost', type: 'ghost', position: layout[drag.id] ?? ORIGIN, className: '',
+        width: nodeSize, height: nodeSize, draggable: false, zIndex: 0, data: {},
+      })
+    }
+
+    if (hiddenRoots > 0) {
+      result.push({
+        id: MORE_ID, type: 'more', position: { x: 0, y: ringBottom + 40 }, width: 84, height: 84, className: '',
+        draggable: false, zIndex: 2, data: { count: hiddenRoots, dim: Boolean(drag) },
+      })
+    }
+
+    const expanded = ringIds.filter((root) => !hidden.has(root) && (deep || focusRoot === root))
+    const focusChain = focusId ? ancestorsOf(focusId) : []
+    for (const root of expanded) {
+      const center = layout[root]
+      const subtopics = childrenOf(root)
+      const spots = fan(center, SUBTOPIC_RADIUS, subtopics.length, angleOf(ORIGIN, center), SUBTOPIC_SPREAD)
+      subtopics.forEach((subtopic, index) => {
+        result.push({
+          id: subtopic.id, type: 'topic', position: spots[index], className: '', draggable: false, zIndex: 5,
+          data: { interestId: subtopic.id, count: count([subtopic.id]), active: focusChain.includes(subtopic.id), fresh: true },
+        })
+        if (!focusChain.includes(subtopic.id)) return
+        const preferences = childrenOf(subtopic.id)
+        const leaves = leafSpots(center, spots[index], preferences.length)
+        preferences.forEach((preference, leafIndex) => {
+          result.push({
+            id: preference.id, type: 'topic', position: leaves[leafIndex], className: '', draggable: false, zIndex: 5,
+            data: { interestId: preference.id, count: count([preference.id]), active: focusId === preference.id, fresh: true },
+          })
+        })
+      })
+    }
+    return result
+    // `selectedKey` stands in for `selected`, `pair`, `focusId` and `focusRoot`, which derive from it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedKey, layout, nodeSize, drag, deep, count, noteFor, ringIds, hiddenRoots, ringBottom])
+
+  const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
+
+  const edges = useMemo<LinkEdge[]>(() => {
+    const present = new Set(derived.map((node) => node.id))
+    const result: LinkEdge[] = []
+    ringIds.forEach((a, index) => {
+      ringIds.slice(index + 1).forEach((b) => {
+        if (!present.has(a) || !present.has(b)) return
+        const shared = count([a, b])
+        if (shared === 0) return
+        result.push(
+          link(`overlap-${a}-${b}`, a, b, {
+            kind: 'overlap', weight: shared, label: String(shared), dim: Boolean(drag),
+            labelHint: `Combine ${interestName(a)} and ${interestName(b)}: ${shared} shared ${shared === 1 ? 'moment' : 'moments'}`,
+            onLabelClick: () => merge(a, b),
+          }),
+        )
+      })
+    })
+    for (const node of derived) {
+      if (node.type !== 'topic') continue
+      const parent = getInterest(node.id)?.parentId
+      if (parent && present.has(parent)) result.push(link(`tree-${node.id}`, parent, node.id, { kind: 'tree' }))
+    }
+    return result
+  }, [derived, count, drag, merge, ringIds])
+
+  const onNodeDragStart = useCallback<OnNodeDrag>((_, node) => {
+    if (node.type === 'interest') setDrag({ id: node.id, target: null })
+  }, [])
+
+  const onNodeDrag = useCallback<OnNodeDrag>(
+    (_, node) => {
+      if (node.type !== 'interest') return
+      const candidates = [
+        ...ringIds.filter((root) => root !== node.id && !pair?.includes(root)).map((root) => ({ id: root, position: layout[root] })),
+        ...(pair ? [{ id: PAIR_ID, position: midpoint(layout[pair[0]], layout[pair[1]]) }] : []),
+      ]
+      const hit = nearest(node.position, candidates, MERGE_RADIUS)
+      const target = hit ? { id: hit.id, ok: hit.id !== PAIR_ID && mergeVerdict(pair ?? [], node.id, hit.id).ok } : null
+      setDrag((current) => (current && current.target?.id === target?.id ? current : { id: node.id, target }))
+    },
+    [layout, pair, ringIds],
+  )
+
+  const onNodeDragStop = useCallback<OnNodeDrag>(
+    (_, node) => {
+      const target = dragRef.current?.target
+      setDrag(null)
+      if (target?.ok) {
+        merge(target.id, node.id)
+        return
+      }
+      if (target) toast.error(`Separate ${formatInterests(selected)} before combining another pair.`)
+      snapBack(node.id)
+    },
+    [merge, selected, snapBack],
+  )
+
+  const onActivate = useCallback(
+    (id: string) => {
+      if (id === PAIR_ID || id === 'ghost') return
+      if (id === MORE_ID) {
+        interestBrowser.open()
+        return
+      }
+      setInterests({ interests: focusId === id ? [] : [id], focus: null })
+    },
+    [focusId, setInterests],
+  )
+
+  const people = (ids: readonly Id[]) =>
+    db.profiles.filter((profile) => profile.id !== me.id && ids.every((id) => expand(profile.interestIds).has(id))).length
+  const moments = count(selected)
+  const cardKey = pair ? `pair-${selectedKey}` : focusId
+  const focusStyle = focusId ? styleFor(focusId) : null
+  const others = focusId && focusRoot === focusId ? ringIds.filter((root) => root !== focusRoot) : []
+
+  if (ringIds.length === 0) {
+    return (
+      <div className="flex h-full items-center p-4">
+        <NoMomentsState interests={[]} onClear={() => setInterests({ interests: [], focus: null })} />
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <Canvas
+        label="Interest constellation. Each circle is an interest; drag one onto another to combine them, or use the filter chips above."
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onActivate={onActivate}
+        onNodeDragStart={onNodeDragStart}
+        onNodeDrag={onNodeDrag}
+        onNodeDragStop={onNodeDragStop}
+        onZoom={(zoom) => setDeep(zoom > DEEP_ZOOM)}
+        fitKey={`${isDesktop}|${selectedKey}|${ringKey}`}
+        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: 210 }) : { bottom: 40 }}
+      />
+
+      {!cardKey && (
+        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift">
+          {drag
+            ? drag.target?.ok
+              ? `Release to combine with ${interestName(drag.target.id)}`
+              : 'Drop it on another interest'
+            : 'Drag one interest onto another to see where they overlap'}
+        </p>
+      )}
+
+      <DockCard cardKey={drag ? null : cardKey} onClose={() => setInterests({ interests: [], focus: null })}>
+        {pair ? (
+          <>
+            <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Overlap</p>
+            <h2 className="pr-8 font-display text-2xl">{formatInterests(selected)}</h2>
+            <p className="mt-1 text-ink-muted">
+              {moments === 0
+                ? 'Nobody nearby has combined these yet. Yours could be the first.'
+                : `${moments} ${moments === 1 ? 'moment' : 'moments'} and ${people(selected)} people where these two meet.`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button icon={ArrowRight} onClick={() => setInterests({ view: 'moments' })} disabled={moments === 0}>
+                Explore both
+              </Button>
+              <Button variant="secondary" icon={Split} onClick={() => setInterests({ interests: [], focus: null })}>
+                Separate
+              </Button>
+            </div>
+          </>
+        ) : focusId && focusStyle ? (
+          <>
+            <p className={`flex items-center gap-1.5 text-[13px] font-semibold tracking-wider uppercase ${focusStyle.text}`}>
+              <focusStyle.icon size={15} aria-hidden />
+              {ancestorsOf(focusId).slice(1).reverse().map(interestName).join(' › ') || 'Interest'}
+            </p>
+            <h2 className="pr-8 font-display text-2xl">{interestName(focusId)}</h2>
+            <p className="mt-1 text-ink-muted">
+              {moments} {moments === 1 ? 'moment' : 'moments'} nearby · {people(selected)} people into this
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button icon={ArrowRight} onClick={() => setInterests({ view: 'moments' })} disabled={moments === 0}>
+                Explore moments
+              </Button>
+              <Button variant="secondary" icon={Users} onClick={() => setInterests({ view: 'people' })}>
+                See people
+              </Button>
+            </div>
+            {others.length > 0 && (
+              <div className="mt-4 border-t border-line pt-3">
+                <p className="flex items-center gap-1.5 text-sm font-semibold">
+                  <Combine size={16} aria-hidden /> Combine with
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {others.map((root) => (
+                    <button
+                      key={root}
+                      type="button"
+                      onClick={() => merge(focusId, root)}
+                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 bg-surface px-3 text-sm font-semibold hover:bg-canvas ${styleFor(root).border} ${styleFor(root).text}`}
+                    >
+                      {interestName(root)}
+                      <span className="rounded-full bg-canvas px-1.5 text-[12px] text-ink tabular-nums">{count([focusId, root])}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        ) : null}
+      </DockCard>
+    </>
+  )
+}

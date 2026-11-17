@@ -1,0 +1,175 @@
+import { CalendarPlus, Paperclip, Send } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Avatar } from '../../components/ui/Avatar'
+import { Button, IconButton } from '../../components/ui/Button'
+import { Photo } from '../../components/ui/Photo'
+import type { Message, Moment, Space } from '../../data/types'
+import { act } from '../../lib/act'
+import { rootsOf } from '../../lib/interests'
+import type { Presence } from '../../lib/presence'
+import { addableMoments, getMoment, getProfile, planFor, spaceMessages, spaceMoments, stopsFor } from '../../lib/selectors'
+import { newId, useDb, useMe } from '../../lib/store'
+import { clockTime } from '../../lib/time'
+import { useMomentSheet } from '../explore/useExplore'
+import { AddMomentSheet } from './AddMomentSheet'
+import { addMomentToPlan } from './planActions'
+
+interface ChatPanelProps {
+  space: Space
+  presence: Presence
+}
+
+const MESSAGE_LIMIT = 500
+const MAX_STARTERS = 3
+
+const STARTER_BY_INTEREST: Record<string, string> = {
+  books: 'What are you reading right now?',
+  coffee: "What's your usual order?",
+  food: 'Best thing you ate this month?',
+  music: "What's been on repeat for you?",
+  art: 'Seen anything good lately?',
+}
+
+/** Openers built from what the people in this space actually share, so nobody stares at a blank box. */
+function starters(space: Space, othersMoments: Moment[]): string[] {
+  const fromMoments = othersMoments.slice(0, 2).map((moment) => `I'd love to hear about ${moment.place}!`)
+  const fromInterests = rootsOf(space.interestIds).map((root) => STARTER_BY_INTEREST[root]).filter(Boolean)
+  return [...fromMoments, ...fromInterests].slice(0, MAX_STARTERS)
+}
+
+function MomentAttachment({ moment, space, mine }: { moment: Moment; space: Space; mine: boolean }) {
+  const db = useDb()
+  const sheet = useMomentSheet()
+  const plan = planFor(db, space.id)
+  const planned = plan ? stopsFor(db, plan.id).some((stop) => stop.momentId === moment.id) : false
+  return (
+    <div className={`mt-1 w-56 overflow-hidden rounded-2xl border bg-surface ${mine ? 'border-lavender' : 'border-line'}`}>
+      <button type="button" className="block w-full text-left" onClick={() => sheet.open(moment.id)}>
+        <Photo photo={moment.photo} alt={moment.caption} width={224} ratio={16 / 10} />
+        <span className="block truncate px-3 pt-2 text-sm font-semibold">{moment.place}</span>
+        <span className="block truncate px-3 text-[13px] text-ink-muted">{moment.neighborhood}</span>
+      </button>
+      <div className="p-2">
+        <Button variant="ghost" size="sm" icon={CalendarPlus} disabled={planned} onClick={() => addMomentToPlan(space, moment)}>
+          {planned ? 'In the plan' : 'Add to plan'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** Chat inside a shared space. Messages can carry a moment, which can go straight into the plan. */
+export function ChatPanel({ space, presence }: ChatPanelProps) {
+  const db = useDb()
+  const me = useMe()
+  const [text, setText] = useState('')
+  const [attaching, setAttaching] = useState(false)
+  const scroller = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const messages = useMemo(() => spaceMessages(db, space.id), [db, space.id])
+  const hasSpoken = messages.some((message) => !message.system && message.authorId === me.id)
+  const othersMoments = spaceMoments(db, space.id).filter((moment) => moment.ownerId !== me.id)
+  const typingNames = presence.typing.map((id) => getProfile(db, id)?.name).filter(Boolean)
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
+  }, [messages.length, typingNames.length])
+
+  const send = (body: string, momentId: string | null = null) => {
+    const trimmed = body.trim().slice(0, MESSAGE_LIMIT)
+    if (!trimmed && !momentId) return
+    const message: Message = { id: newId('msg'), spaceId: space.id, authorId: me.id, body: trimmed, momentId, system: false, createdAt: Date.now() }
+    if (act({ type: 'sendMessage', message })) setText('')
+  }
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    send(text)
+    input.current?.focus()
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" role="log" aria-label="Messages" aria-live="polite">
+        {messages.map((message) => {
+          if (message.system) {
+            return (
+              <p key={message.id} className="mx-auto w-fit max-w-full rounded-full bg-sage-soft px-3 py-1 text-center text-sm font-medium text-sage-ink">
+                {message.body}
+              </p>
+            )
+          }
+          const mine = message.authorId === me.id
+          const author = getProfile(db, message.authorId)
+          const moment = message.momentId ? getMoment(db, message.momentId) : undefined
+          return (
+            <div key={message.id} className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
+              {!mine && author && <Avatar profile={author} size={32} />}
+              <div className={`flex max-w-[80%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                {!mine && space.kind === 'group' && <span className="mb-0.5 text-[13px] font-semibold text-ink-muted">{author?.name}</span>}
+                {message.body && (
+                  <p className={`rounded-2xl px-3.5 py-2 break-words whitespace-pre-wrap ${mine ? 'rounded-br-md bg-lavender-soft' : 'rounded-bl-md border border-line bg-surface'}`}>
+                    {message.body}
+                  </p>
+                )}
+                {moment && <MomentAttachment moment={moment} space={space} mine={mine} />}
+                <time className="mt-0.5 text-[12px] text-ink-muted" dateTime={new Date(message.createdAt).toISOString()}>
+                  {clockTime(message.createdAt)}
+                </time>
+              </div>
+            </div>
+          )
+        })}
+        {typingNames.length > 0 && <p className="text-sm text-ink-muted">{typingNames.join(' and ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</p>}
+      </div>
+
+      {!hasSpoken && (
+        <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-4 pb-2" aria-label="Ways to start">
+          {starters(space, othersMoments).map((starter) => (
+            <button
+              key={starter}
+              type="button"
+              className="min-h-9 shrink-0 rounded-full border border-line bg-surface px-3 text-sm font-medium hover:border-lavender"
+              onClick={() => {
+                setText(starter)
+                input.current?.focus()
+              }}
+            >
+              {starter}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={onSubmit} className="flex shrink-0 items-center gap-2 border-t border-line bg-canvas px-3 py-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
+        <IconButton icon={Paperclip} label="Share one of your moments" onClick={() => setAttaching(true)} />
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">Message</span>
+          <input
+            ref={input}
+            value={text}
+            maxLength={MESSAGE_LIMIT}
+            onChange={(event) => {
+              setText(event.target.value)
+              presence.sendTyping()
+            }}
+            placeholder="Write a message"
+            autoComplete="off"
+            enterKeyHint="send"
+            className="min-h-11 w-full rounded-full border border-line bg-surface px-4 focus:border-lavender-ink focus:outline-none"
+          />
+        </label>
+        <IconButton icon={Send} label="Send message" type="submit" disabled={!text.trim()} className="!border-transparent !bg-lavender" />
+      </form>
+
+      <AddMomentSheet
+        open={attaching}
+        onClose={() => setAttaching(false)}
+        title="Share a moment"
+        hint="It appears in the chat, where anyone can add it to the plan."
+        moments={[...spaceMoments(db, space.id).filter((moment) => moment.ownerId === me.id), ...addableMoments(db, space, me.id)]}
+        onPick={(moment) => send(text, moment.id)}
+      />
+    </div>
+  )
+}

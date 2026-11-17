@@ -1,0 +1,300 @@
+import { Camera, ImageUp, LoaderCircle, MapPin, Send } from 'lucide-react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { z } from 'zod'
+import { InterestPicker, mostSpecific } from '../../components/InterestPicker'
+import { PageHeader } from '../../components/PageHeader'
+import { Avatar } from '../../components/ui/Avatar'
+import { Button } from '../../components/ui/Button'
+import { InterestTag } from '../../components/ui/Chip'
+import { Photo } from '../../components/ui/Photo'
+import { toast } from '../../components/ui/Toast'
+import { SAMPLE_PHOTOS } from '../../data/moments'
+import { NEIGHBORHOODS } from '../../data/taxonomy'
+import type { Moment } from '../../data/types'
+import { act } from '../../lib/act'
+import { MOMENT_EDGE, photoUrl } from '../../lib/photo'
+import { rankedRoots } from '../../lib/selectors'
+import { getMode, newId, useDb, useMe } from '../../lib/store'
+import { toIsoDate } from '../../lib/time'
+import { preparePhoto } from '../../lib/upload'
+import { momentGraphHref } from '../explore/useExplore'
+
+const CAPTION_LIMIT = 140
+const PLACE_LIMIT = 40
+
+type Field = 'photo' | 'caption' | 'place' | 'neighborhood' | 'date' | 'interests'
+
+const INPUT = 'mt-1 w-full rounded-xl border bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none'
+
+function buildSchema(today: string) {
+  return z.object({
+    photo: z.string().min(1, 'Add a photo.'),
+    caption: z.string().trim().min(3, 'Say a few words about the moment.').max(CAPTION_LIMIT, `Keep it under ${CAPTION_LIMIT} characters.`),
+    place: z.string().trim().min(2, 'Where was this?').max(PLACE_LIMIT, `Keep the place under ${PLACE_LIMIT} characters.`),
+    neighborhood: z.enum(NEIGHBORHOODS, { message: 'Choose a neighborhood.' }),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.').refine((value) => value <= today, 'The date cannot be in the future.'),
+    interests: z.array(z.string()).min(1, 'Tag at least one interest so the right people find it.'),
+  })
+}
+
+interface SamplePhotosProps {
+  photo: string
+  onPick: (photo: string) => void
+}
+
+/** Sample photos exist only in the demo; real accounts post their own. */
+function SamplePhotos({ photo, onPick }: SamplePhotosProps) {
+  return (
+    <>
+      <p className="mt-3 text-sm text-ink-muted">Or use a sample photo:</p>
+      <ul className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-6">
+        {SAMPLE_PHOTOS.map((sample) => {
+          const chosen = photo === sample.photo
+          return (
+            <li key={sample.photo}>
+              <button
+                type="button"
+                aria-pressed={chosen}
+                aria-label={`Use sample photo: ${sample.label}`}
+                onClick={() => onPick(sample.photo)}
+                className={`block w-full rounded-2xl border-[3px] p-0.5 ${chosen ? 'border-lavender-ink' : 'border-transparent hover:border-line'}`}
+              >
+                <img src={photoUrl(sample.photo, 160, 160)} alt="" loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
+/**
+ * Post a moment: a photo, a few words, where and when, and what it is about. Once published it
+ * appears on your profile, in other people's feeds, and in the constellation. Tagging it with an
+ * interest nobody has used yet starts that interest for everyone.
+ */
+export default function PostPage() {
+  const me = useMe()
+  const db = useDb()
+  const navigate = useNavigate()
+  const demo = getMode() === 'demo'
+  const today = toIsoDate(new Date())
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [photo, setPhoto] = useState('')
+  const [preparing, setPreparing] = useState(false)
+  const [caption, setCaption] = useState('')
+  const [place, setPlace] = useState('')
+  const [neighborhood, setNeighborhood] = useState<string>(me.neighborhood)
+  const [date, setDate] = useState(today)
+  const [interests, setInterests] = useState<string[]>([])
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
+  // Interests already in use here come first in the picker.
+  const suggested = useMemo(() => rankedRoots(db, me), [db, me])
+
+  const clear = (field: Field) => setErrors((current) => ({ ...current, [field]: undefined }))
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    setPreparing(true)
+    try {
+      setPhoto(await preparePhoto(file, 'moments', MOMENT_EDGE))
+      clear('photo')
+    } catch (error: unknown) {
+      setErrors((current) => ({ ...current, photo: error instanceof Error ? error.message : 'That photo could not be used.' }))
+    } finally {
+      setPreparing(false)
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+
+  const tags = mostSpecific(interests)
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    const parsed = buildSchema(today).safeParse({ photo, caption, place, neighborhood, date, interests: tags })
+    if (!parsed.success) {
+      const next: Partial<Record<Field, string>> = {}
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0] as Field
+        next[field] ??= issue.message
+      }
+      setErrors(next)
+      const first = (['photo', 'caption', 'place', 'neighborhood', 'date', 'interests'] as Field[]).find((field) => next[field])
+      document.getElementById(`post-${first}`)?.focus()
+      toast.error('A few things need fixing before you can post.')
+      return
+    }
+    const moment: Moment = {
+      id: newId('m'), ownerId: me.id, photo: parsed.data.photo, caption: parsed.data.caption, place: parsed.data.place,
+      neighborhood: parsed.data.neighborhood, date: parsed.data.date, interestIds: parsed.data.interests, activity: '', createdAt: Date.now(),
+    }
+    const failure = demo
+      ? "Couldn't post: this browser's storage is full. Try one of the sample photos, or reset the demo data."
+      : "Couldn't post. Check your connection and try again."
+    if (!act({ type: 'postMoment', moment }, failure)) return
+    toast.success('Your moment is live')
+    navigate(momentGraphHref(moment))
+  }
+
+  const errorText = (field: Field) =>
+    errors[field] && (
+      <p id={`post-${field}-error`} role="alert" className="mt-1 text-sm font-medium text-danger">
+        {errors[field]}
+      </p>
+    )
+  const border = (field: Field) => (errors[field] ? 'border-danger' : 'border-line')
+  const uploaded = photo && !SAMPLE_PHOTOS.some((sample) => sample.photo === photo)
+
+  return (
+    <div className="flex h-full flex-col">
+      <PageHeader title="Post a moment" subtitle="A small glimpse of your day" backTo="/" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <form onSubmit={onSubmit} noValidate className="mx-auto grid max-w-5xl gap-8 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="space-y-6">
+            <fieldset>
+              <legend className="font-semibold">Photo</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button id="post-photo" variant="secondary" icon={preparing ? LoaderCircle : ImageUp} disabled={preparing} onClick={() => fileInput.current?.click()} aria-describedby={errors.photo ? 'post-photo-error' : undefined}>
+                  {preparing ? 'Preparing photo…' : uploaded ? 'Choose a different photo' : 'Upload a photo'}
+                </Button>
+                <input ref={fileInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(event) => void onFile(event.target.files?.[0])} />
+              </div>
+              {demo && (
+                <SamplePhotos
+                  photo={photo}
+                  onPick={(sample) => {
+                    setPhoto(sample)
+                    clear('photo')
+                  }}
+                />
+              )}
+              {errorText('photo')}
+            </fieldset>
+
+            <label className="block">
+              <span className="font-semibold">What's the moment?</span>
+              <textarea
+                id="post-caption"
+                value={caption}
+                rows={3}
+                maxLength={CAPTION_LIMIT}
+                onChange={(event) => {
+                  setCaption(event.target.value)
+                  clear('caption')
+                }}
+                placeholder="Found the quietest table in the city…"
+                aria-invalid={Boolean(errors.caption)}
+                aria-describedby={errors.caption ? 'post-caption-error' : undefined}
+                className={`${INPUT} ${border('caption')}`}
+              />
+              <span className="text-sm text-ink-muted tabular-nums">
+                {caption.length}/{CAPTION_LIMIT}
+              </span>
+              {errorText('caption')}
+            </label>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="font-semibold">Place</span>
+                <input
+                  id="post-place"
+                  value={place}
+                  maxLength={PLACE_LIMIT}
+                  onChange={(event) => {
+                    setPlace(event.target.value)
+                    clear('place')
+                  }}
+                  placeholder="Corner Books"
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.place)}
+                  aria-describedby={errors.place ? 'post-place-error' : undefined}
+                  className={`${INPUT} ${border('place')}`}
+                />
+                {errorText('place')}
+              </label>
+              <label className="block">
+                <span className="font-semibold">Neighborhood</span>
+                <select id="post-neighborhood" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT} min-h-[46px] ${border('neighborhood')}`}>
+                  {NEIGHBORHOODS.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+                {errorText('neighborhood')}
+              </label>
+            </div>
+
+            <label className="block max-w-xs">
+              <span className="font-semibold">When</span>
+              <input
+                id="post-date"
+                type="date"
+                value={date}
+                max={today}
+                onChange={(event) => {
+                  setDate(event.target.value)
+                  clear('date')
+                }}
+                aria-invalid={Boolean(errors.date)}
+                aria-describedby={errors.date ? 'post-date-error' : undefined}
+                className={`${INPUT} min-h-[46px] ${border('date')}`}
+              />
+              {errorText('date')}
+            </label>
+
+            <fieldset>
+              <legend className="font-semibold">What is it about?</legend>
+              <p className="mb-2 text-sm text-ink-muted">Pick what it's about, or start something new. A new interest becomes a space anyone can find and post in.</p>
+              <div id="post-interests" tabIndex={-1} className="rounded-card outline-none">
+                <InterestPicker
+                  value={interests}
+                  suggested={suggested}
+                  onChange={(next) => {
+                    setInterests(next)
+                    clear('interests')
+                  }}
+                />
+              </div>
+              {errorText('interests')}
+            </fieldset>
+          </div>
+
+          <aside className="lg:sticky lg:top-4 lg:self-start">
+            <p className="mb-2 text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Preview</p>
+            <div className="overflow-hidden rounded-card border border-line bg-surface shadow-soft">
+              <div className="flex items-center gap-3 p-3">
+                <Avatar profile={me} size={36} />
+                <span className="min-w-0">
+                  <span className="block font-semibold">{me.name}</span>
+                  <span className="flex items-center gap-1 truncate text-sm text-ink-muted">
+                    <MapPin size={14} aria-hidden /> {place.trim() || 'Place'} · {neighborhood}
+                  </span>
+                </span>
+              </div>
+              {photo ? (
+                <Photo photo={photo} alt="Your photo" width={320} eager />
+              ) : (
+                <div className="flex aspect-[4/5] flex-col items-center justify-center gap-2 bg-canvas text-ink-muted">
+                  <Camera size={28} aria-hidden />
+                  <span className="text-sm">Your photo goes here</span>
+                </div>
+              )}
+              <div className="space-y-2 p-3">
+                <p className={caption.trim() ? '' : 'text-ink-muted'}>{caption.trim() || 'Your caption'}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {tags.map((id) => (
+                    <InterestTag key={id} id={id} />
+                  ))}
+                </div>
+              </div>
+            </div>
+            <Button type="submit" full icon={Send} className="mt-4" disabled={preparing}>
+              Publish moment
+            </Button>
+          </aside>
+        </form>
+      </div>
+    </div>
+  )
+}

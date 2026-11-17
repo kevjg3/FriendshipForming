@@ -1,0 +1,109 @@
+import { useCallback, useMemo } from 'react'
+import { useSearchParams } from 'react-router'
+import type { Id, Moment } from '../../data/types'
+import { rootOf, rootsOf } from '../../lib/interests'
+
+export type ExploreMode = 'constellation' | 'feed' | 'stream'
+export type GraphView = 'interests' | 'moments' | 'people'
+
+const MODES: ExploreMode[] = ['constellation', 'feed', 'stream']
+const VIEWS: GraphView[] = ['interests', 'moments', 'people']
+export const MAX_SELECTED = 2
+
+export interface ExploreState {
+  mode: ExploreMode
+  view: GraphView
+  /** Selected interests (at most two). A pair means "where these overlap". */
+  interests: Id[]
+  /** A moment or person the graph should centre on and pulse. */
+  focus: Id | null
+}
+
+interface ExplorePatch extends Partial<ExploreState> {}
+
+function parse(params: URLSearchParams): ExploreState {
+  const mode = params.get('mode') as ExploreMode | null
+  const view = params.get('view') as GraphView | null
+  return {
+    mode: mode && MODES.includes(mode) ? mode : 'constellation',
+    view: view && VIEWS.includes(view) ? view : 'interests',
+    interests: (params.get('i') ?? '').split(',').filter((id) => rootOf(id) !== null).slice(0, MAX_SELECTED),
+    focus: params.get('focus'),
+  }
+}
+
+function serialize(state: ExploreState, base?: URLSearchParams): URLSearchParams {
+  const params = new URLSearchParams(base)
+  const put = (key: string, value: string | null) => (value ? params.set(key, value) : params.delete(key))
+  put('mode', state.mode === 'constellation' ? null : state.mode)
+  put('view', state.view === 'interests' ? null : state.view)
+  put('i', state.interests.join(',') || null)
+  put('focus', state.focus)
+  return params
+}
+
+/** Link to Explore in a given state: used by "See in graph" and similar jumps from other screens. */
+export function exploreHref(patch: ExplorePatch): string {
+  const query = serialize({ mode: 'constellation', view: 'interests', interests: [], focus: null, ...patch }).toString()
+  return query ? `/?${query}` : '/'
+}
+
+/** Where a moment lives in the constellation. */
+export function momentGraphHref(moment: Moment): string {
+  return exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_SELECTED), focus: moment.id })
+}
+
+/**
+ * Explore keeps its state in the URL, so the selected interests survive switching between
+ * Constellation, Feed and Stream, refreshing, and sharing a link.
+ */
+export function useExplore() {
+  const [params, setParams] = useSearchParams()
+  const state = useMemo(() => parse(params), [params])
+
+  const set = useCallback(
+    (patch: ExplorePatch, options: { replace?: boolean } = {}) => {
+      setParams((current) => serialize({ ...parse(current), ...patch }, current), { replace: options.replace ?? false })
+    },
+    [setParams],
+  )
+
+  /** Toggle an interest by its top-level interest. Choosing a third replaces the one picked first. */
+  const toggleInterest = useCallback(
+    (rootId: Id) => {
+      setParams((current) => {
+        const now = parse(current)
+        const without = now.interests.filter((id) => rootOf(id) !== rootId)
+        const interests = without.length < now.interests.length ? without : [...now.interests, rootId].slice(-MAX_SELECTED)
+        return serialize({ ...now, interests, focus: null }, current)
+      })
+    },
+    [setParams],
+  )
+
+  return { ...state, set, toggleInterest }
+}
+
+/** Open or close the moment detail sheet, which lives in the URL as `?m=<id>` on any screen. */
+export function useMomentSheet() {
+  const [params, setParams] = useSearchParams()
+  const openId = params.get('m')
+  const open = useCallback(
+    (momentId: Id) => {
+      setParams((current) => {
+        const next = new URLSearchParams(current)
+        next.set('m', momentId)
+        return next
+      })
+    },
+    [setParams],
+  )
+  const close = useCallback(() => {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('m')
+      return next
+    })
+  }, [setParams])
+  return { openId, open, close }
+}

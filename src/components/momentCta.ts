@@ -1,0 +1,31 @@
+import { Clock, HandHeart, Link2, type LucideIcon } from 'lucide-react'
+import type { Db, Id, Moment } from '../data/types'
+import { getProfile, relationship } from '../lib/selectors'
+import type { ButtonVariant } from './ui/Button'
+
+export interface MomentCta {
+  label: string
+  icon: LucideIcon
+  to: string | null
+  variant: ButtonVariant
+}
+
+/**
+ * The one main action for a moment, given how the viewer relates to its owner. Every place a
+ * moment appears (feed, stream, detail, graph) uses this, so the answer is always the same.
+ */
+export function momentCta(db: Db, meId: Id, moment: Moment): MomentCta | null {
+  const relation = relationship(db, meId, moment.ownerId)
+  const ownerName = getProfile(db, moment.ownerId)?.name ?? 'them'
+  switch (relation.kind) {
+    case 'self':
+      return null
+    case 'pending-out':
+      return { label: 'Request sent', icon: Clock, to: '/connections', variant: 'secondary' }
+    case 'pending-in':
+      return { label: `Respond to ${ownerName}`, icon: HandHeart, to: '/connections', variant: 'primary' }
+    case 'friends':
+    case 'none':
+      return { label: 'Connect moment', icon: Link2, to: `/connect/${moment.id}`, variant: 'primary' }
+  }
+}

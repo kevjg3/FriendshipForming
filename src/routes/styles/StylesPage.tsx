@@ -6,7 +6,7 @@ import { ColorSection, IconSection, TypographySection } from './FoundationSectio
 export default function StylesPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 md:px-8">
-      <Link to="/" className="text-sm font-medium text-lavender-ink hover:underline">
+      <Link to="/hello" className="text-sm font-medium text-lavender-ink hover:underline">
         ← Hello world
       </Link>
       <h1 className="mt-4 font-display text-4xl">Hello Styles</h1>

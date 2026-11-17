@@ -1,0 +1,167 @@
+import { Bookmark, Compass, Plus, Users, type LucideIcon } from 'lucide-react'
+import { Suspense } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { MomentSheet } from '../components/MomentSheet'
+import { Avatar } from '../components/ui/Avatar'
+import { Toaster } from '../components/ui/Toast'
+import { inboxCount } from '../lib/selectors'
+import { getMode, useDb, useMe } from '../lib/store'
+import { DemoMenu } from './DemoMenu'
+import { Logo } from './Logo'
+import { demoMenu } from './ui'
+import { useLiveNotices } from './useLiveNotices'
+
+interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  end?: boolean
+}
+
+const LEFT: NavItem[] = [
+  { to: '/', label: 'Explore', icon: Compass, end: true },
+  { to: '/connections', label: 'Connections', icon: Users },
+]
+const RIGHT: NavItem[] = [{ to: '/moments', label: 'Moments', icon: Bookmark }]
+
+/** Focused flows hide the phone tab bar so the task (and the keyboard) gets the whole screen. */
+const FOCUSED_ROUTE = /^\/(space|connect|post)(\/|$)/
+
+function Badge({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <span className="absolute -top-1 -right-2 flex min-w-5 items-center justify-center rounded-full bg-lavender-ink px-1 text-[12px] font-bold text-surface">
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">{count} waiting for you</span>
+    </span>
+  )
+}
+
+/**
+ * The frame around every screen: a bottom tab bar on phones, a side rail on laptops. The moment
+ * sheet, the demo menu and toasts live here so any screen can use them.
+ */
+export default function AppShell() {
+  const db = useDb()
+  const me = useMe()
+  const { pathname } = useLocation()
+  const inbox = inboxCount(db, me.id)
+  const focused = FOCUSED_ROUTE.test(pathname)
+  useLiveNotices()
+
+  const railItem = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.end}
+      className={({ isActive }) =>
+        `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] font-semibold transition ${isActive ? 'bg-lavender-soft text-lavender-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
+      }
+    >
+      <span className="relative">
+        <item.icon size={22} strokeWidth={1.9} aria-hidden />
+        {item.to === '/connections' && <Badge count={inbox} />}
+      </span>
+      {item.label}
+    </NavLink>
+  )
+
+  const tabItem = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.end}
+      className={({ isActive }) =>
+        `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? 'text-lavender-ink' : 'text-ink-muted'}`
+      }
+    >
+      <span className="relative">
+        <item.icon size={22} strokeWidth={1.9} aria-hidden />
+        {item.to === '/connections' && <Badge count={inbox} />}
+      </span>
+      {item.label}
+    </NavLink>
+  )
+
+  return (
+    <div className="fixed inset-0 flex flex-col bg-canvas text-ink md:flex-row">
+      <a href="#main" className="sr-only z-[70] rounded-full bg-ink px-4 py-2 text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
+        Skip to content
+      </a>
+
+      <nav aria-label="Main" className="hidden w-[96px] shrink-0 flex-col items-center gap-1.5 border-r border-line bg-surface py-4 md:flex">
+        <Link to="/" aria-label="Moment home" className="mb-3 rounded-2xl">
+          <Logo size={40} />
+        </Link>
+        {LEFT.map(railItem)}
+        {RIGHT.map(railItem)}
+        <Link
+          to="/post"
+          className="mt-2 flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
+        >
+          <span className="flex size-11 items-center justify-center rounded-full bg-lavender">
+            <Plus size={22} strokeWidth={2.2} aria-hidden />
+          </span>
+          Post
+        </Link>
+        <span className="flex-1" />
+        <NavLink
+          to="/profile"
+          className={({ isActive }) =>
+            `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold ${isActive ? 'bg-lavender-soft text-lavender-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
+          }
+        >
+          <Avatar profile={me} size={32} />
+          Profile
+        </NavLink>
+        <button
+          type="button"
+          onClick={demoMenu.open}
+          className="mt-1 w-[76px] rounded-2xl py-2 text-[12px] leading-tight font-semibold text-ink-muted hover:bg-canvas hover:text-ink"
+        >
+          {getMode() === 'live' ? 'Account' : 'Viewing as'}
+          <span className="block truncate text-[13px] text-ink">{me.name}</span>
+        </button>
+      </nav>
+
+      <main id="main" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 outline-none">
+        <Suspense
+          fallback={
+            <div className="flex h-full items-center justify-center" role="status" aria-label="Loading">
+              <span className="size-8 animate-pulse rounded-full bg-lavender" />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
+      </main>
+
+      {!focused && (
+        <nav aria-label="Main" className="shrink-0 border-t border-line bg-surface pb-safe md:hidden">
+          <div className="grid grid-cols-5 items-end">
+            {LEFT.map(tabItem)}
+            <Link to="/post" aria-label="Post a moment" className="flex min-h-14 items-center justify-center">
+              <span className="flex size-12 -translate-y-1 items-center justify-center rounded-full bg-lavender shadow-soft">
+                <Plus size={24} strokeWidth={2.2} aria-hidden />
+              </span>
+            </Link>
+            {RIGHT.map(tabItem)}
+            <NavLink
+              to="/profile"
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? 'text-lavender-ink' : 'text-ink-muted'}`
+              }
+            >
+              <Avatar profile={me} size={24} />
+              Profile
+            </NavLink>
+          </div>
+        </nav>
+      )}
+
+      <MomentSheet />
+      <DemoMenu />
+      <Toaster />
+    </div>
+  )
+}

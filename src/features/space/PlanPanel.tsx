@@ -1,0 +1,350 @@
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { ArrowDown, ArrowUp, CalendarCheck, CalendarPlus, Check, GripVertical, Lightbulb, MapPin, Pencil, Plus, Send, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Avatar } from '../../components/ui/Avatar'
+import { Button, IconButton } from '../../components/ui/Button'
+import { PillSelect } from '../../components/ui/PillSelect'
+import { toast } from '../../components/ui/Toast'
+import { PLAN_TEMPLATES } from '../../data/templates'
+import type { Plan, PlanStop, Profile, Rsvp, Space } from '../../data/types'
+import { act } from '../../lib/act'
+import { formatInterests } from '../../lib/interests'
+import { photoUrl } from '../../lib/photo'
+import { getMoment, getProfile, planFor, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
+import { useDb, useMe } from '../../lib/store'
+import { suggestStops } from '../../lib/suggest'
+import { dateOptions, DURATION_OPTIONS, formatDate, formatDuration, formatTime, TIME_OPTIONS } from '../../lib/time'
+import { addBlankStop, addMomentToPlan, addTemplateToPlan, announce, changePlan, ensurePlan } from './planActions'
+
+interface PlanPanelProps {
+  space: Space
+}
+
+const TIME_CHOICES = TIME_OPTIONS.map((value) => ({ value, label: formatTime(value) }))
+
+/** The dropdown must always be able to show the stored value, even one outside the usual list. */
+function withValue<T extends string | number>(choices: ReadonlyArray<{ value: T; label: string }>, value: T, label: string) {
+  return choices.some((choice) => choice.value === value) ? choices : [{ value, label }, ...choices]
+}
+const DURATION_CHOICES = DURATION_OPTIONS.map((value) => ({ value, label: formatDuration(value) }))
+const FIELD = 'w-full rounded-lg border border-transparent bg-transparent px-2 py-1 hover:border-line focus:border-lavender-ink focus:bg-surface focus:outline-none'
+
+interface EditableTextProps {
+  value: string
+  label: string
+  placeholder?: string
+  className?: string
+  allowEmpty?: boolean
+  onCommit: (value: string) => void
+}
+
+/** Text that saves when you leave the field, so half-typed words are never sent to the other person. */
+function EditableText({ value, label, placeholder, className = '', allowEmpty = false, onCommit }: EditableTextProps) {
+  const [draft, setDraft] = useState(value)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => {
+    if (!focused) setDraft(value)
+  }, [value, focused])
+  const commit = () => {
+    setFocused(false)
+    const next = draft.trim()
+    if (next !== value && (next || allowEmpty)) onCommit(next)
+    else setDraft(value)
+  }
+  return (
+    <input
+      aria-label={label}
+      value={draft}
+      placeholder={placeholder}
+      maxLength={80}
+      onFocus={() => setFocused(true)}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+      className={`${FIELD} ${className}`}
+    />
+  )
+}
+
+interface StopRowProps {
+  space: Space
+  stop: PlanStop
+  index: number
+  count: number
+  onMove: (from: number, to: number) => void
+}
+
+function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
+  const db = useDb()
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id })
+  const moment = stop.momentId ? getMoment(db, stop.momentId) : undefined
+  const update = (patch: Partial<Pick<PlanStop, 'title' | 'place' | 'time' | 'durationMin'>>) => changePlan(space, { type: 'updateStop', stopId: stop.id, patch })
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`pop-in rounded-card border border-line bg-surface p-2.5 ${isDragging ? 'relative z-10 shadow-lift' : 'shadow-soft'}`}
+    >
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${stop.title}. Press space, then use the arrow keys.`}
+          className="mt-1 flex size-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-muted hover:bg-canvas active:cursor-grabbing"
+        >
+          <GripVertical size={18} aria-hidden />
+        </button>
+        {moment ? (
+          <img src={photoUrl(moment.photo, 112, 112)} alt="" className="mt-0.5 size-12 shrink-0 rounded-xl object-cover" />
+        ) : (
+          <span className="mt-0.5 flex size-12 shrink-0 items-center justify-center rounded-xl bg-lavender-soft text-lavender-ink">
+            <MapPin size={20} aria-hidden />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <EditableText value={stop.title} label="Activity" className="font-semibold" onCommit={(title) => update({ title })} />
+          <EditableText value={stop.place} label="Place" placeholder="Add a place" allowEmpty className="text-sm text-ink-muted" onCommit={(place) => update({ place })} />
+        </div>
+        <IconButton icon={X} label={`Remove ${stop.title}`} tone="plain" onClick={() => changePlan(space, { type: 'removeStop', stopId: stop.id }) && toast.info('Stop removed')} />
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <PillSelect label={`Start time for ${stop.title}`} value={stop.time} options={withValue(TIME_CHOICES, stop.time, formatTime(stop.time))} onChange={(time) => update({ time })} />
+        <PillSelect label={`How long ${stop.title} takes`} value={stop.durationMin} options={DURATION_CHOICES} onChange={(durationMin) => update({ durationMin })} />
+        <span className="ml-auto flex shrink-0">
+          <IconButton icon={ArrowUp} label={`Move ${stop.title} earlier`} tone="plain" disabled={index === 0} onClick={() => onMove(index, index - 1)} />
+          <IconButton icon={ArrowDown} label={`Move ${stop.title} later`} tone="plain" disabled={index === count - 1} onClick={() => onMove(index, index + 1)} />
+        </span>
+      </div>
+    </li>
+  )
+}
+
+const RSVP_CHOICES: Array<{ value: Rsvp; label: string }> = [
+  { value: 'going', label: "I'm in" },
+  { value: 'maybe', label: 'Maybe' },
+  { value: 'no', label: "Can't make it" },
+]
+const RSVP_LABEL: Record<Rsvp, string> = { going: 'In', maybe: 'Maybe', no: "Can't" }
+
+
+function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space; members: Profile[]; firstTime: string | null }) {
+  const me = useMe()
+  const set = planIsSet(plan, space)
+  const proposer = members.find((member) => member.id === plan.proposedBy)
+  const iProposed = plan.proposedBy === me.id
+  const others = members.filter((member) => member.id !== plan.proposedBy)
+
+  if (plan.status === 'draft') return null
+  return (
+    <div className={`rounded-card border p-3 ${set ? 'border-sage bg-sage-soft' : 'border-lavender bg-lavender-soft'}`} aria-live="polite">
+      <p className={`flex items-center gap-2 font-semibold ${set ? 'text-sage-ink' : 'text-lavender-ink'}`}>
+        {set ? <CalendarCheck size={18} aria-hidden /> : <Send size={18} aria-hidden />}
+        {set
+          ? `Plan set · ${formatDate(plan.date)}${firstTime ? ` at ${formatTime(firstTime)}` : ''}`
+          : iProposed
+            ? `Proposed to ${others.map((member) => member.name).join(', ')}`
+            : `${proposer?.name ?? 'Someone'} proposed this plan`}
+      </p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {members.map((member) => {
+          const answer = plan.rsvps[member.id]
+          return (
+            <li key={member.id} className="flex items-center gap-1.5 rounded-full bg-surface py-0.5 pr-2.5 pl-0.5 text-sm">
+              <Avatar profile={member} size={24} />
+              <span className="font-medium">{member.id === me.id ? 'You' : member.name}</span>
+              <span className={answer === 'going' ? 'font-semibold text-sage-ink' : 'text-ink-muted'}>{answer ? RSVP_LABEL[answer] : 'Waiting'}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {!iProposed && (
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Your answer">
+          {RSVP_CHOICES.map((choice) => {
+            const chosen = plan.rsvps[me.id] === choice.value
+            return (
+              <Button
+                key={choice.value}
+                size="sm"
+                variant={chosen ? 'sage' : 'secondary'}
+                icon={chosen ? Check : undefined}
+                aria-pressed={chosen}
+                onClick={() => {
+                  if (!act({ type: 'setRsvp', planId: plan.id, userId: me.id, rsvp: choice.value })) return
+                  if (!chosen) announce(space, `${me.name}: ${choice.label.toLowerCase()} for “${plan.title}”`)
+                }}
+              >
+                {choice.label}
+              </Button>
+            )
+          })}
+        </div>
+      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={Pencil}
+        className="mt-2"
+        onClick={() => {
+          if (!act({ type: 'reopenPlan', planId: plan.id })) return
+          announce(space, `${me.name} reopened “${plan.title}” to make changes`)
+        }}
+      >
+        {iProposed ? 'Edit the plan' : 'Suggest a change'}
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * The plan for a shared space: stops made from moments, in time order, that everyone in the space
+ * can edit. Ideas below are rule-based matches to the interests the members share.
+ */
+export function PlanPanel({ space }: PlanPanelProps) {
+  const db = useDb()
+  const me = useMe()
+  const plan = planFor(db, space.id)
+  const stops = plan ? stopsFor(db, plan.id) : []
+  const members = space.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
+  const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES)
+  const unplanned = spaceMoments(db, space.id).filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
+  const everyone = space.memberIds.length > 2 ? 'you all' : 'you both'
+  const totalMinutes = stops.reduce((sum, stop) => sum + stop.durationMin, 0)
+  const dates = dateOptions(Date.now())
+  const dateChoices = (plan && !dates.includes(plan.date) ? [plan.date, ...dates] : dates).map((value) => ({ value, label: formatDate(value) }))
+
+  const move = (from: number, to: number) => {
+    if (!plan) return
+    if (from < 0 || to < 0 || from >= stops.length || to >= stops.length) return
+    changePlan(space, { type: 'reorderStops', planId: plan.id, orderedIds: arrayMove(stops.map((stop) => stop.id), from, to) })
+  }
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const ids = stops.map((stop) => stop.id)
+    move(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
+  }
+
+  const propose = () => {
+    if (!plan) return
+    if (!act({ type: 'proposePlan', planId: plan.id, userId: me.id })) return
+    announce(space, `${me.name} proposed “${plan.title}” for ${formatDate(plan.date)}`)
+    toast.success('Plan proposed')
+  }
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="space-y-4 px-4 py-4">
+        {plan ? (
+          <>
+            <div>
+              <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Your plan</p>
+              <EditableText value={plan.title} label="Plan title" className="-ml-2 font-display text-2xl" onCommit={(title) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { title } })} />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <PillSelect label="Date" value={plan.date} options={dateChoices} onChange={(date) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { date } })} />
+                {stops.length > 0 && (
+                  <span className="text-sm text-ink-muted">
+                    {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · about {formatDuration(totalMinutes)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <Status plan={plan} space={space} members={members} firstTime={stops[0]?.time ?? null} />
+
+            {stops.length === 0 ? (
+              <p className="rounded-card border-2 border-dashed border-line p-5 text-center text-ink-muted">
+                No stops yet. Drag a moment into the plan tray, or add one below.
+              </p>
+            ) : (
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+                <SortableContext items={stops.map((stop) => stop.id)} strategy={verticalListSortingStrategy}>
+                  <ol className="space-y-2" aria-label="Stops, in order">
+                    {stops.map((stop, index) => (
+                      <StopRow key={stop.id} space={space} stop={stop} index={index} count={stops.length} onMove={move} />
+                    ))}
+                  </ol>
+                </SortableContext>
+              </DndContext>
+            )}
+
+            {plan.status === 'draft' && (
+              <div>
+                <Button full icon={Send} disabled={stops.length === 0} onClick={propose}>
+                  Propose plan
+                </Button>
+                {stops.length === 0 && <p className="mt-1 text-center text-sm text-ink-muted">Add at least one stop to propose it.</p>}
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="rounded-card border-2 border-dashed border-line p-6 text-center">
+            <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-lavender-soft text-lavender-ink">
+              <CalendarPlus size={22} aria-hidden />
+            </span>
+            <p className="mt-3 font-display text-xl">Make it real</p>
+            <p className="mt-1 text-ink-muted">Turn the moments you share into a plan with times and places.</p>
+            <Button className="mt-3" icon={CalendarPlus} onClick={() => ensurePlan(space)}>
+              Start a plan
+            </Button>
+          </div>
+        )}
+
+        {unplanned.length > 0 && (
+          <section aria-labelledby="from-moments">
+            <h3 id="from-moments" className="text-sm font-semibold">
+              From your shared moments
+            </h3>
+            <ul className="mt-2 space-y-2">
+              {unplanned.map((moment) => (
+                <li key={moment.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-2">
+                  <img src={photoUrl(moment.photo, 96, 96)} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{moment.activity || moment.place}</span>
+                    <span className="block truncate text-sm text-ink-muted">{moment.place}</span>
+                  </span>
+                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => addMomentToPlan(space, moment)}>
+                    Add
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {ideas.length > 0 && (
+          <section aria-labelledby="ideas">
+            <h3 id="ideas" className="flex items-center gap-1.5 text-sm font-semibold">
+              <Lightbulb size={16} aria-hidden /> Ideas based on what {everyone} like
+            </h3>
+            <ul className="mt-2 space-y-2">
+              {ideas.map(({ template, because }) => (
+                <li key={template.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{template.title}</span>
+                    <span className="block truncate text-sm text-ink-muted">
+                      {template.place} · {template.neighborhood}
+                    </span>
+                    <span className="block text-sm text-lavender-ink">Because {everyone} like {formatInterests(because, 2)}</span>
+                  </span>
+                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
+                    Add
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <Button variant="ghost" icon={Plus} onClick={() => addBlankStop(space)}>
+          Add your own stop
+        </Button>
+      </div>
+    </div>
+  )
+}

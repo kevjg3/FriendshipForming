@@ -1,0 +1,311 @@
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
+import { CalendarCheck, Check, Users } from 'lucide-react'
+import { createContext, useContext, type CSSProperties, type MouseEvent } from 'react'
+import { interestName } from '../lib/interests'
+import { styleFor } from '../lib/interestStyle'
+import { avatarUrl, photoUrl } from '../lib/photo'
+import { initialOf } from '../components/ui/Avatar'
+
+/** What dragging something over this node would do. */
+export type DropState = 'candidate' | 'valid' | 'invalid'
+
+interface NodeState extends Record<string, unknown> {
+  dim?: boolean
+  drop?: DropState
+  active?: boolean
+  halo?: boolean
+  fresh?: boolean
+}
+
+export interface InterestData extends NodeState {
+  interestId: string
+  count: number
+  /** Shown instead of the count, e.g. for an interest only you have posted in so far. */
+  note?: string
+}
+
+/** Long names people give interests get a smaller size so they stay inside the circle. */
+function nameSize(name: string): string {
+  const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length))
+  if (name.length > 18 || longestWord > 9) return 'text-[13px]'
+  if (name.length > 10 || longestWord > 7) return 'text-base'
+  return 'text-xl'
+}
+export interface MergedData extends NodeState {
+  a: string
+  b: string
+  count: number
+}
+export interface TopicData extends NodeState {
+  interestId: string
+  count: number
+}
+export interface MomentData extends NodeState {
+  photo: string
+  /** Read by screen readers; also shown under the node unless `quiet`. */
+  title: string
+  subtitle?: string
+  accent: string
+  mine?: boolean
+  /** Small badge on the corner, e.g. "You". */
+  tag?: string
+  /** Hide the label under the node (used where nodes sit close together). */
+  quiet?: boolean
+  inPlan?: boolean
+}
+export interface PersonData extends NodeState {
+  name: string
+  avatar: string
+  me?: boolean
+  relation?: 'friend' | 'pending' | 'none'
+  picked?: boolean
+}
+export interface GroupData extends NodeState {
+  name: string
+  avatars: string[]
+  count: number
+  member?: boolean
+}
+export interface MoreData extends NodeState {
+  count: number
+}
+
+export type CanvasNode = Node<Record<string, unknown>>
+
+interface CanvasActions {
+  activate: (id: string, modifiers: { shift: boolean }) => void
+}
+
+export const CanvasContext = createContext<CanvasActions>({ activate: () => undefined })
+
+function useActivate(id: string) {
+  const { activate } = useContext(CanvasContext)
+  return (event: MouseEvent) => activate(id, { shift: event.shiftKey })
+}
+
+/* Edges attach to one invisible point at the node's centre, so lines run centre to centre. */
+const CENTER: CSSProperties = {
+  top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 1, height: 1, minWidth: 0, minHeight: 0,
+  border: 0, opacity: 0, pointerEvents: 'none',
+}
+
+function Anchors() {
+  return (
+    <>
+      <Handle type="source" position={Position.Top} isConnectable={false} style={CENTER} />
+      <Handle type="target" position={Position.Top} isConnectable={false} style={CENTER} />
+    </>
+  )
+}
+
+function stateClass(data: NodeState): string {
+  const drop =
+    data.drop === 'valid'
+      ? 'drop-valid outline-[3px] outline-lavender outline-offset-4'
+      : data.drop === 'invalid'
+        ? 'outline-[3px] outline-dashed outline-danger outline-offset-4'
+        : data.drop === 'candidate'
+          ? 'outline-2 outline-dashed outline-lavender outline-offset-4'
+          : ''
+  return [
+    'node-body relative',
+    data.dim ? 'opacity-30' : '',
+    data.active ? 'outline-[3px] outline-ink outline-offset-4' : '',
+    data.halo ? 'halo' : '',
+    data.fresh ? 'pop-in' : '',
+    drop,
+  ].join(' ')
+}
+
+const BUTTON = 'flex size-full cursor-[inherit] flex-col items-center justify-center rounded-full outline-offset-4'
+
+/** Top-level interest: a labelled circle with its icon and how many moments are nearby. */
+export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
+  const style = styleFor(data.interestId)
+  const Icon = style.icon
+  return (
+    <div className={`${stateClass(data)} size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
+      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${data.note ?? `${data.count} nearby`}`} aria-pressed={Boolean(data.active)}>
+        <Icon size={22} className={style.text} aria-hidden />
+        <span className={`line-clamp-2 max-w-full px-1 font-display leading-tight break-words ${nameSize(interestName(data.interestId))}`}>{interestName(data.interestId)}</span>{' '}
+        <span className="text-[13px] whitespace-nowrap text-ink-muted">{data.note ?? `${data.count} nearby`}</span>
+      </button>
+      <Anchors />
+    </div>
+  )
+}
+
+/** Two interests combined: a Venn pair whose lavender overlap holds the shared moments. */
+export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
+  const left = styleFor(data.a)
+  const right = styleFor(data.b)
+  const LeftIcon = left.icon
+  const RightIcon = right.icon
+  const label = `${interestName(data.a)} + ${interestName(data.b)}`
+  return (
+    <div className={`${stateClass(data)} size-full rounded-[70px]`}>
+      <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} shared: ${label}`}>
+        <svg viewBox="0 0 220 140" className="size-full overflow-visible" aria-hidden>
+          <circle cx="70" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
+          <circle cx="150" cy="70" r="62" fill="var(--color-surface)" stroke={right.color} strokeWidth="4" />
+          <path d="M110 22.63A62 62 0 0 1 110 117.37A62 62 0 0 1 110 22.63Z" fill="var(--color-lavender)" />
+          <circle cx="70" cy="70" r="62" fill="none" stroke={left.color} strokeWidth="4" />
+          <circle cx="150" cy="70" r="62" fill="none" stroke={right.color} strokeWidth="4" />
+        </svg>
+        <LeftIcon size={22} className={`absolute top-1/2 left-[13%] -translate-y-1/2 ${left.text}`} aria-hidden />
+        <RightIcon size={22} className={`absolute top-1/2 right-[13%] -translate-y-1/2 ${right.text}`} aria-hidden />
+        <span className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-display text-3xl leading-none">{data.count}</span>{' '}
+          <span className="text-[12px] font-semibold">shared</span>
+        </span>
+      </button>
+      <span className="pointer-events-none absolute top-full left-1/2 mt-2 w-max -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
+      <Anchors />
+    </div>
+  )
+}
+
+/** Subtopic or preference under an interest. */
+export function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
+  const style = styleFor(data.interestId)
+  return (
+    <div className={`${stateClass(data)} rounded-full`}>
+      <button
+        type="button"
+        onClick={useActivate(id)}
+        aria-pressed={Boolean(data.active)}
+        className={`flex min-h-9 cursor-[inherit] items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap shadow-soft outline-offset-4 ${style.border} ${style.text} ${data.active ? style.soft : 'bg-surface'}`}
+      >
+        {interestName(data.interestId)}
+        <span className="rounded-full bg-canvas px-1.5 text-[12px] text-ink tabular-nums">{data.count}</span>
+      </button>
+      <Anchors />
+    </div>
+  )
+}
+
+const LABEL = 'pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-32 -translate-x-1/2 text-center leading-tight'
+
+/** A moment: a circular photo, ringed in its interest colour, labelled with who and where. */
+export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
+  const size = width ?? 72
+  return (
+    <div className={`${stateClass(data)} size-full rounded-full`}>
+      <button
+        type="button"
+        onClick={useActivate(id)}
+        aria-label={`${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : ''}`}
+        className={`${BUTTON} overflow-hidden border-[3px] bg-line shadow-soft`}
+        style={{ borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
+      >
+        <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
+      </button>
+      {data.tag && (
+        <span className="pointer-events-none absolute -top-1 -right-1 rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold text-canvas">{data.tag}</span>
+      )}
+      {data.inPlan && (
+        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-sage text-ink" title="In the plan">
+          <CalendarCheck size={14} aria-hidden />
+        </span>
+      )}
+      {!data.quiet && (
+        <span className={LABEL}>
+          <span className="block truncate text-[13px] font-semibold">{data.title}</span>
+          {data.subtitle && <span className="block truncate text-[12px] text-ink-muted">{data.subtitle}</span>}
+        </span>
+      )}
+      <Anchors />
+    </div>
+  )
+}
+
+const RELATION_RING: Record<NonNullable<PersonData['relation']>, string> = {
+  friend: 'ring-[3px] ring-sage',
+  pending: 'ring-[3px] ring-lavender ring-offset-2 ring-offset-canvas',
+  none: 'ring-2 ring-line',
+}
+
+/** A person: an avatar, ringed by how you relate to them. */
+export function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
+  const size = width ?? 60
+  const ring = data.me ? 'ring-[3px] ring-ink ring-offset-2 ring-offset-canvas' : RELATION_RING[data.relation ?? 'none']
+  const relation = data.me ? 'you' : data.relation === 'friend' ? 'connected' : data.relation === 'pending' ? 'request pending' : 'not connected yet'
+  return (
+    <div className={`${stateClass(data)} size-full rounded-full`}>
+      <button type="button" onClick={useActivate(id)} aria-label={`${data.name}, ${relation}${data.picked ? ', selected' : ''}`} className={`${BUTTON} ${ring} bg-line`}>
+        {data.avatar ? (
+          <img src={avatarUrl(data.avatar, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
+        ) : (
+          <span className="flex size-full items-center justify-center rounded-full bg-lavender-soft font-display text-lavender-ink" style={{ fontSize: Math.round(size * 0.42) }}>
+            {initialOf(data.name)}
+          </span>
+        )}
+      </button>
+      {data.picked && (
+        <span className="pointer-events-none absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full bg-lavender-ink text-surface">
+          <Check size={14} strokeWidth={3} aria-hidden />
+        </span>
+      )}
+      {data.relation === 'friend' && !data.picked && (
+        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-sage text-ink" title="Connected">
+          <Check size={12} strokeWidth={3} aria-hidden />
+        </span>
+      )}
+      <span className={`${LABEL} text-[13px] font-semibold`}>{data.me ? 'You' : data.name}</span>
+      <Anchors />
+    </div>
+  )
+}
+
+/** A group: a labelled hull holding its members' faces. */
+export function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
+  return (
+    <div className={`${stateClass(data)} rounded-[28px]`}>
+      <button
+        type="button"
+        onClick={useActivate(id)}
+        aria-label={`Group: ${data.name}, ${data.count} members${data.member ? ', you are a member' : ''}`}
+        className={`flex min-h-12 cursor-[inherit] items-center gap-2 rounded-[28px] border-2 border-dashed px-3 py-1.5 whitespace-nowrap shadow-soft outline-offset-4 ${data.member ? 'border-sage-ink bg-sage-soft' : 'border-ink/40 bg-surface'}`}
+      >
+        <Users size={18} aria-hidden />
+        <span className="flex">
+          {data.avatars.slice(0, 3).map((avatar, index) => (
+            <img key={`${index}-${avatar}`} src={avatarUrl(avatar, 56)} alt="" draggable={false} className={`size-7 rounded-full border-2 border-surface object-cover ${index > 0 ? '-ml-2' : ''}`} />
+          ))}
+        </span>
+        <span className="text-sm font-semibold tabular-nums">{data.count}</span>
+      </button>
+      <span className={`${LABEL} text-[13px] font-semibold`}>{data.name}</span>
+      <Anchors />
+    </div>
+  )
+}
+
+/** Dashed outline left behind while a node is being dragged, showing where it came from. */
+export function GhostNode() {
+  return <div className="pointer-events-none size-full rounded-full border-2 border-dashed border-ink/25" aria-hidden />
+}
+
+/** Stand-in for everything that did not fit on screen. */
+export function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
+  return (
+    <div className={`${stateClass(data)} size-full rounded-full`}>
+      <button type="button" onClick={useActivate(id)} className={`${BUTTON} border-2 border-dashed border-ink/40 bg-surface text-sm font-semibold`}>
+        +{data.count}
+        <span className="text-[12px] font-medium text-ink-muted">more</span>
+      </button>
+      <Anchors />
+    </div>
+  )
+}
+
+export const NODE_TYPES = {
+  interest: InterestNode,
+  merged: MergedNode,
+  topic: TopicNode,
+  moment: MomentNode,
+  person: PersonNode,
+  group: GroupNode,
+  ghost: GhostNode,
+  more: MoreNode,
+}

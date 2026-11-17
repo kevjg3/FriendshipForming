@@ -34,6 +34,25 @@
   --color-food: #6b7a2c;
   --color-music: #2f7f86;
   --color-art: #c9566b;
+  /* Darker accents for when an interest colour is used as small text (AA on canvas) */
+  --color-books-ink: #5f4688;
+  --color-coffee-ink: #8a4521;
+  --color-food-ink: #535f1d;
+  --color-music-ink: #21626a;
+  --color-art-ink: #a33650;
+  /* Colours for interests people create, assigned by name so an interest always keeps its colour */
+  --color-i1: #2e6fb0;
+  --color-i1-ink: #245a8f;
+  --color-i2: #8e4c8c;
+  --color-i2-ink: #723c70;
+  --color-i3: #4f7f52;
+  --color-i3-ink: #3c6340;
+  --color-i4: #a8741a;
+  --color-i4-ink: #7c5513;
+  --color-i5: #5b6b7f;
+  --color-i5-ink: #46546a;
+  --color-i6: #a2493d;
+  --color-i6-ink: #823a31;
 
   /* Shape */
   --radius-card: 16px;
@@ -60,9 +79,12 @@ body {
   }
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-lavender-ink);
-  outline-offset: 2px;
+/* In the base layer so a component can opt out (for example a dialog panel that takes focus). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-lavender-ink);
+    outline-offset: 2px;
+  }
 }
 
 @keyframes dash {
@@ -77,6 +99,146 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .edge-pending {
+    animation: none;
+  }
+}
+
+/* ── App shell ─────────────────────────────────────────────────────────────── */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+button,
+a,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+/* iOS zooms the page when a focused field is under 16px. In the base layer so size utilities can still enlarge a field. */
+@layer base {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* ── Constellation canvas (React Flow) ─────────────────────────────────────── */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-node-border-radius: 9999px;
+  font-family: var(--font-sans);
+}
+
+.react-flow__node {
+  cursor: grab;
+  border-radius: 9999px;
+}
+
+.react-flow__node.dragging {
+  cursor: grabbing;
+}
+
+/* Nodes that are sent back to where they came from glide instead of jumping */
+.react-flow__node.snap {
+  transition: transform 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.react-flow__handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.node-body {
+  transition: transform 180ms ease, box-shadow 180ms ease, opacity 180ms ease;
+}
+
+.react-flow__node.dragging .node-body {
+  transform: scale(1.08) rotate(-2deg);
+  box-shadow: var(--shadow-lift);
+}
+
+@keyframes target-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 6px rgb(169 155 239 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgb(169 155 239 / 0.18);
+  }
+}
+
+.drop-valid {
+  animation: target-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.pop-in {
+  animation: pop-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes halo {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.halo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid var(--color-lavender);
+  animation: halo 1.4s ease-out 3;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.snap,
+  .node-body {
+    transition: none;
+  }
+
+  .drop-valid,
+  .pop-in,
+  .halo::after {
     animation: none;
   }
 }

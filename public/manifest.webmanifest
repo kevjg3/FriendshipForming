@@ -1,0 +1,10 @@
+{
+  "name": "Moment",
+  "short_name": "Moment",
+  "description": "Meet people through shared moments, a constellation of interests, and plans you make together.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#f8f7f4",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

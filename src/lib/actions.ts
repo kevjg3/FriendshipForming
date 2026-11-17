@@ -1,0 +1,409 @@
+import type { Connection, Db, Id, InterestRecord, Message, Moment, Plan, PlanStop, Profile, Rsvp, Space, SpaceLink, SpaceNode } from '../data/types'
+import { formatInterests, sharedInterests } from './interests'
+import { canDeleteMoment } from './selectors'
+import { fromMinutes, LAST_SLOT, toMinutes } from './time'
+
+/**
+ * Every change to app data is one of these actions. The reducer is pure: callers supply ids and
+ * timestamps, so the same action always produces the same state (and can be replayed by a backend).
+ */
+export type Action =
+  | { type: 'reset'; db: Db }
+  | { type: 'toggleSave'; userId: Id; momentId: Id }
+  | { type: 'postMoment'; moment: Moment }
+  | { type: 'deleteMoment'; momentId: Id }
+  | { type: 'createInterest'; interest: InterestRecord }
+  | { type: 'createProfile'; profile: Profile }
+  | { type: 'updateProfile'; userId: Id; patch: Partial<Pick<Profile, 'name' | 'avatar' | 'bio' | 'neighborhood' | 'interestIds'>> }
+  | { type: 'sendConnection'; connection: Connection }
+  | { type: 'respondConnection'; connectionId: Id; accept: boolean; spaceId: Id; at: number }
+  | { type: 'cancelConnection'; connectionId: Id }
+  | { type: 'createGroup'; space: Space; openerMomentId: Id | null; at: number }
+  | { type: 'respondInvite'; spaceId: Id; userId: Id; accept: boolean; at: number }
+  | { type: 'requestJoin'; spaceId: Id; userId: Id }
+  | { type: 'respondJoin'; spaceId: Id; userId: Id; accept: boolean; at: number }
+  | { type: 'addSpaceNode'; spaceId: Id; momentId: Id; addedBy: Id }
+  | { type: 'moveSpaceNode'; spaceId: Id; momentId: Id; x: number; y: number }
+  | { type: 'removeSpaceNode'; spaceId: Id; momentId: Id }
+  | { type: 'restoreSpaceNode'; node: SpaceNode; links: SpaceLink[] }
+  | { type: 'linkMoments'; linkId: Id; spaceId: Id; a: Id; b: Id; createdBy: Id; reasonIds: Id[] }
+  | { type: 'removeLink'; linkId: Id }
+  | { type: 'sendMessage'; message: Message }
+  | { type: 'createPlan'; plan: Plan }
+  | { type: 'updatePlan'; planId: Id; patch: Partial<Pick<Plan, 'title' | 'date'>> }
+  | { type: 'addStop'; stop: PlanStop }
+  | { type: 'updateStop'; stopId: Id; patch: Partial<Pick<PlanStop, 'title' | 'place' | 'time' | 'durationMin'>> }
+  | { type: 'removeStop'; stopId: Id }
+  | { type: 'reorderStops'; planId: Id; orderedIds: Id[] }
+  | { type: 'proposePlan'; planId: Id; userId: Id }
+  | { type: 'setRsvp'; planId: Id; userId: Id; rsvp: Rsvp }
+  | { type: 'reopenPlan'; planId: Id }
+
+const MAX_SPACE_INTERESTS = 5
+const DEFAULT_FIRST_STOP = '14:00'
+const GOLDEN_ANGLE = 2.39996
+
+const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)]
+
+/** Where the nth moment lands in a shared space: first two side by side, the rest on a spiral. */
+function spiralSlot(index: number): { x: number; y: number } {
+  if (index === 0) return { x: -110, y: 0 }
+  if (index === 1) return { x: 110, y: 0 }
+  const radius = 150 + 34 * (index - 1)
+  return { x: Math.round(Math.cos(index * GOLDEN_ANGLE) * radius), y: Math.round(Math.sin(index * GOLDEN_ANGLE) * radius) }
+}
+
+/** Closer than this, two nodes would overlap. */
+const MIN_NODE_GAP = 90
+
+/** Where the next moment lands in a shared space: the first free spot on a spiral, never on top of another. */
+export function nextNodePosition(count: number, taken: ReadonlyArray<{ x: number; y: number }> = []): { x: number; y: number } {
+  for (let index = count; ; index += 1) {
+    const slot = spiralSlot(index)
+    if (taken.every((point) => Math.hypot(point.x - slot.x, point.y - slot.y) >= MIN_NODE_GAP)) return slot
+  }
+}
+
+/** Time a newly added stop should start: right after the last one ends. */
+export function nextStopTime(stops: readonly PlanStop[]): string {
+  const last = stops[stops.length - 1]
+  // Never past the last start time, and never wrapping past midnight to the top of the plan.
+  return last ? fromMinutes(Math.min(toMinutes(last.time) + last.durationMin, LAST_SLOT)) : DEFAULT_FIRST_STOP
+}
+
+function systemMessage(id: Id, spaceId: Id, authorId: Id, body: string, at: number): Message {
+  return { id, spaceId, authorId, body, momentId: null, system: true, createdAt: at }
+}
+
+function withNode(db: Db, spaceId: Id, momentId: Id, addedBy: Id): Db {
+  if (db.spaceNodes.some((node) => node.spaceId === spaceId && node.momentId === momentId)) return db
+  const placed = db.spaceNodes.filter((node) => node.spaceId === spaceId)
+  return { ...db, spaceNodes: [...db.spaceNodes, { spaceId, momentId, addedBy, ...nextNodePosition(placed.length, placed) }] }
+}
+
+function mapSpace(db: Db, spaceId: Id, update: (space: Space) => Space): Db {
+  return { ...db, spaces: db.spaces.map((space) => (space.id === spaceId ? update(space) : space)) }
+}
+
+/** Any edit to a proposed plan sends it back to draft so nobody is held to something they did not see. */
+function touchPlan(db: Db, planId: Id, update: (plan: Plan) => Plan = (plan) => plan): Db {
+  return {
+    ...db,
+    plans: db.plans.map((plan) =>
+      plan.id === planId ? { ...update(plan), status: 'draft' as const, proposedBy: null, rsvps: {} } : plan,
+    ),
+  }
+}
+
+/** Replace one plan's stops, keeping them in chronological order (stable for equal times). */
+function withPlanStops(db: Db, planId: Id, stops: PlanStop[]): Db {
+  const ordered = stops
+    .map((stop, index) => ({ stop, index }))
+    .sort((x, y) => x.stop.time.localeCompare(y.stop.time) || x.index - y.index)
+    .map(({ stop }) => stop)
+  return { ...db, planStops: [...db.planStops.filter((stop) => stop.planId !== planId), ...ordered] }
+}
+
+function acceptConnection(db: Db, connection: Connection, spaceId: Id, at: number): Db {
+  const from = db.profiles.find((profile) => profile.id === connection.fromUserId)
+  const to = db.profiles.find((profile) => profile.id === connection.toUserId)
+  if (!from || !to) return db
+  const interestIds = unique([
+    ...connection.sharedInterestIds,
+    ...sharedInterests(from.interestIds, to.interestIds),
+  ]).slice(0, MAX_SPACE_INTERESTS)
+  const space: Space = {
+    id: spaceId,
+    kind: 'pair',
+    name: '',
+    ownerId: from.id,
+    memberIds: [from.id, to.id],
+    invitedIds: [],
+    requestedIds: [],
+    interestIds,
+    isPublic: false,
+    createdAt: at,
+  }
+  const reason = connection.sharedInterestIds.length > 0 ? ` over ${formatInterests(connection.sharedInterestIds)}` : ''
+  const opening: Message[] = [
+    systemMessage(`${spaceId}-sys0`, spaceId, to.id, `${from.name} and ${to.name} connected${reason}`, at),
+  ]
+  if (connection.note.trim()) {
+    opening.push({
+      id: `${spaceId}-note`,
+      spaceId,
+      authorId: from.id,
+      body: connection.note.trim(),
+      momentId: null,
+      system: false,
+      createdAt: at + 1,
+    })
+  }
+  const base: Db = {
+    ...db,
+    connections: db.connections.map((item) =>
+      item.id === connection.id ? { ...item, status: 'accepted' as const, spaceId, respondedAt: at } : item,
+    ),
+    spaces: [...db.spaces, space],
+    messages: [...db.messages, ...opening],
+  }
+  const withBoth = withNode(withNode(base, spaceId, connection.fromMomentId, from.id), spaceId, connection.toMomentId, to.id)
+  return {
+    ...withBoth,
+    spaceLinks: [
+      ...withBoth.spaceLinks,
+      {
+        id: `${spaceId}-link0`,
+        spaceId,
+        a: connection.fromMomentId,
+        b: connection.toMomentId,
+        createdBy: from.id,
+        reasonIds: connection.sharedInterestIds,
+      },
+    ],
+  }
+}
+
+function deleteMoment(db: Db, momentId: Id): Db {
+  if (!canDeleteMoment(db, momentId)) return db
+  return {
+    ...db,
+    moments: db.moments.filter((moment) => moment.id !== momentId),
+    saves: db.saves.filter((save) => save.momentId !== momentId),
+    messages: db.messages.map((message) => (message.momentId === momentId ? { ...message, momentId: null } : message)),
+    planStops: db.planStops.map((stop) => (stop.momentId === momentId ? { ...stop, momentId: null } : stop)),
+  }
+}
+
+export function reduce(db: Db, action: Action): Db {
+  switch (action.type) {
+    case 'reset':
+      return action.db
+
+    case 'toggleSave': {
+      const exists = db.saves.some((save) => save.userId === action.userId && save.momentId === action.momentId)
+      const saves = exists
+        ? db.saves.filter((save) => !(save.userId === action.userId && save.momentId === action.momentId))
+        : [...db.saves, { userId: action.userId, momentId: action.momentId }]
+      return { ...db, saves }
+    }
+
+    case 'postMoment':
+      return { ...db, moments: [action.moment, ...db.moments] }
+
+    case 'deleteMoment':
+      return deleteMoment(db, action.momentId)
+
+    case 'createInterest': {
+      // Same name, same id: if someone already started it, it is simply used.
+      const { interest } = action
+      if (db.interests.some((item) => item.id === interest.id)) return db
+      if (interest.parentId && !db.interests.some((item) => item.id === interest.parentId)) return db
+      return { ...db, interests: [...db.interests, interest] }
+    }
+
+    case 'createProfile':
+      return db.profiles.some((profile) => profile.id === action.profile.id) ? db : { ...db, profiles: [...db.profiles, action.profile] }
+
+    case 'updateProfile':
+      return {
+        ...db,
+        profiles: db.profiles.map((profile) => (profile.id === action.userId ? { ...profile, ...action.patch } : profile)),
+      }
+
+    case 'sendConnection': {
+      const duplicate = db.connections.some(
+        (item) =>
+          item.status === 'pending' &&
+          [item.fromUserId, item.toUserId].includes(action.connection.fromUserId) &&
+          [item.fromUserId, item.toUserId].includes(action.connection.toUserId),
+      )
+      return duplicate ? db : { ...db, connections: [...db.connections, action.connection] }
+    }
+
+    case 'respondConnection': {
+      const connection = db.connections.find((item) => item.id === action.connectionId)
+      if (!connection || connection.status !== 'pending') return db
+      if (action.accept) return acceptConnection(db, connection, action.spaceId, action.at)
+      return {
+        ...db,
+        connections: db.connections.map((item) =>
+          item.id === connection.id ? { ...item, status: 'declined' as const, respondedAt: action.at } : item,
+        ),
+      }
+    }
+
+    case 'cancelConnection':
+      return {
+        ...db,
+        connections: db.connections.map((item) =>
+          item.id === action.connectionId && item.status === 'pending' ? { ...item, status: 'cancelled' as const } : item,
+        ),
+      }
+
+    case 'createGroup': {
+      const owner = db.profiles.find((profile) => profile.id === action.space.ownerId)
+      const base: Db = {
+        ...db,
+        spaces: [...db.spaces, action.space],
+        messages: [
+          ...db.messages,
+          systemMessage(`${action.space.id}-sys0`, action.space.id, action.space.ownerId, `${owner?.name ?? 'Someone'} started ${action.space.name}`, action.at),
+        ],
+      }
+      return action.openerMomentId ? withNode(base, action.space.id, action.openerMomentId, action.space.ownerId) : base
+    }
+
+    case 'respondInvite': {
+      const space = db.spaces.find((item) => item.id === action.spaceId)
+      if (!space || !space.invitedIds.includes(action.userId)) return db
+      const next = mapSpace(db, space.id, (item) => ({
+        ...item,
+        invitedIds: item.invitedIds.filter((userId) => userId !== action.userId),
+        memberIds: action.accept ? [...item.memberIds, action.userId] : item.memberIds,
+      }))
+      if (!action.accept) return next
+      const name = db.profiles.find((profile) => profile.id === action.userId)?.name ?? 'Someone'
+      return {
+        ...next,
+        messages: [...next.messages, systemMessage(`${space.id}-join-${action.userId}`, space.id, action.userId, `${name} joined`, action.at)],
+      }
+    }
+
+    case 'requestJoin': {
+      const space = db.spaces.find((item) => item.id === action.spaceId)
+      if (!space || !space.isPublic) return db
+      const involved = [...space.memberIds, ...space.invitedIds, ...space.requestedIds]
+      if (involved.includes(action.userId)) return db
+      return mapSpace(db, space.id, (item) => ({ ...item, requestedIds: [...item.requestedIds, action.userId] }))
+    }
+
+    case 'respondJoin': {
+      const space = db.spaces.find((item) => item.id === action.spaceId)
+      if (!space || !space.requestedIds.includes(action.userId)) return db
+      const next = mapSpace(db, space.id, (item) => ({
+        ...item,
+        requestedIds: item.requestedIds.filter((userId) => userId !== action.userId),
+        memberIds: action.accept ? [...item.memberIds, action.userId] : item.memberIds,
+      }))
+      if (!action.accept) return next
+      const name = db.profiles.find((profile) => profile.id === action.userId)?.name ?? 'Someone'
+      return {
+        ...next,
+        messages: [...next.messages, systemMessage(`${space.id}-join-${action.userId}`, space.id, action.userId, `${name} joined`, action.at)],
+      }
+    }
+
+    case 'addSpaceNode':
+      return withNode(db, action.spaceId, action.momentId, action.addedBy)
+
+    case 'moveSpaceNode':
+      return {
+        ...db,
+        spaceNodes: db.spaceNodes.map((node) =>
+          node.spaceId === action.spaceId && node.momentId === action.momentId ? { ...node, x: action.x, y: action.y } : node,
+        ),
+      }
+
+    case 'removeSpaceNode':
+      return {
+        ...db,
+        spaceNodes: db.spaceNodes.filter((node) => !(node.spaceId === action.spaceId && node.momentId === action.momentId)),
+        spaceLinks: db.spaceLinks.filter(
+          (link) => !(link.spaceId === action.spaceId && (link.a === action.momentId || link.b === action.momentId)),
+        ),
+      }
+
+    case 'restoreSpaceNode': {
+      // Undo for "Remove from space": put the node back where it was, with its links.
+      const { node } = action
+      if (db.spaceNodes.some((item) => item.spaceId === node.spaceId && item.momentId === node.momentId)) return db
+      const linkIds = new Set(db.spaceLinks.map((link) => link.id))
+      return { ...db, spaceNodes: [...db.spaceNodes, node], spaceLinks: [...db.spaceLinks, ...action.links.filter((link) => !linkIds.has(link.id))] }
+    }
+
+    case 'linkMoments': {
+      if (action.a === action.b) return db
+      const exists = db.spaceLinks.some(
+        (link) => link.spaceId === action.spaceId && [link.a, link.b].includes(action.a) && [link.a, link.b].includes(action.b),
+      )
+      if (exists) return db
+      const withBoth = withNode(withNode(db, action.spaceId, action.a, action.createdBy), action.spaceId, action.b, action.createdBy)
+      return {
+        ...withBoth,
+        spaceLinks: [
+          ...withBoth.spaceLinks,
+          { id: action.linkId, spaceId: action.spaceId, a: action.a, b: action.b, createdBy: action.createdBy, reasonIds: action.reasonIds },
+        ],
+      }
+    }
+
+    case 'removeLink':
+      return { ...db, spaceLinks: db.spaceLinks.filter((link) => link.id !== action.linkId) }
+
+    case 'sendMessage':
+      return action.message.body.trim() || action.message.momentId ? { ...db, messages: [...db.messages, action.message] } : db
+
+    case 'createPlan':
+      return db.plans.some((plan) => plan.spaceId === action.plan.spaceId) ? db : { ...db, plans: [...db.plans, action.plan] }
+
+    case 'updatePlan':
+      return touchPlan(db, action.planId, (plan) => ({ ...plan, ...action.patch }))
+
+    case 'addStop': {
+      const stops = db.planStops.filter((stop) => stop.planId === action.stop.planId)
+      return withPlanStops(touchPlan(db, action.stop.planId), action.stop.planId, [...stops, action.stop])
+    }
+
+    case 'updateStop': {
+      const target = db.planStops.find((stop) => stop.id === action.stopId)
+      if (!target) return db
+      const stops = db.planStops
+        .filter((stop) => stop.planId === target.planId)
+        .map((stop) => (stop.id === target.id ? { ...stop, ...action.patch } : stop))
+      return withPlanStops(touchPlan(db, target.planId), target.planId, stops)
+    }
+
+    case 'removeStop': {
+      const target = db.planStops.find((stop) => stop.id === action.stopId)
+      if (!target) return db
+      return { ...touchPlan(db, target.planId), planStops: db.planStops.filter((stop) => stop.id !== target.id) }
+    }
+
+    case 'reorderStops': {
+      // The time slots stay where they are; the activities move between them.
+      const stops = db.planStops.filter((stop) => stop.planId === action.planId)
+      const byId = new Map(stops.map((stop) => [stop.id, stop]))
+      const isPermutation = action.orderedIds.length === stops.length && new Set(action.orderedIds).size === stops.length && action.orderedIds.every((stopId) => byId.has(stopId))
+      if (!isPermutation) return db
+      const reordered = action.orderedIds.map((stopId, index) => ({ ...byId.get(stopId)!, time: stops[index].time }))
+      return withPlanStops(touchPlan(db, action.planId), action.planId, reordered)
+    }
+
+    case 'proposePlan': {
+      const hasStops = db.planStops.some((stop) => stop.planId === action.planId)
+      if (!hasStops) return db
+      return {
+        ...db,
+        plans: db.plans.map((plan) =>
+          plan.id === action.planId
+            ? { ...plan, status: 'proposed' as const, proposedBy: action.userId, rsvps: { [action.userId]: 'going' as const } }
+            : plan,
+        ),
+      }
+    }
+
+    case 'setRsvp':
+      return {
+        ...db,
+        plans: db.plans.map((plan) =>
+          plan.id === action.planId && plan.status === 'proposed'
+            ? { ...plan, rsvps: { ...plan.rsvps, [action.userId]: action.rsvp } }
+            : plan,
+        ),
+      }
+
+    case 'reopenPlan':
+      return touchPlan(db, action.planId)
+  }
+}

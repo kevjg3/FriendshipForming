@@ -1,0 +1,89 @@
+import { BaseEdge, EdgeLabelRenderer, getStraightPath, type Edge, type EdgeProps } from '@xyflow/react'
+
+export type LinkKind = 'tree' | 'overlap' | 'mine' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
+
+export interface LinkData extends Record<string, unknown> {
+  kind: LinkKind
+  label?: string
+  /** Makes the label a button (used to merge two interests from their overlap count). */
+  onLabelClick?: () => void
+  labelHint?: string
+  weight?: number
+  dim?: boolean
+}
+
+export type LinkEdge = Edge<LinkData, 'link'>
+
+const MAX_OVERLAP_WIDTH = 7
+
+const STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean }> = {
+  tree: { stroke: '#cfc9bd', width: 1.5 },
+  overlap: { stroke: '#b9b2a4', width: 2 },
+  mine: { stroke: '#b9b2a4', width: 1.5 },
+  member: { stroke: '#b9b2a4', width: 1.5, dash: '2 6' },
+  suggested: { stroke: 'var(--color-ink-muted)', width: 1.5, dash: '2 7' },
+  pending: { stroke: 'var(--color-lavender)', width: 3, dash: '9 8', animated: true },
+  accepted: { stroke: 'var(--color-sage)', width: 3.5 },
+  friend: { stroke: 'var(--color-sage)', width: 2 },
+}
+
+/**
+ * Every line in every constellation. The style carries meaning and never relies on colour alone:
+ * dotted = suggested, moving dashes = waiting for a reply, solid = accepted.
+ */
+export function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
+  const kind = data?.kind ?? 'tree'
+  const style = STYLE[kind]
+  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
+  const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.5 + (data?.weight ?? 1) * 0.9) : style.width
+  const label = data?.label
+
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={path}
+        className={style.animated ? 'edge-pending' : undefined}
+        style={{
+          stroke: style.stroke,
+          strokeWidth: width,
+          strokeDasharray: style.dash,
+          strokeLinecap: 'round',
+          opacity: data?.dim ? 0.18 : 1,
+          transition: 'opacity 200ms ease',
+        }}
+        interactionWidth={0}
+      />
+      {label && !data?.dim && (
+        <EdgeLabelRenderer>
+          <div
+            className="nodrag nopan pointer-events-auto absolute"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, zIndex: 5 }}
+          >
+            {data?.onLabelClick ? (
+              <button
+                type="button"
+                onClick={data.onLabelClick}
+                title={data.labelHint}
+                aria-label={data.labelHint}
+                className="min-h-7 rounded-full border border-line bg-surface px-2.5 text-[13px] font-bold text-ink tabular-nums shadow-soft hover:border-lavender hover:bg-lavender-soft"
+              >
+                {label}
+              </button>
+            ) : (
+              <span className="block max-w-44 truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-lavender-ink shadow-soft">
+                {label}
+              </span>
+            )}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  )
+}
+
+export const EDGE_TYPES = { link: LinkEdgeView }
+
+export function link(id: string, source: string, target: string, data: LinkData): LinkEdge {
+  return { id, source, target, type: 'link', data, focusable: false, selectable: false }
+}

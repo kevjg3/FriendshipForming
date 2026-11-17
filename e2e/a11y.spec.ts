@@ -1,0 +1,41 @@
+import { createRequire } from 'node:module'
+import { expect, test } from '@playwright/test'
+import { settle } from './helpers'
+
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+
+const SCREENS = [
+  '/',
+  '/?i=books%2Ccoffee',
+  '/?view=moments',
+  '/?view=people',
+  '/?mode=feed',
+  '/?mode=stream',
+  '/?mode=feed&m=alex-corner',
+  '/connect/alex-corner?with=maya-reading',
+  '/connections',
+  '/space/s-maya-nia?tab=chat',
+  '/space/s-maya-nia?tab=plan',
+  '/profile',
+  '/profile/alex',
+  '/moments',
+  '/post',
+]
+
+interface AxeResult {
+  violations: Array<{ id: string; impact: string; nodes: Array<{ html: string }> }>
+}
+
+/** WCAG 2.1 A and AA checks (contrast, names, roles, labels) on every main screen. */
+for (const path of SCREENS) {
+  test(`no accessibility violations on ${path}`, async ({ page }) => {
+    await page.goto(path)
+    await settle(page)
+    await page.addScriptTag({ path: AXE })
+    const result = await page.evaluate(
+      () => (window as unknown as { axe: { run: (root: Document, options: object) => Promise<AxeResult> } }).axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }),
+    )
+    const summary = result.violations.map((violation) => `${violation.impact} ${violation.id}: ${violation.nodes[0]?.html.slice(0, 120)}`)
+    expect(summary).toEqual([])
+  })
+}
