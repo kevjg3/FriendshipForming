@@ -79,3 +79,21 @@ Checklist
 
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.
 - Real bug found by testing and fixed: nodes that cannot be dragged (other people's moments, people, subtopics) did not receive mouse clicks until a click handler was registered on the canvas.
+
+## Final deliverables (after app is done)
+
+Full plan: `docs/DELIVERABLES.md`.
+
+Group (one per team):
+- [ ] Google Slides, 3-min talk, built-in fonts only. Submit link by 12/6 11:59pm; present 12/7 1:45pm. Arc: problem → UI walkthrough (hi-res shots/video of key steps) → user reaches goal → strong close (user evidence if any).
+- [ ] Synopsis Google Doc, due 12/7: schedule/scope reflection paragraph; user summaries + representations; group sketches labeled by author; lo-fi prototype images/link; every AI prompt + what it was used for. Links: narrated hi-res demo video, slides, GitHub repo (PUBLIC, with AI attribution).
+
+Individual:
+- [ ] Portfolio case study (website or PDF) on Gradescope, due 12/7. Editorial story, not a README: project + why → problem → my role → evolution → key decisions → how 11/11 critique changed direction → final app → design/tech collaboration → tradeoffs, learning, next steps. Constellation visual language, but separate from product UI. Contributions only from evidence (commits, docs); placeholders where evidence missing.
+- [ ] Team dynamics questionnaire, due 12/7 11:59pm.
+
+Collect while building (cheap now, hard later):
+- [ ] Screenshots of each screen at 1440×900 and 390×844 (Playwright can capture these from the e2e flows).
+- [ ] Before/after shots of iterations (old lavender look vs Evening sky; pre/post 11/11 critique).
+- [ ] Keep AI-ATTRIBUTION.md prompts current: synopsis needs every prompt with its purpose.
+- [ ] Gather teammates' sketches, lo-fi prototype, user personas from earlier milestones.
