@@ -40,3 +40,17 @@ for (const path of SCREENS) {
     expect(summary).toEqual([])
   })
 }
+
+/* The connection moment only appears right after accepting, so it is scanned on its own, once fully shown. */
+test('no accessibility violations in the connection moment', async ({ page }) => {
+  await page.goto('/connections')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  const moment = page.getByRole('dialog', { name: /are connected/ })
+  await expect(moment.getByRole('button', { name: 'Say hi' })).toBeVisible()
+  await page.waitForTimeout(2500)
+  await page.addScriptTag({ path: AXE })
+  const result = await page.evaluate(
+    () => (window as unknown as { axe: { run: (root: Element, options: object) => Promise<AxeResult> } }).axe.run(document.querySelector('[role="dialog"]')!, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }),
+  )
+  expect(result.violations.map((violation) => `${violation.impact} ${violation.id}: ${violation.nodes[0]?.html.slice(0, 120)}`)).toEqual([])
+})

@@ -78,6 +78,7 @@ test('two people connect, chat and settle a plan, each seeing the other’s chan
   await expect(alex.getByText('You both like Indie bookstores')).toBeVisible()
   await alex.getByRole('button', { name: 'Accept' }).click()
   await alex.waitForURL(/\/space\//)
+  await alex.getByRole('button', { name: 'Look around' }).click()
 
   // Maya is told straight away, without refreshing.
   await expect(page.getByText(/Alex accepted/)).toBeVisible({ timeout: 2000 })

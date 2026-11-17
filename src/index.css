@@ -25,7 +25,7 @@
   --color-lavender-ink: #3b45a8; /* as text (AA) */
 
   /* Starlight: connections that were accepted, shared spaces, the Post button */
-  --color-star: #ffc93c;        /* fill, always with ink text or icon on it */
+  --color-star: #ffc93c;        /* fill, always with `text-sky` on it (stays dark inside the sky too) */
   --color-star-soft: #fff1c7;
   --color-star-ink: #6b4f00;    /* as text (AA) */
 

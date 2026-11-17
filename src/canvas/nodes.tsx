@@ -204,7 +204,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         <span className="pointer-events-none absolute -top-1 -right-1 rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold text-canvas">{data.tag}</span>
       )}
       {data.inPlan && (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-star text-ink" title="In the plan">
+        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-star text-sky" title="In the plan">
           <CalendarCheck size={14} aria-hidden />
         </span>
       )}
@@ -247,7 +247,7 @@ export function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
         </span>
       )}
       {data.relation === 'friend' && !data.picked && (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-star text-ink" title="Connected">
+        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-star text-sky" title="Connected">
           <Check size={12} strokeWidth={3} aria-hidden />
         </span>
       )}

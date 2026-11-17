@@ -34,7 +34,7 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
       style={{ height: TRAY_HEIGHT }}
       className={`absolute inset-x-3 bottom-3 z-10 flex items-center gap-3 rounded-card border-2 px-3 shadow-lift transition-colors md:inset-x-5 md:bottom-5 ${border}`}
     >
-      <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${set ? 'bg-star text-ink' : 'bg-lavender-soft text-lavender-ink'}`}>
+      <span className={`flex size-11 shrink-0 items-center justify-center rounded-full ${set ? 'bg-star text-sky' : 'bg-lavender-soft text-lavender-ink'}`}>
         <CalendarPlus size={20} aria-hidden />
       </span>
       {over ? (
