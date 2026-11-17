@@ -34,6 +34,8 @@ Open the address it prints. It works at laptop width and at phone width (try the
 - **Demo** (when no project is configured): sample people saved in this browser, for development, tests
   and offline demos.
 
+Browser tests always build in demo mode, even if `.env.local` configures Supabase. They start their own preview server so an existing real-account build cannot silently replace the test app.
+
 ## Trying the demo as two people
 
 There are no passwords in the demo. You start as **Maya**. To see both sides of a connection:
@@ -43,6 +45,10 @@ There are no passwords in the demo. You start as **Maya**. To see both sides of 
 3. Put the tabs side by side. Requests, acceptances, chat messages, plan edits and moments being dragged update in the other tab straight away.
 
 **Reset demo data** in the same menu returns everything to the starting point.
+
+Chat keeps unfinished messages in this tab's session storage, separately for each person and shared space. Switching to Plan or refreshing keeps the draft; sending clears it. Incoming messages offer a **New messages** button when you are reading older history.
+
+Plans show each stop's end time, the full itinerary's time range (including breaks), and a warning if stops overlap. Late-night finishes are marked **next day**.
 
 ## How it is built
 

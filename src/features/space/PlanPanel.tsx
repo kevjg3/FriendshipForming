@@ -1,7 +1,7 @@
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, CalendarCheck, CalendarPlus, Check, GripVertical, Lightbulb, MapPin, Pencil, Plus, Send, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clock, TriangleAlert, CalendarCheck, CalendarPlus, Check, GripVertical, Lightbulb, MapPin, Pencil, Plus, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -12,6 +12,7 @@ import type { Plan, PlanStop, Profile, Rsvp, Space } from '../../data/types'
 import { act } from '../../lib/act'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
+import { planTiming, stopEndLabel } from '../../lib/planTiming'
 import { getMoment, getProfile, planFor, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { suggestStops } from '../../lib/suggest'
@@ -120,6 +121,7 @@ function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
           <IconButton icon={ArrowDown} label={`Move ${stop.title} later`} tone="plain" disabled={index === count - 1} onClick={() => onMove(index, index + 1)} />
         </span>
       </div>
+      <p className="mt-1 px-2 text-xs text-ink-muted">Ends at {stopEndLabel(stop)}</p>
     </li>
   )
 }
@@ -214,7 +216,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
   const unplanned = spaceMoments(db, space.id).filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const everyone = space.memberIds.length > 2 ? 'you all' : 'you both'
-  const totalMinutes = stops.reduce((sum, stop) => sum + stop.durationMin, 0)
+  const timing = planTiming(stops)
   const dates = dateOptions(Date.now())
   const dateChoices = (plan && !dates.includes(plan.date) ? [plan.date, ...dates] : dates).map((value) => ({ value, label: formatDate(value) }))
 
@@ -249,11 +251,35 @@ export function PlanPanel({ space }: PlanPanelProps) {
                 <PillSelect label="Date" value={plan.date} options={dateChoices} onChange={(date) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { date } })} />
                 {stops.length > 0 && (
                   <span className="text-sm text-ink-muted">
-                    {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · about {formatDuration(totalMinutes)}
+                    {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · {formatDuration(timing.spanMinutes)} together
                   </span>
                 )}
               </div>
             </div>
+
+            {stops.length > 0 && (
+              <div className="rounded-card border border-line bg-surface p-3">
+                <p className="flex items-center gap-2 text-sm font-semibold">
+                  <Clock size={16} className="shrink-0 text-lavender-ink" aria-hidden />
+                  {formatTime(stops[0].time)} – {timing.endLabel}
+                </p>
+                {timing.overlaps.length > 0 ? (
+                  <div className="mt-2 border-t border-line pt-2" role="status">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-danger">
+                      <TriangleAlert size={16} className="shrink-0" aria-hidden /> Some stops overlap
+                    </p>
+                    <ul className="mt-1 space-y-1 text-sm text-ink-muted">
+                      {timing.overlaps.map(({ stop, previous, minutes }) => (
+                        <li key={stop.id}>“{stop.title}” overlaps “{previous.title}” by {minutes} min.</li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-sm text-ink-muted">Adjust a start time or duration to leave room between stops.</p>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-ink-muted">Leave a little time to get between places.</p>
+                )}
+              </div>
+            )}
 
             <Status plan={plan} space={space} members={members} firstTime={stops[0]?.time ?? null} />
 

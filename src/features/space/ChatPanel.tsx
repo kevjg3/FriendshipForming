@@ -1,4 +1,4 @@
-import { CalendarPlus, Paperclip, Send } from 'lucide-react'
+import { ArrowDown, CalendarPlus, Paperclip, Send } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -62,7 +62,20 @@ function MomentAttachment({ moment, space, mine }: { moment: Moment; space: Spac
 export function ChatPanel({ space, presence }: ChatPanelProps) {
   const db = useDb()
   const me = useMe()
-  const [text, setText] = useState('')
+  const draftKey = `moment.chat-draft.${me.id}.${space.id}`
+  const [text, setDraft] = useState(() => {
+    try { return sessionStorage.getItem(draftKey)?.slice(0, MESSAGE_LIMIT) ?? '' } catch { return '' }
+  })
+  const setText = (value: string) => {
+    setDraft(value)
+    try {
+      if (value) sessionStorage.setItem(draftKey, value)
+      else sessionStorage.removeItem(draftKey)
+    } catch { /* Chat still works when browser storage is unavailable. */ }
+  }
+  const nearBottom = useRef(true)
+  const lastMessageId = useRef<string | undefined>(undefined)
+  const [unread, setUnread] = useState(false)
   const [attaching, setAttaching] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -71,9 +84,20 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
   const othersMoments = spaceMoments(db, space.id).filter((moment) => moment.ownerId !== me.id)
   const typingNames = presence.typing.map((id) => getProfile(db, id)?.name).filter(Boolean)
 
-  useEffect(() => {
+  const scrollToLatest = () => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
-  }, [messages.length, typingNames.length])
+    nearBottom.current = true
+    setUnread(false)
+  }
+
+  useEffect(() => {
+    const latest = messages.at(-1)
+    const changed = latest?.id !== lastMessageId.current
+    const sentByMe = changed && latest?.authorId === me.id && !latest.system
+    if (nearBottom.current || sentByMe) scrollToLatest()
+    else if (changed) setUnread(true)
+    lastMessageId.current = latest?.id
+  }, [messages, typingNames.length, me.id])
 
   const send = (body: string, momentId: string | null = null) => {
     const trimmed = body.trim().slice(0, MESSAGE_LIMIT)
@@ -90,7 +114,11 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" role="log" aria-label="Messages" aria-live="polite">
+      <div ref={scroller} onScroll={(event) => {
+        const node = event.currentTarget
+        nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 64
+        if (nearBottom.current) setUnread(false)
+      }} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" role="log" aria-label="Messages" aria-live="polite">
         {messages.map((message) => {
           if (message.system) {
             return (
@@ -105,10 +133,10 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
           return (
             <div key={message.id} className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
               {!mine && author && <Avatar profile={author} size={32} />}
-              <div className={`flex max-w-[80%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
+              <div className={`flex min-w-0 max-w-[80%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 {!mine && space.kind === 'group' && <span className="mb-0.5 text-[13px] font-semibold text-ink-muted">{author?.name}</span>}
                 {message.body && (
-                  <p className={`rounded-2xl px-3.5 py-2 break-words whitespace-pre-wrap ${mine ? 'rounded-br-md bg-lavender-soft' : 'rounded-bl-md border border-line bg-surface'}`}>
+                  <p className={`max-w-full rounded-2xl px-3.5 py-2 [overflow-wrap:anywhere] whitespace-pre-wrap ${mine ? 'rounded-br-md bg-lavender-soft' : 'rounded-bl-md border border-line bg-surface'}`}>
                     {message.body}
                   </p>
                 )}
@@ -122,6 +150,14 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
         })}
         {typingNames.length > 0 && <p className="text-sm text-ink-muted">{typingNames.join(' and ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</p>}
       </div>
+
+      {unread && (
+        <div className="flex justify-center py-2">
+          <Button variant="secondary" size="sm" icon={ArrowDown} onClick={scrollToLatest}>
+            New messages
+          </Button>
+        </div>
+      )}
 
       {!hasSpoken && (
         <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-4 pb-2" aria-label="Ways to start">
