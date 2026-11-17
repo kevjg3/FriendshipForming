@@ -1,0 +1,455 @@
+import type { OnNodeDrag } from '@xyflow/react'
+import { ArrowLeft, Clock, HandHeart, Link2, List, MessageCircle, Plus, Send, UserRoundSearch } from 'lucide-react'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Canvas } from '../../canvas/Canvas'
+import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { link, type LinkEdge } from '../../canvas/edges'
+import { distance, type Point } from '../../canvas/geometry'
+import type { CanvasNode } from '../../canvas/nodes'
+import { useSyncedNodes } from '../../canvas/useSyncedNodes'
+import { Button, buttonClass, IconButton } from '../../components/ui/Button'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Photo } from '../../components/ui/Photo'
+import { Sheet } from '../../components/ui/Sheet'
+import { toast } from '../../components/ui/Toast'
+import type { Id, Moment } from '../../data/types'
+import { act } from '../../lib/act'
+import { useIsDesktop, useNow } from '../../lib/hooks'
+import { formatInterests } from '../../lib/interests'
+import { styleFor } from '../../lib/interestStyle'
+import { connectVerdict, SNAP_RADIUS } from '../../lib/rules'
+import { overlapScore } from '../../lib/score'
+import { getMoment, getProfile, momentsBy, relationship } from '../../lib/selectors'
+import { switchUser } from '../../lib/demo'
+import { getMode, newId, useDb, useMe } from '../../lib/store'
+import { timeAgo } from '../../lib/time'
+import { useMomentSheet } from '../explore/useExplore'
+
+const NOTE_LIMIT = 140
+/** How far the chosen moment overlaps the target once snapped, like the two halves of a Venn pair. */
+const SNAP_OVERLAP = 14
+const DESKTOP = { target: 136, mine: 84, targetAt: { x: 0, y: -140 }, rowY: [170], perRow: 6, gap: 124 }
+const PHONE = { target: 116, mine: 70, targetAt: { x: 0, y: -165 }, rowY: [90, 196], perRow: 3, gap: 104 }
+
+interface DragState {
+  id: Id
+  over: boolean
+}
+
+function Shell({ title, subtitle, children, action }: { title: string; subtitle: string; children: React.ReactNode; action?: React.ReactNode }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 pt-safe md:px-5">
+        <IconButton icon={ArrowLeft} label="Back" tone="plain" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/'))} />
+        <div className="min-w-0 flex-1 py-3">
+          <h1 className="truncate font-display text-[1.2rem] md:text-2xl">{title}</h1>
+          <p className="truncate text-sm text-ink-muted">{subtitle}</p>
+        </div>
+        {action}
+      </header>
+      <div className="relative min-h-0 flex-1">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * Reply to someone's moment with one of your own. Drag yours onto theirs: the app names what the
+ * two share before anything is sent, and the other person chooses whether to accept.
+ */
+export default function ConnectPage() {
+  // A fresh composer per target, so a note typed for one person is never sent to the next.
+  const { momentId = '' } = useParams()
+  return <Composer key={momentId} />
+}
+
+function Composer() {
+  const { momentId = '' } = useParams()
+  const [params, setParams] = useSearchParams()
+  const db = useDb()
+  const me = useMe()
+  const now = useNow()
+  const navigate = useNavigate()
+  const sheet = useMomentSheet()
+  const isDesktop = useIsDesktop()
+  const spec = isDesktop ? DESKTOP : PHONE
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [armedId, setArmedId] = useState<Id | null>(null)
+  const [note, setNote] = useState('')
+  const [listOpen, setListOpen] = useState(false)
+  const dragRef = useRef<DragState | null>(null)
+  dragRef.current = drag
+
+  const routeTarget = getMoment(db, momentId)
+  const relation = routeTarget ? relationship(db, me.id, routeTarget.ownerId) : { kind: 'none' as const }
+  const pending = relation.kind === 'pending-out' ? relation.connection : null
+  // A request already waiting takes over the screen, whichever of their moments was opened.
+  const target = pending ? (getMoment(db, pending.toMomentId) ?? routeTarget) : routeTarget
+  const owner = target ? getProfile(db, target.ownerId) : undefined
+
+  const mine = useMemo(() => {
+    if (!target) return []
+    const sorted = momentsBy(db, me.id).sort((a, b) => overlapScore(b.interestIds, target.interestIds) - overlapScore(a.interestIds, target.interestIds))
+    const limit = spec.perRow * spec.rowY.length
+    const kept = pending ? sorted.find((moment) => moment.id === pending.fromMomentId) : undefined
+    const top = sorted.slice(0, limit)
+    return kept && !top.includes(kept) ? [...top.slice(0, -1), kept] : top
+  }, [db, me.id, target, spec, pending])
+  const allMine = useMemo(() => momentsBy(db, me.id), [db, me.id])
+
+  const withId = params.get('with')
+  const chosen = pending ? getMoment(db, pending.fromMomentId) : withId ? allMine.find((moment) => moment.id === withId) : undefined
+  const chosenVerdict = chosen && target && !pending ? connectVerdict(db, me.id, chosen.id, target.id) : null
+  const stage: 'pending' | 'preview' | 'draft' = pending ? 'pending' : chosen && chosenVerdict?.ok ? 'preview' : 'draft'
+  const shown = useMemo(() => (chosen && !mine.includes(chosen) ? [...mine.slice(0, -1), chosen] : mine), [chosen, mine])
+
+  const home = useMemo(() => {
+    const map = new Map<Id, Point>()
+    shown.forEach((moment, index) => {
+      const row = Math.floor(index / spec.perRow)
+      const inRow = Math.min(spec.perRow, shown.length - row * spec.perRow)
+      const column = index % spec.perRow
+      map.set(moment.id, { x: Math.round((column - (inRow - 1) / 2) * spec.gap), y: spec.rowY[row] ?? spec.rowY[spec.rowY.length - 1] })
+    })
+    return map
+  }, [shown, spec])
+
+  const choose = useCallback(
+    (id: Id | null) => {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          if (id) next.set('with', id)
+          else next.delete('with')
+          return next
+        },
+        { replace: true },
+      )
+      setArmedId(null)
+    },
+    [setParams],
+  )
+
+  const derived = useMemo<CanvasNode[]>(() => {
+    if (!target || !owner) return []
+    const snapped: Point = { x: spec.targetAt.x - (spec.target / 2 + spec.mine / 2 - SNAP_OVERLAP), y: spec.targetAt.y + 6 }
+    const dragVerdict = drag ? connectVerdict(db, me.id, drag.id, target.id) : null
+    return [
+      {
+        id: target.id, type: 'moment', position: spec.targetAt, width: spec.target, height: spec.target, className: '', draggable: false, zIndex: 2,
+        data: {
+          photo: target.photo, title: `${owner.name}'s moment`, subtitle: target.place, accent: styleFor(target.interestIds[0] ?? 'books').color,
+          drop: drag ? (drag.over ? (dragVerdict?.ok ? 'valid' : 'invalid') : dragVerdict?.ok ? 'candidate' : undefined) : undefined,
+        },
+      },
+      ...shown.map<CanvasNode>((moment) => {
+        const isChosen = stage !== 'draft' && chosen?.id === moment.id
+        return {
+          id: moment.id, type: 'moment', position: isChosen ? snapped : (home.get(moment.id) ?? { x: 0, y: 0 }),
+          width: spec.mine, height: spec.mine, className: '', draggable: stage !== 'pending', zIndex: drag?.id === moment.id ? 40 : isChosen ? 6 : 4,
+          data: {
+            photo: moment.photo, title: moment.place, accent: 'var(--color-ink)', mine: true, tag: isChosen ? 'You' : undefined, quiet: !isDesktop || isChosen,
+            active: armedId === moment.id, dim: stage !== 'draft' && !isChosen,
+          },
+        }
+      }),
+    ]
+  }, [db, me.id, target, owner, shown, home, spec, stage, chosen, drag, armedId, isDesktop])
+
+  const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
+
+  const best = useMemo(() => (target ? shown.find((moment) => connectVerdict(db, me.id, moment.id, target.id).ok) : undefined), [db, me.id, shown, target])
+
+  const edges = useMemo<LinkEdge[]>(() => {
+    if (!target) return []
+    if (drag) {
+      const verdict = connectVerdict(db, me.id, drag.id, target.id)
+      return verdict.ok ? [link('preview', drag.id, target.id, { kind: 'pending' })] : []
+    }
+    if (stage === 'pending' && chosen) return [link('sent', chosen.id, target.id, { kind: 'pending' })]
+    if (stage === 'preview' && chosen && chosenVerdict?.ok) {
+      return [link('chosen', chosen.id, target.id, { kind: 'pending' })]
+    }
+    return best ? [link('hint', best.id, target.id, { kind: 'suggested', label: 'Drag me up' })] : []
+  }, [db, me.id, target, drag, stage, chosen, chosenVerdict, best])
+
+  const onNodeDragStart = useCallback<OnNodeDrag>((_, node) => {
+    setDrag({ id: node.id, over: false })
+    setArmedId(null)
+  }, [])
+
+  const onNodeDrag = useCallback<OnNodeDrag>(
+    (_, node) => {
+      const over = distance(node.position, spec.targetAt) <= SNAP_RADIUS + spec.target / 4
+      setDrag((current) => (current && current.over !== over ? { ...current, over } : current))
+    },
+    [spec],
+  )
+
+  const onNodeDragStop = useCallback<OnNodeDrag>(
+    (_, node) => {
+      const current = dragRef.current
+      setDrag(null)
+      if (!target) return
+      if (!current?.over) {
+        if (withId === node.id) choose(null)
+        snapBack(node.id)
+        return
+      }
+      const verdict = connectVerdict(db, me.id, node.id, target.id)
+      if (verdict.ok) {
+        choose(node.id)
+        return
+      }
+      toast.error(verdict.reason)
+      snapBack(node.id)
+    },
+    [choose, db, me.id, snapBack, target, withId],
+  )
+
+  const onActivate = useCallback(
+    (id: string) => {
+      if (id === target?.id) {
+        sheet.open(id)
+        return
+      }
+      if (stage === 'pending') return
+      setArmedId((current) => (current === id ? null : id))
+    },
+    [sheet, stage, target?.id],
+  )
+
+  if (!target || !owner) {
+    return (
+      <Shell title="Moment not found" subtitle="It may have been removed">
+        <div className="flex h-full items-center p-4">
+          <EmptyState icon={UserRoundSearch} title="Nothing to connect to" body="That moment is no longer here." action={<Link to="/" className={buttonClass({ variant: 'secondary' })}>Back to Explore</Link>} />
+        </div>
+      </Shell>
+    )
+  }
+
+  if (owner.id === me.id) {
+    return (
+      <Shell title="That one is yours" subtitle="Pick someone else's moment to connect with">
+        <div className="flex h-full items-center p-4">
+          <EmptyState icon={Link2} title="This is your own moment" body="Connections join one of your moments to someone else's. Find one in Explore." action={<Link to="/" className={buttonClass()}>Explore moments</Link>} />
+        </div>
+      </Shell>
+    )
+  }
+
+  if (relation.kind === 'pending-in') {
+    return (
+      <Shell title={`${owner.name} got there first`} subtitle="They already asked to connect with you">
+        <div className="flex h-full items-center p-4">
+          <EmptyState icon={HandHeart} title={`${owner.name} asked to connect`} body="Their request is waiting for you. Accept it to open your shared space." action={<Link to="/connections" className={buttonClass()}>See the request</Link>} />
+        </div>
+      </Shell>
+    )
+  }
+
+  if (allMine.length === 0) {
+    return (
+      <Shell title="Bring two moments together" subtitle={`Yours and ${owner.name}'s`}>
+        <div className="flex h-full items-center p-4">
+          <EmptyState icon={Plus} title="Post a moment first" body={`You reply to ${owner.name} with a moment of your own, so you need at least one.`} action={<Link to="/post" className={buttonClass()}>Post a moment</Link>} />
+        </div>
+      </Shell>
+    )
+  }
+
+  const send = () => {
+    if (!chosen || !chosenVerdict?.ok) return
+    if (chosenVerdict.mode === 'direct' && chosenVerdict.spaceId) {
+      const spaceId = chosenVerdict.spaceId
+      if (!act({ type: 'linkMoments', linkId: newId('link'), spaceId, a: chosen.id, b: target.id, createdBy: me.id, reasonIds: chosenVerdict.shared })) return
+      if (note.trim()) act({ type: 'sendMessage', message: { id: newId('msg'), spaceId, authorId: me.id, body: note.trim(), momentId: chosen.id, system: false, createdAt: Date.now() } })
+      toast.success(`Added to your space with ${owner.name}`)
+      navigate(`/space/${spaceId}`, { replace: true })
+      return
+    }
+    const sent = act({
+      type: 'sendConnection',
+      connection: {
+        id: newId('c'), fromUserId: me.id, toUserId: owner.id, fromMomentId: chosen.id, toMomentId: target.id,
+        sharedInterestIds: chosenVerdict.shared, note: note.trim(), status: 'pending', spaceId: null, createdAt: Date.now(), respondedAt: null,
+      },
+    })
+    if (!sent) return
+    setNote('')
+    choose(null)
+    toast.success(`Sent to ${owner.name}`)
+  }
+
+  const armed = armedId ? allMine.find((moment) => moment.id === armedId) : undefined
+  const armedVerdict = armed ? connectVerdict(db, me.id, armed.id, target.id) : null
+  const dragVerdict = drag ? connectVerdict(db, me.id, drag.id, target.id) : null
+  const cardKey = drag ? null : stage === 'pending' ? 'pending' : stage === 'preview' ? `preview-${chosen?.id}` : armed ? `armed-${armed.id}` : null
+  const friends = relation.kind === 'friends'
+
+  const verdictLine = (moment: Moment) => {
+    const verdict = connectVerdict(db, me.id, moment.id, target.id)
+    return verdict.ok ? `You both like ${formatInterests(verdict.shared, 2)}` : verdict.reason
+  }
+
+  return (
+    <Shell
+      title="Bring two moments together"
+      subtitle={friends ? `You and ${owner.name} are connected: this adds to your shared space` : `Reply to ${owner.name} with a moment of your own`}
+      action={
+        stage !== 'pending' && (
+          <>
+            <Button variant="secondary" size="sm" icon={List} className="hidden sm:inline-flex" onClick={() => setListOpen(true)}>
+              Choose from a list
+            </Button>
+            <IconButton icon={List} label="Choose one of your moments from a list" className="sm:hidden" onClick={() => setListOpen(true)} />
+          </>
+        )
+      }
+    >
+      <Canvas
+        label={`Connect one of your moments to ${owner.name}'s moment at ${target.place}. Drag one of yours onto theirs, select one and use the Connect button, or choose from the list.`}
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onActivate={onActivate}
+        onNodeDragStart={onNodeDragStart}
+        onNodeDrag={onNodeDrag}
+        onNodeDragStop={onNodeDragStop}
+        onBackgroundClick={() => setArmedId(null)}
+        fitKey={`${isDesktop}|${stage}|${shown.length}|${target.id}`}
+        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: stage === 'preview' ? 290 : 210 }) : { bottom: 50 }}
+      />
+
+      {!cardKey && (
+        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift" aria-live="polite">
+          {!drag
+            ? `Drag one of your moments onto ${owner.name}'s, or tap one to choose it`
+            : dragVerdict?.ok
+              ? drag.over
+                ? `Release to connect: you both like ${formatInterests(dragVerdict.shared, 2)}`
+                : `Bring it to ${owner.name}'s moment`
+              : dragVerdict && !dragVerdict.ok
+                ? dragVerdict.reason
+                : ''}
+        </p>
+      )}
+
+      <DockCard cardKey={cardKey} onClose={stage === 'pending' ? undefined : () => (stage === 'preview' ? choose(null) : setArmedId(null))}>
+        {stage === 'pending' && pending ? (
+          <>
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold tracking-wider text-lavender-ink uppercase">
+              <Clock size={15} aria-hidden /> Request sent {timeAgo(pending.createdAt, now)}
+            </p>
+            <h2 className="font-display text-2xl">Waiting for {owner.name}</h2>
+            <p className="mt-1 text-ink-muted">
+              {owner.name} sees your moment beside theirs, with what you share: {formatInterests(pending.sharedInterestIds, 2)}. Your shared space opens when they accept.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {getMode() === 'demo' && (
+                <Button
+                  variant="secondary"
+                  icon={UserRoundSearch}
+                  onClick={() => {
+                    switchUser(owner.id)
+                    toast.info(`Now viewing as ${owner.name}`)
+                    navigate('/connections')
+                  }}
+                >
+                  Demo: reply as {owner.name}
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => act({ type: 'cancelConnection', connectionId: pending.id }) && toast.info('Request cancelled')}>
+                Cancel request
+              </Button>
+            </div>
+          </>
+        ) : stage === 'preview' && chosen && chosenVerdict?.ok ? (
+          <>
+            <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">{friends ? 'Add to your shared space' : 'Ready to send'}</p>
+            <h2 className="pr-8 font-display text-2xl">
+              You both like <span className="text-lavender-ink">{formatInterests(chosenVerdict.shared, 2)}</span>
+            </h2>
+            <p className="mt-1 text-ink-muted">
+              {friends
+                ? `Both moments join the space you share with ${owner.name}.`
+                : `${owner.name} will see your moment beside theirs with this reason, and can accept or pass. Nothing else about you is shared.`}
+            </p>
+            <label className="mt-3 block">
+              <span className="text-sm font-semibold">Add a note (optional)</span>
+              <input
+                value={note}
+                maxLength={NOTE_LIMIT}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={`Say hi to ${owner.name}`}
+                className="mt-1 w-full rounded-xl border border-line bg-canvas px-3 py-2.5 focus:border-lavender-ink focus:outline-none"
+              />
+            </label>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button icon={friends ? Link2 : Send} onClick={send}>
+                {friends ? 'Add to our space' : 'Send connection'}
+              </Button>
+              <Button variant="secondary" onClick={() => choose(null)}>
+                Cancel
+              </Button>
+            </div>
+          </>
+        ) : armed && armedVerdict ? (
+          <>
+            <div className="flex gap-3 pr-8">
+              <div className="w-14 shrink-0">
+                <Photo photo={armed.photo} alt="" width={56} ratio={1} className="rounded-xl" eager />
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-xl">Your moment</h2>
+                <p className="truncate text-sm text-ink-muted">{armed.place}</p>
+              </div>
+            </div>
+            <p className={`mt-2 font-medium ${armedVerdict.ok ? 'text-lavender-ink' : 'text-danger'}`}>{verdictLine(armed)}</p>
+            <Button className="mt-3" icon={Link2} disabled={!armedVerdict.ok} onClick={() => choose(armed.id)}>
+              Connect to {owner.name}'s moment
+            </Button>
+          </>
+        ) : null}
+      </DockCard>
+
+      {friends && stage === 'draft' && !cardKey && (
+        <Link to={`/space/${relation.space.id}`} className={`${buttonClass({ variant: 'sage', size: 'sm' })} absolute top-3 left-3 z-10`}>
+          <MessageCircle size={16} aria-hidden /> Open shared space
+        </Link>
+      )}
+
+      <Sheet open={listOpen} onClose={() => setListOpen(false)} title="Choose one of your moments" desktop="center">
+        <ul className="space-y-2">
+          {allMine.map((moment) => {
+            const verdict = connectVerdict(db, me.id, moment.id, target.id)
+            return (
+              <li key={moment.id}>
+                <button
+                  type="button"
+                  disabled={!verdict.ok}
+                  onClick={() => {
+                    choose(moment.id)
+                    setListOpen(false)
+                  }}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2.5 text-left hover:border-lavender disabled:opacity-60"
+                >
+                  <span className="w-14 shrink-0">
+                    <Photo photo={moment.photo} alt="" width={56} ratio={1} className="rounded-xl" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold">{moment.place}</span>
+                    <span className={`block text-sm ${verdict.ok ? 'text-lavender-ink' : 'text-ink-muted'}`}>{verdictLine(moment)}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </Sheet>
+    </Shell>
+  )
+}

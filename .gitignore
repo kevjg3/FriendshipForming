@@ -7,3 +7,6 @@ dist/
 .playwright-mcp/
 .vercel
 .claude/settings.local.json
+test-results/
+playwright-report/
+coverage/

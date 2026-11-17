@@ -361,3 +361,14 @@ Overrides "laptop-first / phone also works" wording elsewhere: **both laptop and
 
 ## First execution step after approval
 Scaffold Vite app, Hello World, git init, Tailwind v4 + tokens, `/styles` page, local verify at both viewports. GitHub repo + Vercel import need user's accounts — user pushes/links or authorizes `gh`/`vercel` CLI.
+
+## Build status (11/16)
+Application implemented on branch `feat/app-core`. Checklist of what is done and what is left: `tasks/todo.md`. Design decisions made while building are logged in the README.
+Differences from the plan above:
+- **Backend (11/17):** real accounts on Supabase (sign-up, profile setup, access rules in the database, live updates, photo storage), plus an offline demo with sample people when no project is configured. See `SETUP.md`. Not yet run against a real Supabase project.
+- **Interests are user-made (11/17):** anyone can start an interest while posting (top level, or under an existing one), and it becomes its own cluster for everyone. The five original interests are only starters. The ring shows the interests in use, yours first, with "All interests" to search the rest.
+- **Interests view:** interests on a ring rather than Books in the centre; line thickness = shared moments.
+- **Moments / People views:** "you" at the centre, distance = how much is shared. Phone shows the nearest 8 moments / 6 people with a "+N more" node.
+- **Explore:** interest chips, merged pair, feed filter and stream filter are one selection kept in the URL.
+- **Plan:** one plan per space; reordering moves activities between fixed time slots.
+- **Cut for now:** drag-to-save tray, leaving a group.

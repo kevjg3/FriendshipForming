@@ -1,0 +1,52 @@
+# Moment: build checklist
+
+Source of truth for scope: `docs/PLAN.md`. Branch: `feat/app-core` (off `main`).
+
+## Done (verified in a browser at 1440×900 and 390×844)
+
+- [x] Data model, interest taxonomy (interest → subtopic → preference), seed: 18 people, 64 moments, 4 groups
+- [x] One pure reducer for every change; selectors; connect rules; overlap scoring; rule-based plan ideas
+- [x] Local data layer: saved in the browser, shared live between tabs, validated on load, reset control
+- [x] App shell: bottom tab bar on phones, side rail on laptops; demo person switcher
+- [x] Explore → Constellation → Interests: ring of interests, overlap lines, drag-to-merge, Separate, subtopics and preferences, chips as tap fallback
+- [x] Explore → Constellation → Moments: you at the centre, drag your moment onto someone else's, valid/invalid feedback
+- [x] Explore → Constellation → People: people, groups, friendships, select several to start a group, ask to join
+- [x] Explore → Feed (filters, save, see in graph) and Stream (one moment at a time from new people)
+- [x] Moment detail sheet (bottom sheet on phone, side panel on laptop)
+- [x] Connect screen: drag, tap, or list; names the shared interest before sending; pending state survives refresh
+- [x] Connections inbox: accept / not now, group invites, join requests, shared spaces, sent requests
+- [x] Shared space: constellation (arrange, link, add), plan tray (drag a moment in), chat with moment attachments, presence
+- [x] Plan: editable stops, time and duration dropdowns, reorder by drag / buttons / keyboard, ideas, propose, RSVP, plan set
+- [x] Profile (own and other people's, with progressive reveal), interest editor
+- [x] Moments library (posted / saved), Post a moment (upload or sample photo, validation)
+- [x] Live notices between tabs (request, accepted, invite, plan proposed, new message)
+- [x] Tests: 60 unit tests; 49 end-to-end checks (laptop and phone sizes), including keyboard-only paths and an axe accessibility scan of 15 screens at both sizes
+
+## Real accounts (11/17)
+
+- [x] Database schema, access rules and the accept-request function (`supabase/migrations/`), tested as different people against a real Postgres (`supabase/tests/rules.test.ts`, 14 tests)
+- [x] Sync layer: change → database writes (`src/lib/live/rows.ts`, tested), live updates, reload on focus and every 20 s as a safety net, optimistic changes undone with a message if refused
+- [x] Sign in / create account / forgot password; first-run profile (name, photo, neighborhood, interests); account menu with sign out; edit name and photo
+- [x] Photo upload to storage; presence, typing and live dragging over a private per-space channel
+- [x] "About you" line private until connected (enforced by the database)
+- [x] Empty states for a new community with no posts yet
+- [x] **User-made interests:** start one while posting (or setting up a profile), at the top level or under another; it becomes its own cluster, filter chip and searchable entry ("All interests") for everyone. Database table + rules tested; e2e test covers starting one and finding it
+- [x] Real accounts see only real posts: sample photos and "Demo data" badge appear only in the demo
+- [x] Code-review fixes: render loop in Connect, dialog focus jumping, stale drag ghosts, empty cards, plan times past 11 PM, success messages for changes that did not happen, silent plan resets, undo restoring links, back buttons leaving the app, arrow keys in segmented controls
+
+## Not done yet
+
+- [ ] **Create the Supabase project and connect it** (see `SETUP.md`). Needs someone on the team to create the project; then add the two values locally and on Vercel. Nothing in live mode has run against a real Supabase server yet.
+- [ ] Test on a real iPhone (Safari) and Android phone (Chrome): only emulated sizes have been checked. Watch the chat keyboard and drag gestures.
+- [ ] Deploy check on `friendship-forming-app` after merging to `main`
+- [ ] Update the Meeting II requirement text in `docs/PLAN.md` to the approved version
+- [ ] Drag a photo into a Saved tray (Save button exists; the drag version was cut)
+- [ ] Leaving a group, removing a member
+- [ ] Setting a new password after following the reset email (the email is sent; the "choose a new password" screen is not built)
+- [ ] Reporting or blocking someone (needed before opening the app to strangers)
+- [ ] Narrated demo video, slides, repo made public (course deliverables)
+
+## Review
+
+- Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.
+- Real bug found by testing and fixed: nodes that cannot be dragged (other people's moments, people, subtopics) did not receive mouse clicks until a click handler was registered on the canvas.

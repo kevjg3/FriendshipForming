@@ -1,0 +1,164 @@
+import { Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
+import '@xyflow/react/dist/base.css'
+import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { IconButton } from '../components/ui/Button'
+import { useElementSize } from '../lib/hooks'
+import { EDGE_TYPES } from './edges'
+import { CanvasContext, NODE_TYPES, type CanvasNode } from './nodes'
+
+export interface CanvasFocus {
+  id: string
+  lift?: number
+  zoom?: number
+}
+
+interface CanvasProps {
+  /** Describes the canvas to screen readers. */
+  label: string
+  nodes: CanvasNode[]
+  edges: Edge[]
+  onNodesChange: (changes: NodeChange[]) => void
+  onActivate: (id: string, modifiers: { shift: boolean }) => void
+  onNodeDragStart?: OnNodeDrag
+  onNodeDrag?: OnNodeDrag
+  onNodeDragStop?: OnNodeDrag
+  onBackgroundClick?: () => void
+  /** The view is refitted whenever this value changes (or the canvas is resized). */
+  fitKey: string
+  /** Fit to these nodes instead of everything: on a phone the outer rings are reached by panning. */
+  fitIds?: string[]
+  /**
+   * Bring this node into view. `lift` raises it by that many screen pixels (to clear a card docked
+   * at the bottom); `zoom` changes the zoom level, otherwise the current one is kept.
+   */
+  focus?: CanvasFocus | null
+  /** Pixels covered by a docked card or tray, kept clear when fitting the view. */
+  inset?: { top?: number; bottom?: number; left?: number }
+  /** Reports the zoom level as it changes (for revealing detail when zoomed in). */
+  onZoom?: (zoom: number) => void
+  children?: ReactNode
+}
+
+/* Space kept clear around the content for the controls that float over the canvas. */
+const EDGE_PADDING = { top: 64, left: 36, right: 68, bottom: 44 }
+const NARROW = { width: 640, left: 14, right: 14 }
+const MIN_FIT_ZOOM = 0.5
+const MAX_FIT_ZOOM = 1.15
+/** Zoom used when jumping to a moment or person from another screen. */
+export const FOCUS_ZOOM = 1.05
+/** Wait for the fit animation to finish before moving to the focused node. */
+const FOCUS_DELAY_MS = 620
+
+/*
+ * React Flow turns off pointer events on nodes that are neither draggable nor selectable unless a
+ * click handler is registered. Activation itself is handled by the button inside each node (so it
+ * also works from the keyboard); this handler only keeps fixed nodes clickable.
+ */
+const KEEP_NODES_CLICKABLE = (): void => undefined
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, onZoom, children }: CanvasProps) {
+  const flow = useReactFlow()
+  const wrapper = useRef<HTMLDivElement>(null)
+  const size = useElementSize(wrapper)
+  const fitTargets = useRef(fitIds)
+  fitTargets.current = fitIds
+  const insetRef = useRef(inset)
+  insetRef.current = inset
+  const sizeRef = useRef(size)
+  sizeRef.current = size
+  const actions = useMemo(() => ({ activate: onActivate }), [onActivate])
+
+  const fit = (animate: boolean, everything = false) => {
+    const targets = everything ? undefined : fitTargets.current?.map((id) => ({ id }))
+    const narrow = sizeRef.current.width < NARROW.width
+    const padding = {
+      top: `${EDGE_PADDING.top + (insetRef.current?.top ?? 0)}px`,
+      left: `${(narrow ? NARROW.left : EDGE_PADDING.left) + (insetRef.current?.left ?? 0)}px`,
+      right: `${narrow ? NARROW.right : EDGE_PADDING.right}px`,
+      bottom: `${EDGE_PADDING.bottom + (insetRef.current?.bottom ?? 0)}px`,
+    } as const
+    void flow.fitView({ padding, minZoom: MIN_FIT_ZOOM, maxZoom: MAX_FIT_ZOOM, duration: animate && !prefersReducedMotion() ? 450 : 0, nodes: targets })
+  }
+
+  useEffect(() => {
+    if (size.width === 0) return
+    const timer = window.setTimeout(() => fit(true), 80)
+    return () => window.clearTimeout(timer)
+    // Refit only when the layout changes meaningfully, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey, size.width, size.height, inset?.top, inset?.bottom, inset?.left])
+
+  const focusNodeId = focus?.id
+  const focusLift = focus?.lift ?? 0
+  const focusZoom = focus?.zoom
+  useEffect(() => {
+    if (!focusNodeId) return
+    const timer = window.setTimeout(() => {
+      const node = flow.getNode(focusNodeId)
+      if (!node) return
+      const zoom = focusZoom ?? flow.getZoom()
+      void flow.setCenter(node.position.x, node.position.y + focusLift / zoom, { zoom, duration: prefersReducedMotion() ? 0 : 420 })
+    }, FOCUS_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [focusNodeId, focusLift, focusZoom, flow])
+
+  return (
+    <div ref={wrapper} className="absolute inset-0">
+      <CanvasContext.Provider value={actions}>
+        <ReactFlow
+          aria-label={label}
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
+          onNodesChange={onNodesChange}
+          onNodeDragStart={onNodeDragStart}
+          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
+          onPaneClick={onBackgroundClick}
+          onNodeClick={KEEP_NODES_CLICKABLE}
+          onMove={onZoom ? (_, viewport) => onZoom(viewport.zoom) : undefined}
+          nodeOrigin={[0.5, 0.5]}
+          nodeDragThreshold={4}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          elementsSelectable={false}
+          selectNodesOnDrag={false}
+          zoomOnDoubleClick={false}
+          deleteKeyCode={null}
+          selectionKeyCode={null}
+          multiSelectionKeyCode={null}
+          panActivationKeyCode={null}
+          minZoom={0.35}
+          maxZoom={1.8}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={26} size={1.6} color="#dcd7cc" />
+          <Panel position="top-right" className="!m-3 flex flex-col gap-2">
+            <IconButton icon={ZoomIn} label="Zoom in" onClick={() => void flow.zoomIn({ duration: 200 })} />
+            <IconButton icon={ZoomOut} label="Zoom out" onClick={() => void flow.zoomOut({ duration: 200 })} />
+            <IconButton icon={Maximize} label="Fit everything on screen" onClick={() => fit(true, true)} />
+          </Panel>
+          {children}
+        </ReactFlow>
+      </CanvasContext.Provider>
+    </div>
+  )
+}
+
+/**
+ * The constellation canvas used by every graph screen: pan, pinch or scroll to zoom, tap a node to
+ * select it, drag a node onto another to combine or connect. Each screen supplies nodes and rules.
+ */
+export function Canvas(props: CanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner {...props} />
+    </ReactFlowProvider>
+  )
+}

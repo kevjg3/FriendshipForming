@@ -1,0 +1,27 @@
+import type { Profile } from './types'
+
+/** Demo people. Avatars are fixed Unsplash photo ids (see lib/photo.ts). */
+export const PEOPLE: Profile[] = [
+  { id: 'maya', name: 'Maya', avatar: '1580489944761-15a19d654956', neighborhood: 'Graduate Hospital', bio: 'New to Philly. Looking for bookstore buddies and a good window seat.', interestIds: ['books', 'indie-bookstores', 'used-rare', 'book-clubs', 'coffee', 'pour-over', 'light-roasts', 'work-cafes', 'quiet-corners', 'art', 'galleries', 'first-fridays'] },
+  { id: 'alex', name: 'Alex', avatar: '1492562080023-ab3db95bfbce', neighborhood: 'Rittenhouse', bio: 'Secondhand books, slow coffee, Sunday records.', interestIds: ['books', 'indie-bookstores', 'used-rare', 'staff-picks', 'coffee', 'pour-over', 'light-roasts', 'music', 'vinyl', 'dollar-bins'] },
+  { id: 'taylor', name: 'Taylor', avatar: '1539571696357-5a69c17a67c6', neighborhood: 'Fishtown', bio: 'Crate digger. Hosts living-room shows when the neighbors allow.', interestIds: ['music', 'vinyl', 'soul-70s', 'house-shows', 'indie-folk', 'coffee', 'espresso-bars', 'late-hours', 'food', 'night-markets'] },
+  { id: 'nia', name: 'Nia', avatar: '1531123897727-8f129e1688ce', neighborhood: 'Old City', bio: 'Painter with a shared studio and too many tote bags.', interestIds: ['art', 'open-studios', 'galleries', 'first-fridays', 'coffee', 'work-cafes', 'books', 'poetry-zines', 'open-mics'] },
+  { id: 'jordan', name: 'Jordan', avatar: '1463453091185-61582044d556', neighborhood: 'University City', bio: 'Grad student. Will travel for noodles.', interestIds: ['food', 'noodles-dumplings', 'hand-pulled', 'night-markets', 'street-tacos', 'music', 'live-jazz', 'late-sets'] },
+  { id: 'priya', name: 'Priya', avatar: '1488426862026-3ee34a7d66df', neighborhood: 'West Philly', bio: 'Runs a book club that mostly argues about endings.', interestIds: ['books', 'book-clubs', 'translated-fiction', 'food', 'patio-dining', 'byob', 'art', 'murals', 'mural-walks', 'coffee', 'work-cafes'] },
+  { id: 'sam', name: 'Sam', avatar: '1527980965255-d3b416303d12', neighborhood: 'Northern Liberties', bio: 'Home roaster, weekend printmaker.', interestIds: ['coffee', 'pour-over', 'single-origin', 'light-roasts', 'espresso-bars', 'cortados', 'art', 'open-studios', 'printmaking'] },
+  { id: 'leo', name: 'Leo', avatar: '1507003211169-0a1dd7228f2d', neighborhood: 'South Philly', bio: 'Line cook. Days off are for patios and jam sessions.', interestIds: ['food', 'patio-dining', 'sunset-tables', 'noodles-dumplings', 'hand-pulled', 'music', 'live-jazz', 'jam-sessions', 'coffee'] },
+  { id: 'zoe', name: 'Zoe', avatar: '1517841905240-472988babdf9', neighborhood: 'Fairmount', bio: 'Museum member, zine collector, basement-show regular.', interestIds: ['art', 'galleries', 'murals', 'sticker-art', 'books', 'poetry-zines', 'riso-zines', 'music', 'house-shows', 'diy-venues'] },
+  { id: 'omar', name: 'Omar', avatar: '1519345182560-3f2917c472ef', neighborhood: 'Passyunk', bio: 'Knows every stall at the night market by name.', interestIds: ['food', 'night-markets', 'dessert-stalls', 'patio-dining', 'coffee', 'work-cafes'] },
+  { id: 'hana', name: 'Hana', avatar: '1534528741775-53994a69daeb', neighborhood: 'Queen Village', bio: 'Bookseller by day, wobbly potter by night.', interestIds: ['books', 'indie-bookstores', 'staff-picks', 'book-clubs', 'art', 'open-studios', 'ceramics', 'coffee', 'work-cafes'] },
+  { id: 'diego', name: 'Diego', avatar: '1506794778202-cad84cf45f1d', neighborhood: 'Kensington', bio: 'Paints walls. Plays records too loud.', interestIds: ['music', 'vinyl', 'dollar-bins', 'house-shows', 'diy-venues', 'art', 'murals', 'mural-walks'] },
+  { id: 'ruth', name: 'Ruth', avatar: '1487412720507-e7ab37603c6f', neighborhood: 'Fishtown', bio: 'Works remote from the café above the bookshop.', interestIds: ['coffee', 'work-cafes', 'quiet-corners', 'books', 'indie-bookstores', 'used-rare', 'book-clubs'] },
+  { id: 'kai', name: 'Kai', avatar: '1500648767791-00dcc994a43e', neighborhood: 'Old City', bio: 'Bartender. Front row at every jazz night.', interestIds: ['music', 'live-jazz', 'late-sets', 'food', 'patio-dining', 'sunset-tables'] },
+  { id: 'ines', name: 'Ines', avatar: '1544005313-94ddf0286df2', neighborhood: 'Rittenhouse', bio: 'Sketches at the museum, eats dumplings after.', interestIds: ['art', 'galleries', 'photography', 'food', 'noodles-dumplings', 'soup-dumplings', 'coffee', 'espresso-bars'] },
+  { id: 'ben', name: 'Ben', avatar: '1547425260-76bcadfb4f2c', neighborhood: 'University City', bio: 'Writes poems, plays porches.', interestIds: ['books', 'poetry-zines', 'open-mics', 'music', 'house-shows', 'indie-folk', 'coffee', 'work-cafes'] },
+  { id: 'mei', name: 'Mei', avatar: '1554151228-14d9def656e4', neighborhood: 'South Philly', bio: 'Ceramicist. The family dumpling recipe stays secret.', interestIds: ['food', 'noodles-dumplings', 'soup-dumplings', 'art', 'open-studios', 'ceramics', 'books', 'indie-bookstores'] },
+  { id: 'tess', name: 'Tess', avatar: '1438761681033-6461ffad8d80', neighborhood: 'Northern Liberties', bio: 'Vinyl, espresso, and the night market, in that order.', interestIds: ['coffee', 'espresso-bars', 'cortados', 'music', 'vinyl', 'soul-70s', 'food', 'night-markets', 'street-tacos'] },
+]
+
+/** People offered first in the demo "view as" switcher. */
+export const FEATURED_IDS = ['maya', 'alex', 'taylor', 'nia', 'priya', 'hana'] as const
+export const DEFAULT_USER_ID = 'maya'

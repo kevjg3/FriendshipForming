@@ -1,0 +1,329 @@
+import { NoMomentsState } from '../../components/NoMomentsState'
+import type { OnNodeDrag } from '@xyflow/react'
+import { Expand, UserRoundPen } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { Canvas, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
+import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { link, type LinkEdge } from '../../canvas/edges'
+import { concentric, nearest, ring, type Point } from '../../canvas/geometry'
+import type { CanvasNode, DropState } from '../../canvas/nodes'
+import { useSyncedNodes } from '../../canvas/useSyncedNodes'
+import { momentCta } from '../../components/momentCta'
+import { SharedLine } from '../../components/SharedLine'
+import { Button, buttonClass } from '../../components/ui/Button'
+import { Photo } from '../../components/ui/Photo'
+import { toast } from '../../components/ui/Toast'
+import type { Id, Moment } from '../../data/types'
+import { useIsDesktop } from '../../lib/hooks'
+import { formatInterests, matchesAll } from '../../lib/interests'
+import { styleFor } from '../../lib/interestStyle'
+import { connectVerdict, SNAP_RADIUS, type ConnectVerdict } from '../../lib/rules'
+import { overlapScore } from '../../lib/score'
+import { discoverMoments, getMoment, getProfile, momentsBy } from '../../lib/selectors'
+import { useDb, useMe } from '../../lib/store'
+import { filterSummary } from './FeedView'
+import { useExplore, useMomentSheet } from './useExplore'
+
+const ME = 'me'
+const MORE = 'more'
+const CENTER: Point = { x: 0, y: 0 }
+const SUGGESTED_EDGES = 3
+/** Height of the summary row that floats under the level switch. */
+const SECOND_ROW = 44
+/** How far up (px) a selected node is moved on a phone so the docked card does not cover it. */
+const PHONE_CARD_LIFT = 120
+
+/* Layouts are shaped to the screen: wide rings on a laptop, one tall ring on a phone. */
+const DESKTOP = {
+  me: 80, mine: 58, other: 74, mineRadius: 128, maxMine: 6, maxOthers: 22,
+  rings: [{ radiusX: 300, radiusY: 228, capacity: 9 }, { radiusX: 460, radiusY: 330, capacity: 14 }],
+}
+const PHONE = {
+  me: 66, mine: 50, other: 62, mineRadius: 100, maxMine: 5, maxOthers: 8,
+  rings: [{ radiusX: 152, radiusY: 232, capacity: 9 }],
+}
+
+interface DragState {
+  id: Id
+  verdicts: Map<Id, ConnectVerdict>
+  target: Id | null
+}
+
+/**
+ * Your constellation of moments. You sit in the middle with your own moments around you; other
+ * people's moments are placed by how much they have in common with you, closest first. Drag one of
+ * yours onto one of theirs to connect the two.
+ */
+export function MomentsCanvas() {
+  const db = useDb()
+  const me = useMe()
+  const explore = useExplore()
+  const sheet = useMomentSheet()
+  const navigate = useNavigate()
+  const isDesktop = useIsDesktop()
+  const spec = isDesktop ? DESKTOP : PHONE
+  const [selectedId, setSelectedId] = useState<Id | null>(explore.focus)
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  dragRef.current = drag
+  const interestsKey = explore.interests.join(',')
+
+  useEffect(() => setSelectedId(explore.focus), [explore.focus, interestsKey])
+
+  const { mine, others, hiddenCount, total } = useMemo(() => {
+    const all = discoverMoments(db, me, explore.interests)
+    const focused = explore.focus ? all.find((moment) => moment.id === explore.focus) : undefined
+    const top = all.slice(0, spec.maxOthers)
+    const shown = focused && !top.includes(focused) ? [...top.slice(0, -1), focused] : top
+    const own = momentsBy(db, me.id)
+    // Moments of mine that match the filter come first; the rest stay available to drag.
+    const sorted = [...own].sort((a, b) => Number(matchesAll(b.interestIds, explore.interests)) - Number(matchesAll(a.interestIds, explore.interests)))
+    return { mine: sorted.slice(0, spec.maxMine), others: shown, hiddenCount: all.length - shown.length, total: all.length }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, me, interestsKey, explore.focus, spec])
+
+  const positions = useMemo(() => {
+    const map = new Map<Id, Point>([[ME, CENTER]])
+    ring(CENTER, spec.mineRadius, mine.length).forEach((point, index) => map.set(mine[index].id, point))
+    const slots = concentric(CENTER, others.length + (hiddenCount > 0 ? 1 : 0), spec.rings)
+    others.forEach((moment, index) => map.set(moment.id, slots[index]))
+    if (hiddenCount > 0) map.set(MORE, slots[others.length])
+    return map
+  }, [mine, others, hiddenCount, spec])
+
+  const selectedMoment = selectedId && selectedId !== ME ? getMoment(db, selectedId) : undefined
+  const selectedIsOther = selectedMoment !== undefined && selectedMoment.ownerId !== me.id
+
+  const derived = useMemo<CanvasNode[]>(() => {
+    const at = (id: Id) => positions.get(id) ?? CENTER
+    const dropFor = (moment: Moment): DropState | undefined => {
+      if (!drag) return undefined
+      const verdict = drag.verdicts.get(moment.id)
+      if (drag.target === moment.id) return verdict?.ok ? 'valid' : 'invalid'
+      return verdict?.ok ? 'candidate' : undefined
+    }
+    const nodes: CanvasNode[] = [
+      {
+        id: ME, type: 'person', position: CENTER, width: spec.me, height: spec.me, className: '', draggable: false, zIndex: 4,
+        data: { name: me.name, avatar: me.avatar, me: true, active: selectedId === ME },
+      },
+      ...mine.map<CanvasNode>((moment) => ({
+        id: moment.id, type: 'moment', position: at(moment.id), width: spec.mine, height: spec.mine, className: '',
+        draggable: true, zIndex: drag?.id === moment.id ? 40 : 5,
+        data: {
+          photo: moment.photo, title: `Your moment at ${moment.place}`, accent: 'var(--color-ink)', mine: true, quiet: true,
+          active: selectedId === moment.id,
+          // When someone else's moment is selected, show which of yours could connect to it.
+          drop: !drag && selectedIsOther && selectedMoment && connectVerdict(db, me.id, moment.id, selectedMoment.id).ok ? 'candidate' : undefined,
+        },
+      })),
+      ...others.map<CanvasNode>((moment) => {
+        const owner = getProfile(db, moment.ownerId)
+        const related = selectedMoment && (selectedMoment.ownerId === moment.ownerId || overlapScore(selectedMoment.interestIds, moment.interestIds) > 0)
+        return {
+          id: moment.id, type: 'moment', position: at(moment.id), width: spec.other, height: spec.other, className: '',
+          draggable: false, zIndex: 3,
+          data: {
+            photo: moment.photo, title: owner?.name ?? 'Someone', subtitle: moment.place, accent: styleFor(moment.interestIds[0] ?? 'books').color,
+            active: selectedId === moment.id, halo: explore.focus === moment.id,
+            dim: drag ? !drag.verdicts.get(moment.id)?.ok : Boolean(selectedIsOther && !related),
+            drop: dropFor(moment),
+          },
+        }
+      }),
+    ]
+    if (hiddenCount > 0) {
+      nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.other, height: spec.other, className: '', draggable: false, zIndex: 2, data: { count: hiddenCount, dim: Boolean(drag) } })
+    }
+    return nodes
+  }, [db, me, mine, others, hiddenCount, positions, spec, selectedId, selectedMoment, selectedIsOther, drag, explore.focus])
+
+  const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
+
+  const edges = useMemo<LinkEdge[]>(() => {
+    const visible = new Set([...mine, ...others].map((moment) => moment.id))
+    const mineIds = new Set(mine.map((moment) => moment.id))
+    const result: LinkEdge[] = mine.map((moment) => link(`mine-${moment.id}`, ME, moment.id, { kind: 'mine', dim: Boolean(drag) }))
+    const taken = new Set<Id>()
+
+    for (const item of db.spaceLinks) {
+      const [own, theirs] = mineIds.has(item.a) ? [item.a, item.b] : [item.b, item.a]
+      if (!mineIds.has(own) || mineIds.has(theirs) || !visible.has(theirs)) continue
+      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', label: formatInterests(item.reasonIds, 1) || undefined }))
+      taken.add(theirs)
+    }
+    for (const request of db.connections) {
+      if (request.status !== 'pending' || !visible.has(request.fromMomentId) || !visible.has(request.toMomentId)) continue
+      if (request.fromUserId !== me.id && request.toUserId !== me.id) continue
+      const waitingOnMe = request.toUserId === me.id
+      const otherName = getProfile(db, waitingOnMe ? request.fromUserId : request.toUserId)?.name ?? 'them'
+      result.push(link(`pending-${request.id}`, request.fromMomentId, request.toMomentId, { kind: 'pending', label: waitingOnMe ? `${otherName} is waiting for you` : `Waiting for ${otherName}` }))
+      taken.add(request.fromMomentId)
+      taken.add(request.toMomentId)
+    }
+
+    if (drag?.target && drag.verdicts.get(drag.target)?.ok) {
+      result.push(link('preview', drag.id, drag.target, { kind: 'pending' }))
+    } else if (!drag) {
+      let suggested = 0
+      for (const moment of others) {
+        if (suggested >= SUGGESTED_EDGES) break
+        if (taken.has(moment.id)) continue
+        const best = mine
+          .map((own) => ({ own, verdict: connectVerdict(db, me.id, own.id, moment.id) }))
+          .filter((entry) => entry.verdict.ok)
+          .sort((a, b) => overlapScore(b.own.interestIds, moment.interestIds) - overlapScore(a.own.interestIds, moment.interestIds))[0]
+        if (!best || !best.verdict.ok) continue
+        result.push(
+          link(`suggested-${moment.id}`, best.own.id, moment.id, {
+            kind: 'suggested',
+            // The reason appears once you select either end, so the map stays readable.
+            label: selectedId === moment.id || selectedId === best.own.id ? formatInterests(best.verdict.shared, 1) : undefined,
+            dim: Boolean(selectedId && selectedId !== moment.id && selectedId !== best.own.id),
+          }),
+        )
+        suggested += 1
+      }
+    }
+    return result
+  }, [db, me.id, mine, others, drag, selectedId])
+
+  const onNodeDragStart = useCallback<OnNodeDrag>(
+    (_, node) => {
+      const verdicts = new Map(others.map((moment) => [moment.id, connectVerdict(db, me.id, node.id, moment.id)]))
+      setDrag({ id: node.id, verdicts, target: null })
+      setSelectedId(null)
+    },
+    [db, me.id, others],
+  )
+
+  const onNodeDrag = useCallback<OnNodeDrag>(
+    (_, node) => {
+      const candidates = others.map((moment) => ({ id: moment.id, position: positions.get(moment.id) ?? CENTER }))
+      const target = nearest(node.position, candidates, SNAP_RADIUS)?.id ?? null
+      setDrag((current) => (current && current.target !== target ? { ...current, target } : current))
+    },
+    [others, positions],
+  )
+
+  const onNodeDragStop = useCallback<OnNodeDrag>(
+    (_, node) => {
+      const current = dragRef.current
+      setDrag(null)
+      const verdict = current?.target ? current.verdicts.get(current.target) : undefined
+      if (current?.target && verdict?.ok) {
+        navigate(`/connect/${current.target}?with=${node.id}`)
+        return
+      }
+      if (verdict && !verdict.ok) toast.error(verdict.reason)
+      snapBack(node.id)
+    },
+    [navigate, snapBack],
+  )
+
+  const onActivate = useCallback(
+    (id: string) => {
+      if (id === MORE) {
+        explore.set({ mode: 'feed', focus: null })
+        return
+      }
+      setSelectedId((current) => (current === id ? null : id))
+    },
+    [explore],
+  )
+
+  const fitIds = useMemo(() => [ME, ...mine.map((moment) => moment.id), ...others.map((moment) => moment.id), ...(hiddenCount > 0 ? [MORE] : [])], [mine, others, hiddenCount])
+  const cardKey = !drag && (selectedId === ME || selectedMoment) ? selectedId : null
+  // On a phone the card covers the lower part of the map, so the selected node is lifted clear of it.
+  const focus: CanvasFocus | null =
+    !isDesktop && cardKey ? { id: cardKey, lift: PHONE_CARD_LIFT } : explore.focus && explore.focus === selectedId ? { id: explore.focus, zoom: FOCUS_ZOOM } : null
+  const owner = selectedMoment ? getProfile(db, selectedMoment.ownerId) : undefined
+  const cta = selectedMoment ? momentCta(db, me.id, selectedMoment) : null
+  const dragTarget = drag?.target ? getMoment(db, drag.target) : undefined
+  const dragVerdict = drag?.target ? drag.verdicts.get(drag.target) : undefined
+
+  return (
+    <>
+      <Canvas
+        label="Your constellation of moments. You are in the middle with your own moments; other people's moments are placed by how much they share with you. Drag one of yours onto one of theirs to connect, or select a moment and use the Connect button."
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onActivate={onActivate}
+        onNodeDragStart={onNodeDragStart}
+        onNodeDrag={onNodeDrag}
+        onNodeDragStop={onNodeDragStop}
+        onBackgroundClick={() => setSelectedId(null)}
+        fitKey={`${isDesktop}|${interestsKey}|${others.length}|${mine.length}`}
+        fitIds={fitIds}
+        focus={focus}
+        inset={isDesktop ? { top: SECOND_ROW, left: cardKey ? DOCK_WIDTH : 0, bottom: 44 } : { top: SECOND_ROW, bottom: 84 }}
+      />
+
+      <p className="pointer-events-none absolute top-[3.75rem] left-3 z-10 max-w-[calc(100%-5rem)] truncate rounded-full bg-surface px-3 py-1.5 text-sm font-medium text-ink-muted shadow-soft" aria-live="polite">
+        {filterSummary(total, explore.interests)}
+      </p>
+
+      {total === 0 && (
+        <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2">
+          <NoMomentsState interests={explore.interests} onClear={() => explore.set({ interests: [], focus: null })} />
+        </div>
+      )}
+
+      {!cardKey && total > 0 && (
+        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift">
+          {!drag
+            ? 'Closer to you means more in common. Drag one of your moments onto someone’s to connect.'
+            : dragTarget && dragVerdict?.ok
+              ? `Release to connect: you both like ${formatInterests(dragVerdict.shared, 2)}`
+              : dragTarget && dragVerdict && !dragVerdict.ok
+                ? dragVerdict.reason
+                : 'Moments you can connect with are outlined'}
+        </p>
+      )}
+
+      <DockCard cardKey={cardKey} onClose={() => setSelectedId(null)}>
+        {selectedId === ME ? (
+          <>
+            <h2 className="pr-8 font-display text-2xl">You are here</h2>
+            <p className="mt-1 text-ink-muted">Moments are placed by how much they share with your interests. Change your interests and the map rearranges.</p>
+            <Link to="/profile?tab=interests" className={`${buttonClass({ variant: 'secondary' })} mt-3`}>
+              <UserRoundPen size={18} aria-hidden /> Edit your interests
+            </Link>
+          </>
+        ) : selectedMoment && owner ? (
+          <>
+            <div className="flex gap-3 pr-8">
+              <div className="w-16 shrink-0">
+                <Photo photo={selectedMoment.photo} alt="" width={64} ratio={1} className="rounded-xl" eager />
+              </div>
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-xl">{selectedIsOther ? `${owner.name}'s moment` : 'Your moment'}</h2>
+                <p className="truncate text-sm text-ink-muted">
+                  {selectedMoment.place} · {selectedMoment.neighborhood}
+                </p>
+              </div>
+            </div>
+            <p className="mt-2 line-clamp-2">{selectedMoment.caption}</p>
+            {selectedIsOther ? (
+              <SharedLine mine={me.interestIds} theirs={selectedMoment.interestIds} className="mt-2" />
+            ) : (
+              <p className="mt-2 text-sm text-ink-muted">Drag it onto someone else’s moment to connect the two.</p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {cta?.to && (
+                <Link to={cta.to} className={buttonClass({ variant: cta.variant })}>
+                  <cta.icon size={18} aria-hidden /> {cta.label}
+                </Link>
+              )}
+              <Button variant="secondary" icon={Expand} onClick={() => sheet.open(selectedMoment.id)}>
+                Open
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </DockCard>
+    </>
+  )
+}

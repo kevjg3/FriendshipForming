@@ -1,0 +1,46 @@
+import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react'
+
+const DESKTOP_QUERY = '(min-width: 768px)'
+
+function subscribeDesktop(listener: () => void): () => void {
+  const media = window.matchMedia(DESKTOP_QUERY)
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
+
+/** True at laptop widths (Tailwind's `md` breakpoint and up). */
+export function useIsDesktop(): boolean {
+  return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches)
+}
+
+export interface Size {
+  width: number
+  height: number
+}
+
+export function useElementSize(ref: RefObject<HTMLElement | null>): Size {
+  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return size
+}
+
+const MINUTE = 60_000
+
+/** A timestamp that refreshes so "5m ago" labels stay honest while a screen is open. */
+export function useNow(intervalMs = MINUTE): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs)
+    return () => window.clearInterval(timer)
+  }, [intervalMs])
+  return now
+}
