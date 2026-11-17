@@ -4,6 +4,8 @@ Social discovery web app: interest feed + constellation map → connect moments 
 
 **Read `docs/PLAN.md` first.** It holds the approved stack, Meeting II technical requirements, screen-by-screen spec, prototype/brief reconciliations, and the 11/11 critique revision (which overrides earlier sections).
 
+End-of-course deliverables (individual portfolio case study, 12/7 Google Slides talk, synopsis doc): read `docs/DELIVERABLES.md` before starting any of them. It holds the verbatim course and portfolio requirements, an analysis of 3 reference portfolios, the chosen design direction, and where the process evidence lives (`docs/process/`).
+
 Status: application built on branch `feat/app-core` (see `tasks/todo.md`). It is a real app: with a Supabase project configured (`SETUP.md`) people sign up and everything syncs live; without one it runs the offline demo with sample people (`src/lib/demo.ts`). Database access rules live in `supabase/migrations/` and are tested in `supabase/tests/`. Hello World is at `/hello`, Hello Styles at `/styles`. Design tokens live in `src/index.css` `@theme`; maps sit inside the `.sky` scope (same token names, night values) and cards floating over a map add `.paper`.
 
 Where things are:
