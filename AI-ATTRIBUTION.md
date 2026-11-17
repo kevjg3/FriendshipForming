@@ -1,27 +1,49 @@
 # AI Attribution
 
-Per CIS 4120 policy, AI-generated code in this repository is credited here. The product concept, user research, sketches, style guide and design decisions are the team's; the team reviews and is responsible for all code.
+Moment started with our team: the concept, user research, sketches, lo-fi prototype, style guide and the plan in `docs/PLAN.md`, revised after the 11/11 critique. I used Claude Code (Claude Opus 5.5, with some Claude Fable 5.2) to write most of the application code from that plan. When it suggested options, such as visual directions or next iterations, I picked one, and I tested the app myself and sent problems back to be fixed. I reviewed what it built and I'm responsible for all the code in this repo.
 
-| Date | Tool | Files | What it did |
-|---|---|---|---|
-| 2026-11-11 | Claude Code (Claude Opus 5.5) | `vite.config.ts`, `index.html`, `vercel.json`, `src/main.tsx`, `src/index.css`, `src/routes/HelloWorld.tsx`, `src/routes/styles/*` | Scaffolded the Vite + React + TypeScript app, set up Tailwind design tokens, and built the Hello World and Hello Styles pages from our style guide. |
-| 2026-11-15 to 2026-11-16 | Claude Code (Claude Opus 5.5, Claude Fable 5.2) | `src/app/*`, `src/canvas/*`, `src/components/**`, `src/data/*`, `src/features/**`, `src/lib/**`, `e2e/*`, `playwright.config.ts`, `public/manifest.webmanifest`, `public/favicon.svg`, changes to `src/main.tsx`, `src/index.css`, `index.html`, `vite.config.ts` | Implemented the application from our plan (`docs/PLAN.md`): app shell, Explore (interest, moment and people constellations, feed, stream), connect flow, connections inbox, shared space (canvas, chat, plan), profile, moments library, post flow, local data layer, seed content, and unit and end-to-end tests. |
+## What AI wrote
 
-| 2026-11-17 | Claude Code (Claude Opus 5.5) | `supabase/**`, `src/lib/live/**`, `src/lib/demo.ts`, `src/lib/store.ts`, `src/lib/upload.ts`, `src/features/auth/*`, `src/app/{Gate,boot}.ts(x)`, `src/components/NoMomentsState.tsx`, `SETUP.md`, plus fixes across `src/` | Real accounts and live sync with Supabase (schema, access rules and their tests, sync layer, sign-in and profile setup, photo upload, realtime presence), user-made interests (`src/lib/interests.ts` registry, `InterestPicker`, `InterestBrowser`, growing interest ring), and fixes from an AI code review. |
-| 2026-11-17 | Claude Code (Claude Opus 5.5) | `src/index.css`, `index.html`, `public/favicon.svg`, `public/manifest.webmanifest`, `src/app/{AppShell,Logo}.tsx`, `src/canvas/*`, `src/components/ui/{Button,Chip}.tsx`, `src/features/auth/{AuthPage,SkyHero}.tsx`, `src/features/explore/{ExploreHeader,ConstellationView,MomentsCanvas}.tsx`, `src/routes/styles/*`, small class changes across `src/features/**` | Visual polish ("Evening sky"): new tokens with a night scope for maps, single typeface, starlight/periwinkle colour meanings, shorter phone Explore header, sign-in page with a drawn constellation, map label fixes, sentence-case labels, updated style guide page. The team chose the scope and the direction from two mocks. |
-| 2026-11-17 | Claude Code (Claude Opus 5.5) | `src/features/space/ConnectedMoment.tsx`, `src/lib/momentCopy.ts`, `src/canvas/{CanvasHint,DockCard}.tsx`, `e2e/clutter.spec.ts`, changes to `src/features/{space,connections,explore}/*`, `src/app/useLiveNotices.ts` | Connection moment after accepting; honest empty-state wording; measured card heights, focus dimming and ring spacing so crowded maps stay readable; overlap and accessibility tests. |
+Most of the code in `src/`, the database schema and access rules in `supabase/`, the unit and end-to-end tests (`src/**/__tests__`, `supabase/tests`, `e2e/`), and the project config (`vite.config.ts`, `playwright.config.ts`, `vercel.json`, `index.html`, `public/`). That includes the Hello World and Hello Styles pages, the app screens, the live-sync layer and the later visual polish.
 
-## Prompts used for code
+## Prompts, in order
 
-- Connection moment: the team picked "make accepting a connection the signature moment" from a list of suggested iterations ("2 for now")
-- Crowded maps and empty states: "theres sometimes (like in the demo page) when theres a ton of stuff clustered it gets hard to see / things get covered up"; "when i add stuff, or sometimes this happens where prev stuff overlaps"
-- Visual polish: "/frontend-design" (design skill), then the team chose "Polish whole app", style guide "Free to change", and direction "A: Evening sky" from two rendered mocks
-- Hello pages: "create the barebones hello world and hello styles pages that fulfill what the technical requirements from the assignment ask for"
-- User-made interests: "the books, coffee, food, music, art shouldnt be the only things we can do (you should be able to create and post your own creative stuff and itll make that space for you - instead of funneling you down) ; it ideally shouldn't just be presets it should allow for all users to post stuff and what ppl see are real user posts live not just presets"
-- Real accounts: "note this is the final application we are building for real users/people to actually use for themselves - not just a demo with presets; also chats and states / shared spaces should be able to be viewed by the actual people they are connecting with on their end of the application like a real social app that updates live"
-- Application: "understand the plan for building this application and then go about implementing it following the guidelines with the design and interaction being novel and innovative" (the plan it refers to is `docs/PLAN.md`, written with the team from our research, prototype briefs and critique feedback)
+**1. Hello World / Hello Styles (11/11).** I needed the Meeting II technical check done before building the real app.
+> "Create the barebones hello world and hello styles pages that fulfill what the technical requirements from the assignment ask for."
+
+Used for: setting up the Vite + React project and building both pages from our style guide.
+
+**2. Building the app (11/15–11/16).** Once our plan was settled, I asked for it to be built as written, without falling back on a generic social app.
+> "Understand the plan for building this application and then go about implementing it following the guidelines, with the design and interaction being novel and innovative."
+
+Used for: the app shell, the Explore constellations (interests, moments, people), feed and stream, the connect flow, the connections inbox, shared spaces with chat and plans, profile, posting, and the tests.
+
+**3. Real accounts and live sync (11/17).** I decided this had to work for real people, not just as a demo.
+> "This is the final application we are building for real users to actually use, not just a demo with presets. Chats and shared spaces should be viewable by the people they're connecting with, on their end, like a real social app that updates live."
+
+Used for: Supabase sign-in, the database and access rules, live updates across devices, and photo upload.
+
+**4. User-made interests (11/17).** Having only five preset interests pushed everyone down the same paths, which went against the point of the app.
+> "Books, coffee, food, music and art shouldn't be the only things. You should be able to create and post your own stuff and it'll make that space for you, instead of funneling you down. What people see should be real user posts, live, not presets."
+
+Used for: letting anyone create an interest, the interest picker and browser, and the interest ring that grows as people post.
+
+**5. Visual polish (11/17).** I wanted the whole app to look finished and consistent. I asked for two style directions, compared them as rendered mocks, and chose "Evening sky," a night-sky look for the maps with paper-like cards. I also told it the style guide could change to match.
+> "/frontend-design" → "Polish whole app" → style guide "free to change" → "A: Evening sky"
+
+Used for: new colours and type, the map styling, the sign-in page, and the updated Hello Styles page.
+
+**6. Crowded maps (11/17).** While testing, I noticed that dense parts of the maps covered each other up.
+> "When there's a ton of stuff clustered it gets hard to see and things get covered up." / "When I add stuff, sometimes previous stuff overlaps."
+
+Used for: spacing and focus fixes so crowded maps stay readable, clearer empty-state wording, and tests that check for overlap.
+
+**7. Connection moment (11/17).** From a list of possible next iterations, I chose to make accepting a connection the app's signature moment.
+> "2 for now."
+
+Used for: the short animation shown when two people connect, which leads straight into their first chat.
 
 ## Code and assets from other sources
 
-- Photos are hot-linked from Unsplash by fixed photo id (see `src/data/people.ts`, `src/data/moments.ts`).
+- Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
 - Open-source libraries are listed in `package.json` and the README.
