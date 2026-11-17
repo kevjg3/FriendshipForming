@@ -8,7 +8,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   primary: 'bg-ink text-canvas hover:bg-ink/85 active:bg-ink/75',
   secondary: 'border border-ink/20 bg-surface text-ink hover:bg-canvas active:bg-line',
   ghost: 'text-lavender-ink hover:bg-lavender-soft active:bg-lavender/40',
-  star: 'bg-star text-ink hover:brightness-95 active:brightness-90',
+  star: 'bg-star text-sky hover:brightness-95 active:brightness-90',
   danger: 'border border-danger/30 bg-surface text-danger hover:bg-danger-soft',
 }
 

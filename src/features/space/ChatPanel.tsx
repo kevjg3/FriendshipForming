@@ -17,6 +17,8 @@ import { addMomentToPlan } from './planActions'
 interface ChatPanelProps {
   space: Space
   presence: Presence
+  /** Changing this puts the cursor in the message box (after "Say hi"). */
+  focusKey?: number
 }
 
 const MESSAGE_LIMIT = 500
@@ -59,7 +61,7 @@ function MomentAttachment({ moment, space, mine }: { moment: Moment; space: Spac
 }
 
 /** Chat inside a shared space. Messages can carry a moment, which can go straight into the plan. */
-export function ChatPanel({ space, presence }: ChatPanelProps) {
+export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
   const db = useDb()
   const me = useMe()
   const draftKey = `moment.chat-draft.${me.id}.${space.id}`
@@ -79,6 +81,9 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
   const [attaching, setAttaching] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focusKey > 0) input.current?.focus()
+  }, [focusKey])
   const messages = useMemo(() => spaceMessages(db, space.id), [db, space.id])
   const hasSpoken = messages.some((message) => !message.system && message.authorId === me.id)
   const othersMoments = spaceMoments(db, space.id).filter((moment) => moment.ownerId !== me.id)

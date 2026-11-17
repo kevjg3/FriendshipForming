@@ -100,6 +100,7 @@ e2e/            Playwright tests
 | Reasons on map lines appear when you select either end | Always-on labels collided with node labels on the Moments map. A "Waiting" tag on the node keeps requests visible. |
 | Choosing an interest dims the others (as on the Moments and People maps) | Keeps a crowded map readable; the overlap counts move into the card's "Combine with" list. Dimming switches off while dragging, so drag-to-combine still works. |
 | Cards docked on a map report their height, and the map keeps exactly that much clear | A fixed guess left the phone card covering half the map. A browser test now fails if anything on the busiest maps covers anything else. |
+| Accepting a connection opens the space with a short "connection moment" that waits for you | It is the payoff of the whole app, so it gets the one orchestrated animation (the waiting line lights up, the two moments join). It waits for "Say hi" or "Look around" instead of vanishing, so nobody misses it, and plays once. |
 | Vite + Supabase; not Next.js/Prisma/Clerk | No server rendering is needed, and one service covers database, login, photo storage and live updates, with access rules in the database itself. |
 
 ## Credits

@@ -4,6 +4,7 @@ import { toast } from '../components/ui/Toast'
 import type { Db, Id } from '../data/types'
 import { getProfile, planFor } from '../lib/selectors'
 import { useDb, useUserId } from '../lib/store'
+import type { ConnectedState } from '../features/space/ConnectedMoment'
 
 /**
  * Tells you when something happens that you did not do yourself: a request arrives or is accepted,
@@ -25,7 +26,7 @@ export function useLiveNotices(): void {
     // No notices on first load, after switching person, or after a reset (history shrinks).
     if (!before || before.meId !== meId || before.db === db || db.messages.length < before.db.messages.length) return
     const name = (id: Id) => getProfile(db, id)?.name ?? 'Someone'
-    const go = (to: string) => () => navigate(to)
+    const go = (to: string, state?: unknown) => () => navigate(to, { state })
 
     for (const connection of db.connections) {
       const old = before.db.connections.find((item) => item.id === connection.id)
@@ -33,7 +34,9 @@ export function useLiveNotices(): void {
         toast.info(`${name(connection.fromUserId)} connected a moment to yours`, { label: 'View', run: go('/connections') })
       }
       if (connection.fromUserId === meId && connection.status === 'accepted' && old?.status === 'pending' && connection.spaceId) {
-        toast.success(`${name(connection.toUserId)} accepted. Your shared space is open`, { label: 'Open', run: go(`/space/${connection.spaceId}`) })
+        // Opening it plays the same connection moment the other person saw.
+        const state: ConnectedState = { connected: connection.id }
+        toast.success(`${name(connection.toUserId)} accepted. Your shared space is open`, { label: 'Open', run: go(`/space/${connection.spaceId}`, state) })
       }
     }
 
@@ -56,7 +59,9 @@ export function useLiveNotices(): void {
       if (plan && plan.status === 'proposed' && oldPlan?.status !== 'proposed' && plan.proposedBy && plan.proposedBy !== meId) {
         toast.info(`${name(plan.proposedBy)} proposed “${plan.title}”`, { label: 'See plan', run: go(`/space/${space.id}?tab=plan`) })
       }
-      if (viewing) continue
+      // A space that did not exist a moment ago arrives with its first messages (the request's note):
+      // they are part of connecting, which has its own moment, not someone writing now.
+      if (viewing || !old) continue
       const known = new Set(before.db.messages.map((message) => message.id))
       const fresh = db.messages.filter((message) => message.spaceId === space.id && !known.has(message.id) && message.authorId !== meId && !message.system)
       const latest = fresh[fresh.length - 1]

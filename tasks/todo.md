@@ -71,6 +71,8 @@ Checklist
 - [x] Bug (reported): the "nothing here" note on the Moments/People maps covered You. Now a docked card with the map fitted around it; e2e test at both sizes
 - [x] Copy: after posting in an interest, maps/feed said "0 moments" and "Be the first to post one". Wording now lives in `src/lib/momentCopy.ts` and counts your own matching moments ("Only yours in Rock climbing so far"); unit + e2e tests
 - [x] Crowded maps: new e2e check (`e2e/clutter.spec.ts`) measures what covers what on 8 busy maps at both sizes. Fixed what it found: Moments rings too close on laptop (labels into the next ring); phone interest card covering half the map (cards now report their real height, the map zooms to the chosen interest, the rest dims, card shortened); nodes under the zoom buttons on phones (fit keeps that column clear)
+- [x] Connection moment (`src/features/space/ConnectedMoment.tsx`): accepting opens the new space with the waiting line lighting up, the two photos joining as a pair, their note, and "Say hi" (cursor in chat) / "Look around". Plays once (not on refresh), also for the requester via the "accepted" notice; static with reduced motion. e2e + axe test
+- [x] Fixed on the way: starlight fills used `text-ink`, which turns white inside the sky (white on yellow); now `text-sky` everywhere. No more chat toast for the note that arrives with a brand-new space
 - [ ] Not checked: onboarding page in live mode (needs a fresh real account); real iPhone/Android
 
 ## Review

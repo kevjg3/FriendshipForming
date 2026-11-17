@@ -102,7 +102,7 @@ export default function AppShell() {
           to="/post"
           className="mt-2 flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
         >
-          <span className="flex size-11 items-center justify-center rounded-full bg-star text-ink">
+          <span className="flex size-11 items-center justify-center rounded-full bg-star text-sky">
             <Plus size={22} strokeWidth={2.2} aria-hidden />
           </span>
           Post
@@ -144,7 +144,7 @@ export default function AppShell() {
           <div className="grid grid-cols-5 items-end">
             {LEFT.map(tabItem)}
             <Link to="/post" aria-label="Post a moment" className="flex min-h-14 items-center justify-center">
-              <span className="flex size-12 -translate-y-1 items-center justify-center rounded-full bg-star text-ink shadow-lift">
+              <span className="flex size-12 -translate-y-1 items-center justify-center rounded-full bg-star text-sky shadow-lift">
                 <Plus size={24} strokeWidth={2.2} aria-hidden />
               </span>
             </Link>

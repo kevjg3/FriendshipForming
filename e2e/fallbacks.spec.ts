@@ -33,6 +33,7 @@ test.describe('without dragging', () => {
     await page.goto('/connections')
     await page.getByRole('button', { name: 'Accept' }).click()
     await page.waitForURL(/\/space\//)
+    await page.getByRole('button', { name: 'Look around' }).click()
 
     await page.getByRole('tab', { name: /Plan/ }).click()
     await page.getByRole('button', { name: 'Start a plan' }).click()
@@ -127,6 +128,7 @@ test('an unfinished chat survives planning and refresh, stays private to its spa
   await page.goto('/connections?as=maya')
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
   await page.waitForURL(/\/space\//)
+  await page.getByRole('button', { name: 'Look around' }).click()
   await page.getByRole('tab', { name: /Chat/ }).click()
   await expect(composer).toHaveValue('')
   await page.goto('/space/s-maya-nia?tab=chat')
@@ -177,4 +179,22 @@ test('plan timing reveals overlaps and recovers when the times are adjusted', as
   await stops.nth(1).getByRole('combobox', { name: /^How long/ }).selectOption('30')
   await expect(page.getByText('Some stops overlap')).toBeHidden()
   await expect(stops.nth(0).getByText('Ends at 2:30 PM')).toBeVisible()
+})
+
+test('accepting a request plays the connection moment once, then Say hi opens the chat ready to type', async ({ page }) => {
+  await page.goto('/connections')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  await page.waitForURL(/\/space\//)
+
+  const moment = page.getByRole('dialog', { name: 'You and Hana are connected' })
+  await expect(moment).toBeVisible()
+  await expect(moment).toContainText('You both like Indie bookstores')
+  await moment.getByRole('button', { name: 'Say hi' }).click()
+  await expect(moment).toBeHidden()
+  await expect(page.getByPlaceholder('Write a message')).toBeFocused()
+
+  // It belongs to the moment of connecting: a refresh does not play it again.
+  await page.reload()
+  await expect(page.getByPlaceholder('Write a message')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

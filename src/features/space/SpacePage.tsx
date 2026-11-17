@@ -1,4 +1,5 @@
 import { CalendarDays, HandHeart, Lock, MessageCircle, Network, Users } from 'lucide-react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from '../../components/ui/Avatar'
@@ -14,6 +15,7 @@ import { usePresence } from '../../lib/presence'
 import { getProfile, planFor, spaceMessages, spaceTitle, stopsFor } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { ChatPanel } from './ChatPanel'
+import { ConnectedMoment } from './ConnectedMoment'
 import { PlanPanel } from './PlanPanel'
 import { SpaceCanvas } from './SpaceCanvas'
 
@@ -35,6 +37,8 @@ function SpaceView({ space }: { space: Space }) {
   const messageCount = spaceMessages(db, space.id).filter((message) => !message.system).length
   const hereNames = others.filter((person) => presence.here.includes(person.id)).map((person) => person.name)
   const waitingOn = space.invitedIds.map((id) => getProfile(db, id)?.name).filter((name): name is string => Boolean(name))
+  /** Bumped by "Say hi" to put the cursor in the message box. */
+  const [composerFocus, setComposerFocus] = useState(0)
 
   const setTab = (next: Tab) =>
     setParams(
@@ -91,7 +95,7 @@ function SpaceView({ space }: { space: Space }) {
             <div className="shrink-0 px-4 pt-3">
               <Segmented label="Space panel" value={side} options={options} onChange={setTab} full />
             </div>
-            <div className="min-h-0 flex-1">{side === 'plan' ? <PlanPanel space={space} /> : <ChatPanel space={space} presence={presence} />}</div>
+            <div className="min-h-0 flex-1">{side === 'plan' ? <PlanPanel space={space} /> : <ChatPanel space={space} presence={presence} focusKey={composerFocus} />}</div>
           </aside>
         </div>
       ) : (
@@ -101,11 +105,19 @@ function SpaceView({ space }: { space: Space }) {
           </div>
           <div className="relative min-h-0 flex-1">
             {tab === 'graph' && <SpaceCanvas space={space} presence={presence} onOpenPlan={() => setTab('plan')} />}
-            {tab === 'chat' && <ChatPanel space={space} presence={presence} />}
+            {tab === 'chat' && <ChatPanel space={space} presence={presence} focusKey={composerFocus} />}
             {tab === 'plan' && <PlanPanel space={space} />}
           </div>
         </>
       )}
+
+      <ConnectedMoment
+        space={space}
+        onSayHi={() => {
+          setTab('chat')
+          setComposerFocus((count) => count + 1)
+        }}
+      />
     </div>
   )
 }

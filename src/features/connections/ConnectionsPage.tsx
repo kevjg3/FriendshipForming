@@ -15,6 +15,7 @@ import { photoUrl } from '../../lib/photo'
 import { getMoment, getProfile, groupInvites, incomingRequests, joinRequests, outgoingRequests, planFor, planIsSet, spaceMessages, spacesFor, spaceTitle } from '../../lib/selectors'
 import { newId, useDb, useMe } from '../../lib/store'
 import { timeAgo } from '../../lib/time'
+import type { ConnectedState } from '../space/ConnectedMoment'
 
 function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
@@ -47,8 +48,8 @@ function RequestCard({ request, from, theirs, mine }: { request: Connection; fro
   const accept = () => {
     const spaceId = newId('s')
     if (!act({ type: 'respondConnection', connectionId: request.id, accept: true, spaceId, at: Date.now() })) return
-    toast.success(`You and ${from.name} are connected`)
-    navigate(`/space/${spaceId}`)
+    // The new space opens with the connection moment (it also announces the connection).
+    navigate(`/space/${spaceId}`, { state: { connected: request.id } satisfies ConnectedState })
   }
   return (
     <article className="rounded-card border border-line bg-surface p-4 shadow-soft">
