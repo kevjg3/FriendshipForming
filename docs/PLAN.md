@@ -366,6 +366,7 @@ Scaffold Vite app, Hello World, git init, Tailwind v4 + tokens, `/styles` page, 
 Application implemented on branch `feat/app-core`. Checklist of what is done and what is left: `tasks/todo.md`. Design decisions made while building are logged in the README.
 Differences from the plan above:
 - **Backend (11/17):** real accounts on Supabase (sign-up, profile setup, access rules in the database, live updates, photo storage), plus an offline demo with sample people when no project is configured. See `SETUP.md`. Not yet run against a real Supabase project.
+- **Visual system "Evening sky" (11/17):** replaces the Hello Styles palette and fonts. Maps are a dusk sky (`.sky` token scope in `src/index.css`), everything else is paper `#F3F4F8` with ink `#1B1E33`; starlight `#FFC93C` = accepted/shared/Post, periwinkle `#6E79E0` = waiting; Bricolage Grotesque only. `/styles` on `main` shows the new guide; the frozen `hello` deployment keeps the original.
 - **Interests are user-made (11/17):** anyone can start an interest while posting (top level, or under an existing one), and it becomes its own cluster for everyone. The five original interests are only starters. The ring shows the interests in use, yours first, with "All interests" to search the rest.
 - **Interests view:** interests on a ring rather than Books in the centre; line thickness = shared moments.
 - **Moments / People views:** "you" at the centre, distance = how much is shared. Phone shows the nearest 8 moments / 6 people with a "+N more" node.

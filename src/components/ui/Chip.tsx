@@ -22,9 +22,9 @@ export function InterestChip({ id, selected, onToggle, size = 'md', showIcon = t
       type="button"
       aria-pressed={selected}
       onClick={() => onToggle(id)}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 font-semibold transition ${sizeClass} ${style.border} ${style.text} ${selected ? style.soft : 'bg-surface hover:bg-canvas'}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 font-semibold transition ${sizeClass} ${selected ? `${style.border} ${style.text} ${style.soft}` : 'border-line bg-surface text-ink hover:border-ink/25'}`}
     >
-      {selected ? <Check size={15} strokeWidth={2.5} aria-hidden /> : showIcon && <Icon size={15} strokeWidth={2} aria-hidden />}
+      {selected ? <Check size={15} strokeWidth={2.5} aria-hidden /> : showIcon && <Icon size={15} strokeWidth={2.25} className={style.text} aria-hidden />}
       {label ?? interestName(id)}
     </button>
   )

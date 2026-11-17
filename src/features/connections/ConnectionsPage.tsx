@@ -19,7 +19,7 @@ import { timeAgo } from '../../lib/time'
 function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
     <section className="mt-8 first:mt-0">
-      <h2 className="mb-3 flex items-center gap-2 text-[13px] font-semibold tracking-wider text-ink-muted uppercase">
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink-muted">
         {title}
         {count ? <span className="rounded-full bg-lavender-soft px-2 text-lavender-ink">{count}</span> : null}
       </h2>
@@ -34,7 +34,7 @@ function PairPreview({ left, right, pending }: { left: Moment; right: Moment; pe
     <div className="flex items-center" aria-hidden>
       <img src={photoUrl(left.photo, 128, 128)} alt="" className="size-16 rounded-full border-[3px] border-surface object-cover shadow-soft" />
       <svg width="44" height="8" className="-mx-1">
-        <line x1="0" y1="4" x2="44" y2="4" stroke={pending ? 'var(--color-lavender)' : 'var(--color-sage)'} strokeWidth="3" strokeDasharray={pending ? '7 6' : undefined} strokeLinecap="round" className={pending ? 'edge-pending' : undefined} />
+        <line x1="0" y1="4" x2="44" y2="4" stroke={pending ? 'var(--color-lavender)' : 'var(--color-star)'} strokeWidth="3" strokeDasharray={pending ? '7 6' : undefined} strokeLinecap="round" className={pending ? 'edge-pending' : undefined} />
       </svg>
       <img src={photoUrl(right.photo, 128, 128)} alt="" className="size-16 rounded-full border-[3px] border-surface object-cover shadow-soft" />
     </div>
@@ -70,7 +70,7 @@ function RequestCard({ request, from, theirs, mine }: { request: Connection; fro
       <p className="mt-3 font-medium text-lavender-ink">You both like {formatInterests(request.sharedInterestIds, 2)}</p>
       {request.note && <p className="mt-1 rounded-xl bg-canvas px-3 py-2">“{request.note}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="sage" icon={HandHeart} onClick={accept}>
+        <Button variant="star" icon={HandHeart} onClick={accept}>
           Accept
         </Button>
         <Button variant="secondary" onClick={() => act({ type: 'respondConnection', connectionId: request.id, accept: false, spaceId: '', at: Date.now() }) && toast.info(`Passed on ${from.name}'s request`)}>
@@ -107,7 +107,7 @@ function SpaceRow({ space }: { space: Space }) {
         )}
       </span>
       {planLabel && (
-        <span className={`hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold sm:flex ${planLabel === 'Plan set' ? 'bg-sage-soft text-sage-ink' : 'bg-lavender-soft text-lavender-ink'}`}>
+        <span className={`hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold sm:flex ${planLabel === 'Plan set' ? 'bg-star-soft text-star-ink' : 'bg-lavender-soft text-lavender-ink'}`}>
           <CalendarCheck size={14} aria-hidden /> {planLabel}
         </span>
       )}
@@ -161,7 +161,7 @@ export default function ConnectionsPage() {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
-                        variant="sage"
+                        variant="star"
                         icon={HandHeart}
                         onClick={() => {
                           if (!act({ type: 'respondInvite', spaceId: space.id, userId: me.id, accept: true, at: Date.now() })) return
@@ -190,7 +190,7 @@ export default function ConnectionsPage() {
                       </p>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <Button variant="sage" icon={HandHeart} onClick={() => act({ type: 'respondJoin', spaceId: space.id, userId, accept: true, at: Date.now() }) && toast.success(`${person.name} joined ${space.name}`)}>
+                      <Button variant="star" icon={HandHeart} onClick={() => act({ type: 'respondJoin', spaceId: space.id, userId, accept: true, at: Date.now() }) && toast.success(`${person.name} joined ${space.name}`)}>
                         Approve
                       </Button>
                       <Button variant="secondary" onClick={() => act({ type: 'respondJoin', spaceId: space.id, userId, accept: false, at: Date.now() })}>

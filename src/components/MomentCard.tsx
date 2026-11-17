@@ -56,7 +56,7 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
           </span>
         </Link>
         {space && (
-          <Link to={`/space/${space.id}`} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-sage-soft px-3 text-sm font-semibold text-sage-ink hover:brightness-95">
+          <Link to={`/space/${space.id}`} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-star-soft px-3 text-sm font-semibold text-star-ink hover:brightness-95">
             <MessageCircle size={15} aria-hidden /> Connected
           </Link>
         )}

@@ -60,7 +60,7 @@ function SpaceView({ space }: { space: Space }) {
         action={
           <div className="flex items-center gap-2">
             {hereNames.length > 0 && (
-              <span className="hidden text-sm font-medium text-sage-ink sm:inline" aria-live="polite">
+              <span className="hidden text-sm font-medium text-star-ink sm:inline" aria-live="polite">
                 {hereNames.join(', ')} {hereNames.length === 1 ? 'is' : 'are'} here now
               </span>
             )}
@@ -68,7 +68,7 @@ function SpaceView({ space }: { space: Space }) {
               {others.slice(0, 4).map((person, index) => (
                 <Link key={person.id} to={`/profile/${person.id}`} className={`relative rounded-full ${index > 0 ? '-ml-2' : ''}`} aria-label={`${person.name}${presence.here.includes(person.id) ? ', here now' : ''}`}>
                   <Avatar profile={person} size={36} className="border-2 border-canvas" />
-                  {presence.here.includes(person.id) && <span className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-canvas bg-sage-ink" aria-hidden />}
+                  {presence.here.includes(person.id) && <span className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-canvas bg-star-ink" aria-hidden />}
                 </Link>
               ))}
             </span>
@@ -145,7 +145,7 @@ export default function SpacePage() {
             body={`Join ${space.name} to see its moments, chat and plans.`}
             action={
               <Button
-                variant="sage"
+                variant="star"
                 icon={HandHeart}
                 onClick={() => act({ type: 'respondInvite', spaceId: space.id, userId: me.id, accept: true, at: Date.now() }) && toast.success(`You joined ${space.name}`)}
               >

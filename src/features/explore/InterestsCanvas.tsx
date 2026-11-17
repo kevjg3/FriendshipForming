@@ -3,6 +3,7 @@ import { ArrowRight, Combine, Split, Users } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Canvas } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
 import { angleOf, fan, midpoint, nearest, ring, type Point } from '../../canvas/geometry'
 import type { CanvasNode, DropState } from '../../canvas/nodes'
@@ -85,6 +86,8 @@ export function InterestsCanvas() {
   const isDesktop = useIsDesktop()
   const [drag, setDrag] = useState<DragState | null>(null)
   const [deep, setDeep] = useState(false)
+  /** Space the docked card takes at the bottom of the map on a phone, as measured. */
+  const [cardHeight, setCardHeight] = useState(0)
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
 
@@ -107,6 +110,8 @@ export function InterestsCanvas() {
   const hiddenRoots = allRoots().length - ringIds.length
   const focusId = selected.length === 1 ? selected[0] : null
   const focusRoot = focusId ? rootOf(focusId) : null
+  /** One interest chosen (and nothing being dragged): the rest step back; their counts are in the card. */
+  const focusing = Boolean(focusRoot && !pair && !drag)
   const setInterests = explore.set
 
   const count = useCallback((ids: readonly Id[]) => overlapCount(db, me.id, ids), [db, me.id])
@@ -141,7 +146,7 @@ export function InterestsCanvas() {
       result.push({
         id: root, type: 'interest', position: layout[root], width: nodeSize, height: nodeSize, className: '',
         draggable: true, zIndex: drag?.id === root ? 30 : 3,
-        data: { interestId: root, count: count([root]), note: noteFor(root), active: focusRoot === root, drop: dropFor(root) },
+        data: { interestId: root, count: count([root]), note: noteFor(root), active: focusRoot === root, drop: dropFor(root), dim: focusing && root !== focusRoot },
       })
     }
 
@@ -206,7 +211,7 @@ export function InterestsCanvas() {
         if (shared === 0) return
         result.push(
           link(`overlap-${a}-${b}`, a, b, {
-            kind: 'overlap', weight: shared, label: String(shared), dim: Boolean(drag),
+            kind: 'overlap', weight: shared, label: String(shared), dim: Boolean(drag) || focusing,
             labelHint: `Combine ${interestName(a)} and ${interestName(b)}: ${shared} shared ${shared === 1 ? 'moment' : 'moments'}`,
             onLabelClick: () => merge(a, b),
           }),
@@ -219,7 +224,7 @@ export function InterestsCanvas() {
       if (parent && present.has(parent)) result.push(link(`tree-${node.id}`, parent, node.id, { kind: 'tree' }))
     }
     return result
-  }, [derived, count, drag, merge, ringIds])
+  }, [derived, count, drag, merge, ringIds, focusing])
 
   const onNodeDragStart = useCallback<OnNodeDrag>((_, node) => {
     if (node.type === 'interest') setDrag({ id: node.id, target: null })
@@ -280,6 +285,10 @@ export function InterestsCanvas() {
     )
   }
 
+  // On a phone the card leaves little room, so the map zooms to the chosen interest and its subtopics;
+  // the other interests are a pan away and listed under "Combine with".
+  const phoneFocus = !isDesktop && focusRoot && !pair ? derived.filter((node) => rootOf(node.id) === focusRoot).map((node) => node.id) : undefined
+
   return (
     <>
       <Canvas
@@ -293,23 +302,24 @@ export function InterestsCanvas() {
         onNodeDragStop={onNodeDragStop}
         onZoom={(zoom) => setDeep(zoom > DEEP_ZOOM)}
         fitKey={`${isDesktop}|${selectedKey}|${ringKey}`}
-        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: 210 }) : { bottom: 40 }}
+        fitIds={phoneFocus}
+        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: Math.max(cardHeight, 40) }) : { bottom: 40 }}
       />
 
       {!cardKey && (
-        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift">
+        <CanvasHint>
           {drag
             ? drag.target?.ok
               ? `Release to combine with ${interestName(drag.target.id)}`
               : 'Drop it on another interest'
             : 'Drag one interest onto another to see where they overlap'}
-        </p>
+        </CanvasHint>
       )}
 
-      <DockCard cardKey={drag ? null : cardKey} onClose={() => setInterests({ interests: [], focus: null })}>
+      <DockCard cardKey={drag ? null : cardKey} onClose={() => setInterests({ interests: [], focus: null })} onHeight={setCardHeight}>
         {pair ? (
           <>
-            <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Overlap</p>
+            <p className="text-sm font-semibold text-ink-muted">Overlap</p>
             <h2 className="pr-8 font-display text-2xl">{formatInterests(selected)}</h2>
             <p className="mt-1 text-ink-muted">
               {moments === 0
@@ -327,7 +337,7 @@ export function InterestsCanvas() {
           </>
         ) : focusId && focusStyle ? (
           <>
-            <p className={`flex items-center gap-1.5 text-[13px] font-semibold tracking-wider uppercase ${focusStyle.text}`}>
+            <p className={`flex items-center gap-1.5 text-sm font-semibold ${focusStyle.text}`}>
               <focusStyle.icon size={15} aria-hidden />
               {ancestorsOf(focusId).slice(1).reverse().map(interestName).join(' › ') || 'Interest'}
             </p>
@@ -335,11 +345,11 @@ export function InterestsCanvas() {
             <p className="mt-1 text-ink-muted">
               {moments} {moments === 1 ? 'moment' : 'moments'} nearby · {people(selected)} people into this
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button icon={ArrowRight} onClick={() => setInterests({ view: 'moments' })} disabled={moments === 0}>
-                Explore moments
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button full icon={ArrowRight} className="!px-3 whitespace-nowrap" onClick={() => setInterests({ view: 'moments' })} disabled={moments === 0}>
+                See moments
               </Button>
-              <Button variant="secondary" icon={Users} onClick={() => setInterests({ view: 'people' })}>
+              <Button full variant="secondary" icon={Users} className="!px-3 whitespace-nowrap" onClick={() => setInterests({ view: 'people' })}>
                 See people
               </Button>
             </div>
@@ -348,13 +358,13 @@ export function InterestsCanvas() {
                 <p className="flex items-center gap-1.5 text-sm font-semibold">
                   <Combine size={16} aria-hidden /> Combine with
                 </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
                   {others.map((root) => (
                     <button
                       key={root}
                       type="button"
                       onClick={() => merge(focusId, root)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 bg-surface px-3 text-sm font-semibold hover:bg-canvas ${styleFor(root).border} ${styleFor(root).text}`}
+                      className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 bg-surface px-3 text-sm font-semibold hover:bg-canvas ${styleFor(root).border} ${styleFor(root).text}`}
                     >
                       {interestName(root)}
                       <span className="rounded-full bg-canvas px-1.5 text-[12px] text-ink tabular-nums">{count([focusId, root])}</span>

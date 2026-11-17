@@ -1,10 +1,10 @@
 import { LogIn, MailCheck, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
-import { Logo } from '../../app/Logo'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
 import { sendPasswordReset, signIn, signUp } from '../../lib/live/backend'
+import { SkyHero, SkyWordmark } from './SkyHero'
 
 type Mode = 'signIn' | 'signUp'
 const MIN_PASSWORD = 8
@@ -14,6 +14,16 @@ const credentials = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
   password: z.string().min(MIN_PASSWORD, `Use at least ${MIN_PASSWORD} characters.`),
 })
+
+/** The headline and one line of explanation: on the sky on a laptop, on paper on a phone. */
+function Pitch() {
+  return (
+    <>
+      <h1 className="font-display text-[2rem] leading-[1.05] md:text-6xl">Meet people through the things you both love.</h1>
+      <p className="mt-3 max-w-md text-ink-muted md:text-lg">Share small moments, find where your interests overlap, and turn a connection into a plan.</p>
+    </>
+  )
+}
 
 /** Sign in or create an account. Shown to anyone who is not signed in when real accounts are in use. */
 export default function AuthPage() {
@@ -60,72 +70,82 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10 pt-safe">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-3">
-          <Logo size={44} />
-          <span className="font-display text-3xl">Moment</span>
+    <main className="flex min-h-dvh flex-col bg-canvas md:grid md:grid-cols-[minmax(26rem,2fr)_3fr]">
+      {/* The sky: a band on a phone, the right-hand panel on a laptop. */}
+      <section className="sky relative flex h-64 shrink-0 flex-col justify-between overflow-hidden px-5 pt-[calc(env(safe-area-inset-top,0px)+1.25rem)] pb-6 md:order-2 md:h-auto md:px-14 md:py-12">
+        <SkyHero />
+        <div className="relative">
+          <SkyWordmark />
         </div>
-        <h1 className="mt-6 font-display text-3xl leading-tight">Meet people through the things you both love.</h1>
-        <p className="mt-2 text-ink-muted">Share small moments, find where your interests overlap, and turn a connection into a plan.</p>
-
-        <div className="mt-6">
-          <Segmented
-            label="Sign in or create an account"
-            value={mode}
-            full
-            onChange={(next: Mode) => {
-              setMode(next)
-              setError(null)
-              setNotice(null)
-            }}
-            options={[
-              { value: 'signIn', label: 'Sign in', icon: LogIn },
-              { value: 'signUp', label: 'Create account', icon: UserPlus },
-            ]}
-          />
+        <div className="relative hidden max-w-xl md:block">
+          <Pitch />
         </div>
+      </section>
 
-        <form onSubmit={(event) => void submit(event)} noValidate className="mt-5 space-y-4">
-          <label className="block">
-            <span className="font-semibold">Email</span>
-            <input type="email" value={email} autoComplete="email" inputMode="email" onChange={(event) => setEmail(event.target.value)} className={INPUT} />
-          </label>
-          <label className="block">
-            <span className="font-semibold">Password</span>
-            <input
-              type="password"
-              value={password}
-              autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
-              onChange={(event) => setPassword(event.target.value)}
-              className={INPUT}
-              aria-describedby="password-hint"
+      <div className="flex flex-1 items-center justify-center px-5 pt-6 pb-8 md:px-12 md:py-8">
+        <div className="w-full max-w-sm">
+          {/* On a phone the pitch sits on paper under the sky band, so the stars stay clear. */}
+          <div className="mb-6 md:hidden">
+            <Pitch />
+          </div>
+          <div>
+            <Segmented
+              label="Sign in or create an account"
+              value={mode}
+              full
+              onChange={(next: Mode) => {
+                setMode(next)
+                setError(null)
+                setNotice(null)
+              }}
+              options={[
+                { value: 'signIn', label: 'Sign in', icon: LogIn },
+                { value: 'signUp', label: 'Create account', icon: UserPlus },
+              ]}
             />
-            {mode === 'signUp' && (
-              <span id="password-hint" className="text-sm text-ink-muted">
-                At least {MIN_PASSWORD} characters.
-              </span>
+          </div>
+
+          <form onSubmit={(event) => void submit(event)} noValidate className="mt-5 space-y-4">
+            <label className="block">
+              <span className="font-semibold">Email</span>
+              <input type="email" value={email} autoComplete="email" inputMode="email" onChange={(event) => setEmail(event.target.value)} className={INPUT} />
+            </label>
+            <label className="block">
+              <span className="font-semibold">Password</span>
+              <input
+                type="password"
+                value={password}
+                autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
+                onChange={(event) => setPassword(event.target.value)}
+                className={INPUT}
+                aria-describedby="password-hint"
+              />
+              {mode === 'signUp' && (
+                <span id="password-hint" className="text-sm text-ink-muted">
+                  At least {MIN_PASSWORD} characters.
+                </span>
+              )}
+            </label>
+            {error && (
+              <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 font-medium text-danger">
+                {error}
+              </p>
             )}
-          </label>
-          {error && (
-            <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 font-medium text-danger">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="flex gap-2 rounded-xl bg-sage-soft px-3 py-2 font-medium text-sage-ink">
-              <MailCheck size={18} className="mt-0.5 shrink-0" aria-hidden /> {notice}
-            </p>
-          )}
-          <Button type="submit" full disabled={busy} icon={mode === 'signIn' ? LogIn : UserPlus}>
-            {busy ? 'One moment…' : mode === 'signIn' ? 'Sign in' : 'Create account'}
-          </Button>
-          {mode === 'signIn' && (
-            <Button variant="ghost" size="sm" full disabled={busy} onClick={() => void reset()}>
-              Forgot your password?
+            {notice && (
+              <p role="status" className="flex gap-2 rounded-xl bg-star-soft px-3 py-2 font-medium text-star-ink">
+                <MailCheck size={18} className="mt-0.5 shrink-0" aria-hidden /> {notice}
+              </p>
+            )}
+            <Button type="submit" full disabled={busy} icon={mode === 'signIn' ? LogIn : UserPlus}>
+              {busy ? 'One moment…' : mode === 'signIn' ? 'Sign in' : 'Create account'}
             </Button>
-          )}
-        </form>
+            {mode === 'signIn' && (
+              <Button variant="ghost" size="sm" full disabled={busy} onClick={() => void reset()}>
+                Forgot your password?
+              </Button>
+            )}
+          </form>
+        </div>
       </div>
     </main>
   )

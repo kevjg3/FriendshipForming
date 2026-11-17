@@ -29,15 +29,16 @@ interface Swatch {
 }
 
 const CORE_SWATCHES: Swatch[] = [
-  { name: 'Canvas', hex: '#F8F7F4', className: 'bg-canvas', use: 'Page background' },
+  { name: 'Paper', hex: '#F3F4F8', className: 'bg-canvas', use: 'Page background' },
   { name: 'Surface', hex: '#FFFFFF', className: 'bg-surface', use: 'Cards, trays' },
-  { name: 'Ink', hex: '#252525', className: 'bg-ink', use: 'Primary text' },
-  { name: 'Ink muted', hex: '#5A5A5A', className: 'bg-ink-muted', use: 'Secondary text (AA)' },
-  { name: 'Line', hex: '#E4E1DA', className: 'bg-line', use: 'Borders, edges' },
-  { name: 'Lavender', hex: '#A99BEF', className: 'bg-lavender', use: 'Primary action, pending' },
-  { name: 'Lavender ink', hex: '#4F3FB0', className: 'bg-lavender-ink', use: 'Lavender as text' },
-  { name: 'Sage', hex: '#A8C9B0', className: 'bg-sage', use: 'Accepted connection' },
-  { name: 'Sage ink', hex: '#35603F', className: 'bg-sage-ink', use: 'Sage as text' },
+  { name: 'Ink', hex: '#1B1E33', className: 'bg-ink', use: 'Text, primary buttons' },
+  { name: 'Ink muted', hex: '#565B75', className: 'bg-ink-muted', use: 'Secondary text (AA)' },
+  { name: 'Line', hex: '#DCDFE9', className: 'bg-line', use: 'Borders' },
+  { name: 'Sky', hex: '#1D2348', className: 'bg-sky', use: 'Behind every map' },
+  { name: 'Starlight', hex: '#FFC93C', className: 'bg-star', use: 'Accepted, shared, Post' },
+  { name: 'Starlight ink', hex: '#6B4F00', className: 'bg-star-ink', use: 'Starlight as text' },
+  { name: 'Periwinkle', hex: '#6E79E0', className: 'bg-lavender', use: 'Waiting, selection' },
+  { name: 'Periwinkle ink', hex: '#3B45A8', className: 'bg-lavender-ink', use: 'Periwinkle as text' },
   { name: 'Danger', hex: '#B42318', className: 'bg-danger', use: 'Errors' },
 ]
 
@@ -71,7 +72,7 @@ export function ColorSection() {
     <Section
       id="colors"
       title="Colors"
-      note="Lavender and sage are fills; their -ink variants are used whenever the color is text, so contrast stays at least 4.5:1."
+      note="Maps sit on the sky; everything else is paper. Starlight and periwinkle are fills; their -ink variants are used whenever the colour is text, so contrast stays at least 4.5:1. On the sky every interest colour switches to a lighter glow."
     >
       <SwatchGrid swatches={CORE_SWATCHES} />
       <h3 className="mt-8 mb-3 font-semibold">Interest accents</h3>
@@ -82,43 +83,43 @@ export function ColorSection() {
 
 export function TypographySection() {
   return (
-    <Section id="type" title="Typography" note="Fraunces for display titles, Inter for UI and body. Minimum 14px on laptop, 16px on phone.">
+    <Section id="type" title="Typography" note="One family, Bricolage Grotesque: its narrow width at a heavy weight for display, regular width for UI and body. Minimum 14px on laptop, 16px on phone.">
       <div className="space-y-5">
         <div>
           <p className="font-display text-4xl">Moments unfolding near you</p>
-          <Label>Display · Fraunces 600 · 36px</Label>
+          <Label>Display · Bricolage narrow 720 · 36px</Label>
         </div>
         <div>
           <p className="font-display text-2xl">A Bookish Afternoon</p>
-          <Label>Page title · Fraunces 600 · 24px</Label>
+          <Label>Page title · Bricolage narrow 720 · 24px</Label>
         </div>
         <div>
           <p className="text-xl font-bold">Bring two moments together</p>
-          <Label>Heading · Inter 700 · 20px</Label>
+          <Label>Heading · Bricolage 700 · 20px</Label>
         </div>
         <div>
           <p className="text-lg font-semibold">Corner Books, Rittenhouse</p>
-          <Label>Subheading · Inter 600 · 18px</Label>
+          <Label>Subheading · Bricolage 600 · 18px</Label>
         </div>
         <div>
           <p className="text-base">A quiet corner in the city. Found a first edition I&apos;ve been hunting for months.</p>
-          <Label>Body · Inter 400 · 16px</Label>
+          <Label>Body · Bricolage 400 · 16px</Label>
         </div>
         <div>
           <p className="text-base font-medium">You both like Indie bookstores</p>
-          <Label>Body emphasis · Inter 500 · 16px</Label>
+          <Label>Body emphasis · Bricolage 500 · 16px</Label>
         </div>
         <div>
           <p className="text-sm text-ink-muted">Posted 2h ago · Rittenhouse, Philadelphia</p>
-          <Label>Caption · Inter 400 · 14px · ink-muted</Label>
+          <Label>Caption · Bricolage 400 · 14px · ink-muted</Label>
         </div>
         <div>
-          <p className="text-[13px] font-semibold uppercase tracking-wider text-ink-muted">Private shared space</p>
-          <Label>Overline label · Inter 600 · 13px · uppercase</Label>
+          <p className="text-sm font-semibold text-ink-muted">Private shared space</p>
+          <Label>Section label · Bricolage 600 · 14px · sentence case</Label>
         </div>
         <div>
           <p className="text-base tabular-nums">2:00 PM – 3:00 PM</p>
-          <Label>Times · Inter tabular numerals</Label>
+          <Label>Times · tabular numerals</Label>
         </div>
       </div>
     </Section>

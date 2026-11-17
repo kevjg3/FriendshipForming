@@ -15,7 +15,7 @@ const VIEWS = [
 export function ConstellationView() {
   const explore = useExplore()
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div className="sky absolute inset-0 overflow-hidden">
       {explore.view === 'interests' && <InterestsCanvas />}
       {explore.view === 'moments' && <MomentsCanvas />}
       {explore.view === 'people' && <PeopleCanvas />}

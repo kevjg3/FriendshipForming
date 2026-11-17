@@ -17,14 +17,14 @@ export type LinkEdge = Edge<LinkData, 'link'>
 const MAX_OVERLAP_WIDTH = 7
 
 const STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean }> = {
-  tree: { stroke: '#cfc9bd', width: 1.5 },
-  overlap: { stroke: '#b9b2a4', width: 2 },
-  mine: { stroke: '#b9b2a4', width: 1.5 },
-  member: { stroke: '#b9b2a4', width: 1.5, dash: '2 6' },
+  tree: { stroke: 'var(--color-line)', width: 1.5 },
+  overlap: { stroke: 'color-mix(in srgb, var(--color-line) 70%, var(--color-ink-muted))', width: 2 },
+  mine: { stroke: 'var(--color-line)', width: 1.5 },
+  member: { stroke: 'var(--color-line)', width: 1.5, dash: '2 6' },
   suggested: { stroke: 'var(--color-ink-muted)', width: 1.5, dash: '2 7' },
   pending: { stroke: 'var(--color-lavender)', width: 3, dash: '9 8', animated: true },
-  accepted: { stroke: 'var(--color-sage)', width: 3.5 },
-  friend: { stroke: 'var(--color-sage)', width: 2 },
+  accepted: { stroke: 'var(--color-star)', width: 3.5 },
+  friend: { stroke: 'var(--color-star)', width: 2 },
 }
 
 /**

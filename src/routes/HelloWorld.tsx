@@ -7,7 +7,7 @@ export default function HelloWorld() {
       <p className="text-ink-muted">Friendship Forming · CIS 4120 Final Project</p>
       <Link
         to="/styles"
-        className="rounded-full bg-lavender px-5 py-2.5 font-semibold text-ink hover:brightness-95"
+        className="rounded-full bg-ink px-5 py-2.5 font-semibold text-canvas hover:bg-ink/85"
       >
         View Hello Styles
       </Link>

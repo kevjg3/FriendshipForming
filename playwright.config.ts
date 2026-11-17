@@ -20,6 +20,6 @@ export default defineConfig({
   projects: [
     { name: 'laptop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     // The phone project covers the tap and button paths (which must work without any dragging) and accessibility.
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /fallbacks|post|a11y/ },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /fallbacks|post|a11y|clutter/ },
   ],
 })

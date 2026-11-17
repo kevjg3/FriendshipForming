@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { storedCount } from './helpers'
+import { settle, storedCount } from './helpers'
 
 test('posting a moment validates the form, then shows it in the constellation, the profile and the feed', async ({ page }) => {
   await page.goto('/post')
@@ -67,4 +67,41 @@ test('posting about something new starts that interest for everyone, as its own 
   await page.getByLabel('Search interests').fill('boulder')
   await page.getByRole('button', { name: /Rock climbing › Bouldering/ }).click()
   await expect(page).toHaveURL(/i=bouldering/)
+})
+
+/** True when two on-screen boxes share any area. */
+function overlaps(a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+test('when a filter matches nobody else, the message sits beside you on the map instead of over you', async ({ page }) => {
+  // An interest only you have posted in, so the filtered maps have nobody else to show.
+  await page.goto('/post')
+  await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
+  await page.getByLabel("What's the moment?").fill('Trying the new wall.')
+  await page.getByLabel('Place').fill('Iron Rock Gym')
+  await page.getByLabel('Find or start an interest').fill('Rock climbing')
+  await page.getByRole('button', { name: 'Start it' }).click()
+  await page.getByRole('button', { name: 'Publish moment' }).click()
+  await expect(page.getByText('Your moment is live')).toBeVisible()
+
+  for (const [view, message] of [
+    ['moments', 'Other people’s moments under Rock climbing show up here when they post.'],
+    ['people', 'Nobody here matches this filter yet.'],
+  ] as const) {
+    await page.goto(`/?view=${view}&i=rock-climbing`)
+    await settle(page)
+    const you = await page.getByTestId('rf__node-me').boundingBox()
+    const note = await page.getByText(message).boundingBox()
+    expect(you, `You node on the ${view} map`).not.toBeNull()
+    expect(note, `message on the ${view} map`).not.toBeNull()
+    expect(overlaps(you!, note!), `message overlaps You on the ${view} map`).toBe(false)
+  }
+
+  // You just posted there, so nothing should say "0 moments" or ask you to be the first.
+  for (const path of ['/?view=moments&i=rock-climbing', '/?mode=feed&i=rock-climbing']) {
+    await page.goto(path)
+    await expect(page.getByText('Only yours in Rock climbing so far')).toBeVisible()
+    await expect(page.getByText(/Be the first/)).toHaveCount(0)
+  }
 })

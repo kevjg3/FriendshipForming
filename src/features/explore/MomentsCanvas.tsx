@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Canvas, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
 import { concentric, nearest, ring, type Point } from '../../canvas/geometry'
 import type { CanvasNode, DropState } from '../../canvas/nodes'
@@ -22,7 +23,7 @@ import { connectVerdict, SNAP_RADIUS, type ConnectVerdict } from '../../lib/rule
 import { overlapScore } from '../../lib/score'
 import { discoverMoments, getMoment, getProfile, momentsBy } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
-import { filterSummary } from './FeedView'
+import { filterSummary } from '../../lib/momentCopy'
 import { useExplore, useMomentSheet } from './useExplore'
 
 const ME = 'me'
@@ -34,10 +35,14 @@ const SECOND_ROW = 44
 /** How far up (px) a selected node is moved on a phone so the docked card does not cover it. */
 const PHONE_CARD_LIFT = 120
 
-/* Layouts are shaped to the screen: wide rings on a laptop, one tall ring on a phone. */
+/*
+ * Layouts are shaped to the screen: wide rings on a laptop, one tall ring on a phone. Rings sit far
+ * enough apart vertically for a node, its two-line label and the next node (about 110 units), since
+ * nodes above and below each other can line up even when the rings are offset.
+ */
 const DESKTOP = {
   me: 80, mine: 58, other: 74, mineRadius: 128, maxMine: 6, maxOthers: 22,
-  rings: [{ radiusX: 300, radiusY: 228, capacity: 9 }, { radiusX: 460, radiusY: 330, capacity: 14 }],
+  rings: [{ radiusX: 300, radiusY: 240, capacity: 9 }, { radiusX: 460, radiusY: 356, capacity: 14 }],
 }
 const PHONE = {
   me: 66, mine: 50, other: 62, mineRadius: 100, maxMine: 5, maxOthers: 8,
@@ -65,13 +70,15 @@ export function MomentsCanvas() {
   const spec = isDesktop ? DESKTOP : PHONE
   const [selectedId, setSelectedId] = useState<Id | null>(explore.focus)
   const [drag, setDrag] = useState<DragState | null>(null)
+  /** Space the "nothing here" card takes at the bottom of the map, as measured. */
+  const [emptyHeight, setEmptyHeight] = useState(0)
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
   const interestsKey = explore.interests.join(',')
 
   useEffect(() => setSelectedId(explore.focus), [explore.focus, interestsKey])
 
-  const { mine, others, hiddenCount, total } = useMemo(() => {
+  const { mine, others, hiddenCount, total, yours } = useMemo(() => {
     const all = discoverMoments(db, me, explore.interests)
     const focused = explore.focus ? all.find((moment) => moment.id === explore.focus) : undefined
     const top = all.slice(0, spec.maxOthers)
@@ -79,7 +86,8 @@ export function MomentsCanvas() {
     const own = momentsBy(db, me.id)
     // Moments of mine that match the filter come first; the rest stay available to drag.
     const sorted = [...own].sort((a, b) => Number(matchesAll(b.interestIds, explore.interests)) - Number(matchesAll(a.interestIds, explore.interests)))
-    return { mine: sorted.slice(0, spec.maxMine), others: shown, hiddenCount: all.length - shown.length, total: all.length }
+    const yours = own.filter((moment) => matchesAll(moment.interestIds, explore.interests)).length
+    return { mine: sorted.slice(0, spec.maxMine), others: shown, hiddenCount: all.length - shown.length, total: all.length, yours }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, me, interestsKey, explore.focus, spec])
 
@@ -103,6 +111,8 @@ export function MomentsCanvas() {
       if (drag.target === moment.id) return verdict?.ok ? 'valid' : 'invalid'
       return verdict?.ok ? 'candidate' : undefined
     }
+    // Moments whose owner asked to connect with you: marked on the node, so the map needs no label for it.
+    const waitingOnMe = new Set(db.connections.filter((request) => request.status === 'pending' && request.toUserId === me.id).map((request) => request.fromMomentId))
     const nodes: CanvasNode[] = [
       {
         id: ME, type: 'person', position: CENTER, width: spec.me, height: spec.me, className: '', draggable: false, zIndex: 4,
@@ -126,7 +136,7 @@ export function MomentsCanvas() {
           draggable: false, zIndex: 3,
           data: {
             photo: moment.photo, title: owner?.name ?? 'Someone', subtitle: moment.place, accent: styleFor(moment.interestIds[0] ?? 'books').color,
-            active: selectedId === moment.id, halo: explore.focus === moment.id,
+            active: selectedId === moment.id, halo: explore.focus === moment.id, tag: waitingOnMe.has(moment.id) ? 'Waiting' : undefined,
             dim: drag ? !drag.verdicts.get(moment.id)?.ok : Boolean(selectedIsOther && !related),
             drop: dropFor(moment),
           },
@@ -146,11 +156,13 @@ export function MomentsCanvas() {
     const mineIds = new Set(mine.map((moment) => moment.id))
     const result: LinkEdge[] = mine.map((moment) => link(`mine-${moment.id}`, ME, moment.id, { kind: 'mine', dim: Boolean(drag) }))
     const taken = new Set<Id>()
+    // Reasons on lines appear once you select either end, so the map stays readable.
+    const isEnd = (a: Id, b: Id) => selectedId === a || selectedId === b
 
     for (const item of db.spaceLinks) {
       const [own, theirs] = mineIds.has(item.a) ? [item.a, item.b] : [item.b, item.a]
       if (!mineIds.has(own) || mineIds.has(theirs) || !visible.has(theirs)) continue
-      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', label: formatInterests(item.reasonIds, 1) || undefined }))
+      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', label: isEnd(own, theirs) ? formatInterests(item.reasonIds, 1) || undefined : undefined }))
       taken.add(theirs)
     }
     for (const request of db.connections) {
@@ -158,7 +170,7 @@ export function MomentsCanvas() {
       if (request.fromUserId !== me.id && request.toUserId !== me.id) continue
       const waitingOnMe = request.toUserId === me.id
       const otherName = getProfile(db, waitingOnMe ? request.fromUserId : request.toUserId)?.name ?? 'them'
-      result.push(link(`pending-${request.id}`, request.fromMomentId, request.toMomentId, { kind: 'pending', label: waitingOnMe ? `${otherName} is waiting for you` : `Waiting for ${otherName}` }))
+      result.push(link(`pending-${request.id}`, request.fromMomentId, request.toMomentId, { kind: 'pending', label: isEnd(request.fromMomentId, request.toMomentId) ? (waitingOnMe ? `${otherName} is waiting for you` : `Waiting for ${otherName}`) : undefined }))
       taken.add(request.fromMomentId)
       taken.add(request.toMomentId)
     }
@@ -178,8 +190,7 @@ export function MomentsCanvas() {
         result.push(
           link(`suggested-${moment.id}`, best.own.id, moment.id, {
             kind: 'suggested',
-            // The reason appears once you select either end, so the map stays readable.
-            label: selectedId === moment.id || selectedId === best.own.id ? formatInterests(best.verdict.shared, 1) : undefined,
+            label: isEnd(moment.id, best.own.id) ? formatInterests(best.verdict.shared, 1) : undefined,
             dim: Boolean(selectedId && selectedId !== moment.id && selectedId !== best.own.id),
           }),
         )
@@ -258,21 +269,20 @@ export function MomentsCanvas() {
         fitKey={`${isDesktop}|${interestsKey}|${others.length}|${mine.length}`}
         fitIds={fitIds}
         focus={focus}
-        inset={isDesktop ? { top: SECOND_ROW, left: cardKey ? DOCK_WIDTH : 0, bottom: 44 } : { top: SECOND_ROW, bottom: 84 }}
+        inset={isDesktop ? { top: SECOND_ROW, left: cardKey || total === 0 ? DOCK_WIDTH : 0, bottom: 44 } : { top: SECOND_ROW, bottom: total === 0 ? Math.max(emptyHeight, 84) : 84 }}
       />
 
       <p className="pointer-events-none absolute top-[3.75rem] left-3 z-10 max-w-[calc(100%-5rem)] truncate rounded-full bg-surface px-3 py-1.5 text-sm font-medium text-ink-muted shadow-soft" aria-live="polite">
-        {filterSummary(total, explore.interests)}
+        {filterSummary(total, explore.interests, yours)}
       </p>
 
-      {total === 0 && (
-        <div className="absolute inset-x-4 top-1/2 z-10 -translate-y-1/2">
-          <NoMomentsState interests={explore.interests} onClear={() => explore.set({ interests: [], focus: null })} />
-        </div>
-      )}
+      {/* Docked like any other card, with the map fitted around it, so it never sits on top of you. */}
+      <DockCard cardKey={total === 0 && !cardKey ? 'empty' : null} onHeight={setEmptyHeight}>
+        <NoMomentsState docked interests={explore.interests} onClear={() => explore.set({ interests: [], focus: null })} />
+      </DockCard>
 
       {!cardKey && total > 0 && (
-        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift">
+        <CanvasHint>
           {!drag
             ? 'Closer to you means more in common. Drag one of your moments onto someone’s to connect.'
             : dragTarget && dragVerdict?.ok
@@ -280,7 +290,7 @@ export function MomentsCanvas() {
               : dragTarget && dragVerdict && !dragVerdict.ok
                 ? dragVerdict.reason
                 : 'Moments you can connect with are outlined'}
-        </p>
+        </CanvasHint>
       )}
 
       <DockCard cardKey={cardKey} onClose={() => setSelectedId(null)}>

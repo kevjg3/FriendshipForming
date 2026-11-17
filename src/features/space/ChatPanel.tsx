@@ -122,7 +122,7 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
         {messages.map((message) => {
           if (message.system) {
             return (
-              <p key={message.id} className="mx-auto w-fit max-w-full rounded-full bg-sage-soft px-3 py-1 text-center text-sm font-medium text-sage-ink">
+              <p key={message.id} className="mx-auto w-fit max-w-full rounded-full bg-star-soft px-3 py-1 text-center text-sm font-medium text-star-ink">
                 {message.body}
               </p>
             )
@@ -195,7 +195,7 @@ export function ChatPanel({ space, presence }: ChatPanelProps) {
             className="min-h-11 w-full rounded-full border border-line bg-surface px-4 focus:border-lavender-ink focus:outline-none"
           />
         </label>
-        <IconButton icon={Send} label="Send message" type="submit" disabled={!text.trim()} className="!border-transparent !bg-lavender" />
+        <IconButton icon={Send} label="Send message" type="submit" disabled={!text.trim()} className="!border-transparent !bg-ink !text-canvas" />
       </form>
 
       <AddMomentSheet

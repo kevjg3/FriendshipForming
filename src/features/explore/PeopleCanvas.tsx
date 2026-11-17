@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Canvas, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
 import { concentric, distance, type Point } from '../../canvas/geometry'
 import type { CanvasNode } from '../../canvas/nodes'
@@ -11,6 +12,7 @@ import { momentCta } from '../../components/momentCta'
 import { SharedLine } from '../../components/SharedLine'
 import { Avatar, AvatarStack } from '../../components/ui/Avatar'
 import { Button, buttonClass } from '../../components/ui/Button'
+import { EmptyState } from '../../components/ui/EmptyState'
 import { InterestTag } from '../../components/ui/Chip'
 import { Segmented } from '../../components/ui/Segmented'
 import { toast } from '../../components/ui/Toast'
@@ -246,6 +248,10 @@ export function PeopleCanvas() {
 
   const fitIds = useMemo(() => [ME, ...people.map((person) => person.id), ...groups.map((group) => group.id), ...(hiddenCount > 0 ? [MORE] : [])], [people, groups, hiddenCount])
   const cardKey = !picking && (selectedId === ME || selectedPerson || selectedGroup) ? selectedId : null
+  /** Nobody else to show with this filter: the map still shows you, with a docked note beside you. */
+  const alone = people.length === 0 && !picking
+  /** Space the "just you" card takes at the bottom of the map, as measured. */
+  const [aloneHeight, setAloneHeight] = useState(0)
   const focus: CanvasFocus | null =
     !isDesktop && cardKey ? { id: cardKey, lift: PHONE_CARD_LIFT } : explore.focus && explore.focus === selectedId ? { id: explore.focus, zoom: FOCUS_ZOOM } : null
   const invitees = picked.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
@@ -279,7 +285,7 @@ export function PeopleCanvas() {
         )}
         <div className="mt-3 flex flex-wrap gap-2">
           {relation.kind === 'friends' ? (
-            <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'sage' })}>
+            <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'star' })}>
               <MessageCircle size={18} aria-hidden /> Open shared space
             </Link>
           ) : (
@@ -316,7 +322,7 @@ export function PeopleCanvas() {
     const asked = group.requestedIds.includes(me.id)
     return (
       <>
-        <p className="flex items-center gap-1.5 text-[13px] font-semibold tracking-wider text-ink-muted uppercase">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-ink-muted">
           <Users size={15} aria-hidden /> Group · {members.length} people
         </p>
         <h2 className="pr-8 font-display text-2xl">{group.name}</h2>
@@ -331,12 +337,12 @@ export function PeopleCanvas() {
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {isMember ? (
-            <Link to={`/space/${group.id}`} className={buttonClass({ variant: 'sage' })}>
+            <Link to={`/space/${group.id}`} className={buttonClass({ variant: 'star' })}>
               <MessageCircle size={18} aria-hidden /> Open group space
             </Link>
           ) : invited ? (
             <Button
-              variant="sage"
+              variant="star"
               icon={HandHeart}
               onClick={() => {
                 if (!act({ type: 'respondInvite', spaceId: group.id, userId: me.id, accept: true, at: Date.now() })) return
@@ -370,7 +376,7 @@ export function PeopleCanvas() {
         fitKey={`${isDesktop}|${interestsKey}|${scope}|${people.length}|${groups.length}`}
         fitIds={fitIds}
         focus={focus}
-        inset={isDesktop ? { top: SECOND_ROW, left: cardKey ? DOCK_WIDTH : 0, bottom: picking ? 110 : 44 } : { top: SECOND_ROW, bottom: picking ? 130 : 84 }}
+        inset={isDesktop ? { top: SECOND_ROW, left: cardKey || alone ? DOCK_WIDTH : 0, bottom: picking ? 110 : 44 } : { top: SECOND_ROW, bottom: picking ? 130 : alone ? Math.max(aloneHeight, 84) : 84 }}
       />
 
       <div className="no-scrollbar absolute top-[3.75rem] right-16 left-3 z-10 flex items-center gap-2 overflow-x-auto pb-1">
@@ -393,11 +399,28 @@ export function PeopleCanvas() {
         )}
       </div>
 
-      {people.length === 0 && (
-        <p className="absolute inset-x-6 top-1/2 z-10 mx-auto max-w-sm -translate-y-1/2 rounded-card border-2 border-dashed border-line bg-canvas p-5 text-center text-ink-muted">
-          {scope === 'network' ? 'Nobody in your network yet. Connect through a moment and they appear here.' : explore.interests.length > 0 ? 'Nobody here matches this filter yet.' : 'Nobody else has joined yet. Invite a friend, and they will appear here.'}
-        </p>
-      )}
+      {/* Docked like any other card, with the map fitted around it, so it never sits on top of you. */}
+      <DockCard cardKey={alone && !cardKey ? `alone-${scope}` : null} onHeight={setAloneHeight}>
+        {scope === 'network' ? (
+          <EmptyState
+            docked
+            icon={Users}
+            title="Just you so far"
+            body="Nobody in your network yet. Connect through a moment and they appear here."
+            action={<Button variant="secondary" onClick={() => setScope('everyone')}>Show everyone</Button>}
+          />
+        ) : explore.interests.length > 0 ? (
+          <EmptyState
+            docked
+            icon={Users}
+            title="Just you so far"
+            body="Nobody here matches this filter yet."
+            action={<Button variant="secondary" onClick={() => explore.set({ interests: [], focus: null })}>Show everything</Button>}
+          />
+        ) : (
+          <EmptyState docked icon={Users} title="Just you so far" body="Nobody else has joined yet. Invite a friend, and they will appear here." />
+        )}
+      </DockCard>
 
       {picking && (
         <div className="absolute inset-x-3 bottom-3 z-10 mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-lift md:bottom-5" role="region" aria-label="Start a group">
@@ -415,9 +438,9 @@ export function PeopleCanvas() {
       )}
 
       {!cardKey && !picking && people.length > 0 && (
-        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift">
+        <CanvasHint>
           Closer to you means more in common. Select someone to see who they know.
-        </p>
+        </CanvasHint>
       )}
 
       <DockCard cardKey={cardKey} onClose={() => setSelectedId(null)}>

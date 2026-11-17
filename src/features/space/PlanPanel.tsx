@@ -143,8 +143,8 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
 
   if (plan.status === 'draft') return null
   return (
-    <div className={`rounded-card border p-3 ${set ? 'border-sage bg-sage-soft' : 'border-lavender bg-lavender-soft'}`} aria-live="polite">
-      <p className={`flex items-center gap-2 font-semibold ${set ? 'text-sage-ink' : 'text-lavender-ink'}`}>
+    <div className={`rounded-card border p-3 ${set ? 'border-star bg-star-soft' : 'border-lavender bg-lavender-soft'}`} aria-live="polite">
+      <p className={`flex items-center gap-2 font-semibold ${set ? 'text-star-ink' : 'text-lavender-ink'}`}>
         {set ? <CalendarCheck size={18} aria-hidden /> : <Send size={18} aria-hidden />}
         {set
           ? `Plan set · ${formatDate(plan.date)}${firstTime ? ` at ${formatTime(firstTime)}` : ''}`
@@ -159,7 +159,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
             <li key={member.id} className="flex items-center gap-1.5 rounded-full bg-surface py-0.5 pr-2.5 pl-0.5 text-sm">
               <Avatar profile={member} size={24} />
               <span className="font-medium">{member.id === me.id ? 'You' : member.name}</span>
-              <span className={answer === 'going' ? 'font-semibold text-sage-ink' : 'text-ink-muted'}>{answer ? RSVP_LABEL[answer] : 'Waiting'}</span>
+              <span className={answer === 'going' ? 'font-semibold text-star-ink' : 'text-ink-muted'}>{answer ? RSVP_LABEL[answer] : 'Waiting'}</span>
             </li>
           )
         })}
@@ -172,7 +172,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
               <Button
                 key={choice.value}
                 size="sm"
-                variant={chosen ? 'sage' : 'secondary'}
+                variant={chosen ? 'star' : 'secondary'}
                 icon={chosen ? Check : undefined}
                 aria-pressed={chosen}
                 onClick={() => {
@@ -245,7 +245,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
         {plan ? (
           <>
             <div>
-              <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Your plan</p>
+              <p className="text-sm font-semibold text-ink-muted">Your plan</p>
               <EditableText value={plan.title} label="Plan title" className="-ml-2 font-display text-2xl" onCommit={(title) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { title } })} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <PillSelect label="Date" value={plan.date} options={dateChoices} onChange={(date) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { date } })} />
