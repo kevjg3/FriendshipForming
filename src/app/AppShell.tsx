@@ -27,6 +27,9 @@ const RIGHT: NavItem[] = [{ to: '/moments', label: 'Moments', icon: Bookmark }]
 /** Focused flows hide the phone tab bar so the task (and the keyboard) gets the whole screen. */
 const FOCUSED_ROUTE = /^\/(space|connect|post)(\/|$)/
 
+/* The current tab is marked by a bar along its top edge as well as by colour. */
+const ACTIVE_TAB = 'text-ink before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-ink'
+
 function Badge({ count }: { count: number }) {
   if (count === 0) return null
   return (
@@ -55,7 +58,7 @@ export default function AppShell() {
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] font-semibold transition ${isActive ? 'bg-lavender-soft text-lavender-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
+        `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] font-semibold transition ${isActive ? 'bg-canvas text-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
       }
     >
       <span className="relative">
@@ -72,7 +75,7 @@ export default function AppShell() {
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? 'text-lavender-ink' : 'text-ink-muted'}`
+        `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? ACTIVE_TAB : 'text-ink-muted'}`
       }
     >
       <span className="relative">
@@ -99,7 +102,7 @@ export default function AppShell() {
           to="/post"
           className="mt-2 flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
         >
-          <span className="flex size-11 items-center justify-center rounded-full bg-lavender">
+          <span className="flex size-11 items-center justify-center rounded-full bg-star text-ink">
             <Plus size={22} strokeWidth={2.2} aria-hidden />
           </span>
           Post
@@ -108,7 +111,7 @@ export default function AppShell() {
         <NavLink
           to="/profile"
           className={({ isActive }) =>
-            `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold ${isActive ? 'bg-lavender-soft text-lavender-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
+            `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold ${isActive ? 'bg-canvas text-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
           }
         >
           <Avatar profile={me} size={32} />
@@ -128,7 +131,7 @@ export default function AppShell() {
         <Suspense
           fallback={
             <div className="flex h-full items-center justify-center" role="status" aria-label="Loading">
-              <span className="size-8 animate-pulse rounded-full bg-lavender" />
+              <span className="size-8 animate-pulse rounded-full bg-star" />
             </div>
           }
         >
@@ -141,7 +144,7 @@ export default function AppShell() {
           <div className="grid grid-cols-5 items-end">
             {LEFT.map(tabItem)}
             <Link to="/post" aria-label="Post a moment" className="flex min-h-14 items-center justify-center">
-              <span className="flex size-12 -translate-y-1 items-center justify-center rounded-full bg-lavender shadow-soft">
+              <span className="flex size-12 -translate-y-1 items-center justify-center rounded-full bg-star text-ink shadow-lift">
                 <Plus size={24} strokeWidth={2.2} aria-hidden />
               </span>
             </Link>
@@ -149,7 +152,7 @@ export default function AppShell() {
             <NavLink
               to="/profile"
               className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? 'text-lavender-ink' : 'text-ink-muted'}`
+                `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? ACTIVE_TAB : 'text-ink-muted'}`
               }
             >
               <Avatar profile={me} size={24} />

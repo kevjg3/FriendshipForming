@@ -1,6 +1,7 @@
 import { NoMomentsState } from '../../components/NoMomentsState'
 import { MomentCard } from '../../components/MomentCard'
-import { formatInterests, matchesAll } from '../../lib/interests'
+import { matchesAll } from '../../lib/interests'
+import { filterSummary } from '../../lib/momentCopy'
 import { discoverMoments, momentsBy } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { useExplore } from './useExplore'
@@ -8,13 +9,6 @@ import { useExplore } from './useExplore'
 const EAGER_CARDS = 3
 /** Your own post stays at the top of your feed this long after publishing. */
 const FRESH_POST_MS = 60 * 60 * 1000
-
-export function filterSummary(count: number, interests: readonly string[]): string {
-  const noun = count === 1 ? 'moment' : 'moments'
-  if (interests.length === 0) return `${count} ${noun} nearby, closest match first`
-  if (interests.length === 1) return `${count} ${noun} in ${formatInterests(interests)}`
-  return `${count} ${noun} where ${formatInterests(interests).replace(' + ', ' and ')} overlap`
-}
 
 /** Scrollable feed of other people's moments, most relevant to the viewer first. */
 export function FeedView() {
@@ -29,7 +23,7 @@ export function FeedView() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 md:px-6">
         <p className="mb-4 text-sm font-medium text-ink-muted" aria-live="polite">
-          {filterSummary(discovered.length, explore.interests)}
+          {filterSummary(discovered.length, explore.interests, momentsBy(db, me.id).filter((moment) => matchesAll(moment.interestIds, explore.interests)).length)}
         </p>
         {moments.length === 0 ? (
           <NoMomentsState interests={explore.interests} onClear={() => explore.set({ interests: [] })} />

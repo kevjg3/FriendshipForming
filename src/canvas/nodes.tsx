@@ -135,7 +135,7 @@ export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   )
 }
 
-/** Two interests combined: a Venn pair whose lavender overlap holds the shared moments. */
+/** Two interests combined: a Venn pair whose starlit overlap holds the shared moments. */
 export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
   const left = styleFor(data.a)
   const right = styleFor(data.b)
@@ -146,15 +146,15 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
     <div className={`${stateClass(data)} size-full rounded-[70px]`}>
       <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} shared: ${label}`}>
         <svg viewBox="0 0 220 140" className="size-full overflow-visible" aria-hidden>
-          <circle cx="70" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
-          <circle cx="150" cy="70" r="62" fill="var(--color-surface)" stroke={right.color} strokeWidth="4" />
-          <path d="M110 22.63A62 62 0 0 1 110 117.37A62 62 0 0 1 110 22.63Z" fill="var(--color-lavender)" />
-          <circle cx="70" cy="70" r="62" fill="none" stroke={left.color} strokeWidth="4" />
-          <circle cx="150" cy="70" r="62" fill="none" stroke={right.color} strokeWidth="4" />
+          <circle cx="80" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
+          <circle cx="140" cy="70" r="62" fill="var(--color-surface)" stroke={right.color} strokeWidth="4" />
+          <path d="M110 15.74A62 62 0 0 1 110 124.26A62 62 0 0 1 110 15.74Z" fill="var(--color-star)" />
+          <circle cx="80" cy="70" r="62" fill="none" stroke={left.color} strokeWidth="4" />
+          <circle cx="140" cy="70" r="62" fill="none" stroke={right.color} strokeWidth="4" />
         </svg>
-        <LeftIcon size={22} className={`absolute top-1/2 left-[13%] -translate-y-1/2 ${left.text}`} aria-hidden />
-        <RightIcon size={22} className={`absolute top-1/2 right-[13%] -translate-y-1/2 ${right.text}`} aria-hidden />
-        <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <LeftIcon size={22} className={`absolute top-1/2 left-[16%] -translate-y-1/2 ${left.text}`} aria-hidden />
+        <RightIcon size={22} className={`absolute top-1/2 right-[16%] -translate-y-1/2 ${right.text}`} aria-hidden />
+        <span className="absolute inset-0 flex flex-col items-center justify-center text-sky">
           <span className="font-display text-3xl leading-none">{data.count}</span>{' '}
           <span className="text-[12px] font-semibold">shared</span>
         </span>
@@ -184,7 +184,7 @@ export function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
   )
 }
 
-const LABEL = 'pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-32 -translate-x-1/2 text-center leading-tight'
+const LABEL = 'node-label pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-32 -translate-x-1/2 text-center leading-tight'
 
 /** A moment: a circular photo, ringed in its interest colour, labelled with who and where. */
 export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
@@ -194,7 +194,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
       <button
         type="button"
         onClick={useActivate(id)}
-        aria-label={`${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : ''}`}
+        aria-label={`${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
         className={`${BUTTON} overflow-hidden border-[3px] bg-line shadow-soft`}
         style={{ borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
       >
@@ -204,7 +204,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         <span className="pointer-events-none absolute -top-1 -right-1 rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold text-canvas">{data.tag}</span>
       )}
       {data.inPlan && (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-sage text-ink" title="In the plan">
+        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-star text-ink" title="In the plan">
           <CalendarCheck size={14} aria-hidden />
         </span>
       )}
@@ -220,7 +220,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
 }
 
 const RELATION_RING: Record<NonNullable<PersonData['relation']>, string> = {
-  friend: 'ring-[3px] ring-sage',
+  friend: 'ring-[3px] ring-star',
   pending: 'ring-[3px] ring-lavender ring-offset-2 ring-offset-canvas',
   none: 'ring-2 ring-line',
 }
@@ -247,7 +247,7 @@ export function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
         </span>
       )}
       {data.relation === 'friend' && !data.picked && (
-        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-sage text-ink" title="Connected">
+        <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-star text-ink" title="Connected">
           <Check size={12} strokeWidth={3} aria-hidden />
         </span>
       )}
@@ -265,7 +265,7 @@ export function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
         type="button"
         onClick={useActivate(id)}
         aria-label={`Group: ${data.name}, ${data.count} members${data.member ? ', you are a member' : ''}`}
-        className={`flex min-h-12 cursor-[inherit] items-center gap-2 rounded-[28px] border-2 border-dashed px-3 py-1.5 whitespace-nowrap shadow-soft outline-offset-4 ${data.member ? 'border-sage-ink bg-sage-soft' : 'border-ink/40 bg-surface'}`}
+        className={`flex min-h-12 cursor-[inherit] items-center gap-2 rounded-[28px] border-2 border-dashed px-3 py-1.5 whitespace-nowrap shadow-soft outline-offset-4 ${data.member ? 'border-star-ink bg-star-soft' : 'border-ink/40 bg-surface'}`}
       >
         <Users size={18} aria-hidden />
         <span className="flex">

@@ -1,12 +1,14 @@
 import { Check, ChevronDown, Link2, X } from 'lucide-react'
 import { useState } from 'react'
+import { InterestChip } from '../../components/ui/Chip'
 import { Label, Section } from './Section'
 
 const BASE_BUTTON =
   'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-45'
 
 const VARIANTS = {
-  primary: 'bg-lavender text-ink hover:brightness-95 active:brightness-90',
+  primary: 'bg-ink text-canvas hover:bg-ink/85 active:bg-ink/75',
+  starlight: 'bg-star text-ink hover:brightness-95 active:brightness-90',
   secondary: 'border border-ink/20 bg-surface text-ink hover:bg-canvas active:bg-line',
   ghost: 'text-lavender-ink hover:bg-lavender-soft active:bg-lavender/40',
 } as const
@@ -15,7 +17,8 @@ type Variant = keyof typeof VARIANTS
 
 /* Forced visual states so every state is visible without interacting */
 const FORCED_STATE: Record<Variant, Record<string, string>> = {
-  primary: { Hover: 'brightness-95', Pressed: 'brightness-90', Focus: 'outline-2 outline-offset-2 outline-lavender-ink' },
+  primary: { Hover: 'bg-ink/85', Pressed: 'bg-ink/75', Focus: 'outline-2 outline-offset-2 outline-lavender-ink' },
+  starlight: { Hover: 'brightness-95', Pressed: 'brightness-90', Focus: 'outline-2 outline-offset-2 outline-lavender-ink' },
   secondary: { Hover: 'bg-canvas', Pressed: 'bg-line', Focus: 'outline-2 outline-offset-2 outline-lavender-ink' },
   ghost: { Hover: 'bg-lavender-soft', Pressed: 'bg-lavender/40', Focus: 'outline-2 outline-offset-2 outline-lavender-ink' },
 }
@@ -57,18 +60,12 @@ export function ButtonSection() {
   )
 }
 
-const INTERESTS = [
-  { name: 'Books', ring: 'border-books text-books' },
-  { name: 'Coffee', ring: 'border-coffee text-coffee' },
-  { name: 'Food', ring: 'border-food text-food' },
-  { name: 'Music', ring: 'border-music text-music' },
-  { name: 'Art', ring: 'border-art text-art' },
-]
+const INTERESTS = ['books', 'coffee', 'food', 'music', 'art']
 
 const VIEWS = ['Constellation', 'Feed', 'Stream'] as const
 
 export function ChipToggleSection() {
-  const [selected, setSelected] = useState<string[]>(['Books'])
+  const [selected, setSelected] = useState<string[]>(['books'])
   const [view, setView] = useState<(typeof VIEWS)[number]>('Constellation')
 
   const toggle = (name: string) =>
@@ -77,21 +74,9 @@ export function ChipToggleSection() {
   return (
     <Section id="chips" title="Interest chips & view toggle">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Interest filters">
-        {INTERESTS.map(({ name, ring }) => {
-          const isOn = selected.includes(name)
-          return (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={isOn}
-              onClick={() => toggle(name)}
-              className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold ${ring} ${isOn ? 'bg-current/10' : 'bg-surface'}`}
-            >
-              {isOn && <Check size={14} className="mr-1 inline" aria-hidden />}
-              {name}
-            </button>
-          )
-        })}
+        {INTERESTS.map((id) => (
+          <InterestChip key={id} id={id} selected={selected.includes(id)} onToggle={toggle} />
+        ))}
       </div>
       <Label>Selected chips get a check mark and tint, so state doesn&apos;t rely on color alone.</Label>
 
@@ -160,7 +145,7 @@ export function ToastSection() {
   return (
     <Section id="toasts" title="Toasts">
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div role="status" className="flex items-center gap-3 rounded-card bg-sage-soft px-4 py-3 text-sage-ink shadow-soft">
+        <div role="status" className="flex items-center gap-3 rounded-card bg-star-soft px-4 py-3 text-star-ink shadow-soft">
           <Check size={18} aria-hidden />
           <span className="font-medium">Connection accepted</span>
         </div>

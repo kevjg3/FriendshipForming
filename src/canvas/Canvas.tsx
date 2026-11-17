@@ -42,7 +42,8 @@ interface CanvasProps {
 
 /* Space kept clear around the content for the controls that float over the canvas. */
 const EDGE_PADDING = { top: 64, left: 36, right: 68, bottom: 44 }
-const NARROW = { width: 640, left: 14, right: 14 }
+/* On a phone the left margin is small, but the right keeps the zoom buttons' column clear (44px + margin). */
+const NARROW = { width: 640, left: 14, right: 62 }
 const MIN_FIT_ZOOM = 0.5
 const MAX_FIT_ZOOM = 1.15
 /** Zoom used when jumping to a moment or person from another screen. */
@@ -108,7 +109,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
   }, [focusNodeId, focusLift, focusZoom, flow])
 
   return (
-    <div ref={wrapper} className="absolute inset-0">
+    <div ref={wrapper} className="sky absolute inset-0">
       <CanvasContext.Provider value={actions}>
         <ReactFlow
           aria-label={label}
@@ -138,7 +139,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
           minZoom={0.35}
           maxZoom={1.8}
         >
-          <Background variant={BackgroundVariant.Dots} gap={26} size={1.6} color="#dcd7cc" />
+          <Background variant={BackgroundVariant.Dots} gap={34} size={1.2} color="rgb(255 255 255 / 0.16)" />
           <Panel position="top-right" className="!m-3 flex flex-col gap-2">
             <IconButton icon={ZoomIn} label="Zoom in" onClick={() => void flow.zoomIn({ duration: 200 })} />
             <IconButton icon={ZoomOut} label="Zoom out" onClick={() => void flow.zoomOut({ duration: 200 })} />

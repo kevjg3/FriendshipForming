@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Canvas } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
 import { distance, type Point } from '../../canvas/geometry'
 import type { CanvasNode } from '../../canvas/nodes'
@@ -325,7 +326,7 @@ function Composer() {
       />
 
       {!cardKey && (
-        <p className="pointer-events-none absolute inset-x-3 bottom-4 z-10 mx-auto w-fit max-w-full rounded-full bg-ink px-4 py-2 text-center text-sm font-medium text-canvas shadow-lift" aria-live="polite">
+        <CanvasHint live>
           {!drag
             ? `Drag one of your moments onto ${owner.name}'s, or tap one to choose it`
             : dragVerdict?.ok
@@ -335,13 +336,13 @@ function Composer() {
               : dragVerdict && !dragVerdict.ok
                 ? dragVerdict.reason
                 : ''}
-        </p>
+        </CanvasHint>
       )}
 
       <DockCard cardKey={cardKey} onClose={stage === 'pending' ? undefined : () => (stage === 'preview' ? choose(null) : setArmedId(null))}>
         {stage === 'pending' && pending ? (
           <>
-            <p className="flex items-center gap-1.5 text-[13px] font-semibold tracking-wider text-lavender-ink uppercase">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-lavender-ink">
               <Clock size={15} aria-hidden /> Request sent {timeAgo(pending.createdAt, now)}
             </p>
             <h2 className="font-display text-2xl">Waiting for {owner.name}</h2>
@@ -369,7 +370,7 @@ function Composer() {
           </>
         ) : stage === 'preview' && chosen && chosenVerdict?.ok ? (
           <>
-            <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">{friends ? 'Add to your shared space' : 'Ready to send'}</p>
+            <p className="text-sm font-semibold text-ink-muted">{friends ? 'Add to your shared space' : 'Ready to send'}</p>
             <h2 className="pr-8 font-display text-2xl">
               You both like <span className="text-lavender-ink">{formatInterests(chosenVerdict.shared, 2)}</span>
             </h2>
@@ -417,7 +418,7 @@ function Composer() {
       </DockCard>
 
       {friends && stage === 'draft' && !cardKey && (
-        <Link to={`/space/${relation.space.id}`} className={`${buttonClass({ variant: 'sage', size: 'sm' })} absolute top-3 left-3 z-10`}>
+        <Link to={`/space/${relation.space.id}`} className={`${buttonClass({ variant: 'star', size: 'sm' })} absolute top-3 left-3 z-10`}>
           <MessageCircle size={16} aria-hidden /> Open shared space
         </Link>
       )}

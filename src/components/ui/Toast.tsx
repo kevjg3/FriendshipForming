@@ -47,7 +47,7 @@ export const toast = {
 }
 
 const STYLE: Record<ToastKind, { className: string; icon: typeof Check }> = {
-  success: { className: 'bg-sage-soft text-sage-ink border-sage', icon: Check },
+  success: { className: 'bg-star-soft text-star-ink border-star', icon: Check },
   error: { className: 'bg-danger-soft text-danger border-danger/30', icon: AlertCircle },
   info: { className: 'bg-surface text-ink border-line', icon: Info },
 }

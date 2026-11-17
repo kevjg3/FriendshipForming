@@ -110,7 +110,7 @@ export function MomentSheet() {
 
         {related.length > 0 && (
           <section aria-labelledby="related-heading" className="border-t border-line pt-4">
-            <h3 id="related-heading" className="text-[13px] font-semibold uppercase tracking-wider text-ink-muted">
+            <h3 id="related-heading" className="text-sm font-semibold text-ink-muted">
               Nearby in the constellation
             </h3>
             <ul className="mt-3 grid grid-cols-3 gap-2">

@@ -94,6 +94,12 @@ e2e/            Playwright tests
 | No star or sparkle icons on social actions | They read as "AI". People icons and plain words instead. |
 | Layouts are computed (rings, fans), not physics-based | Stable and predictable for a demo; nodes do not drift. |
 | Interests are made by people, not a fixed list | Critique: the five categories funnelled everyone into the same boxes. Posting about something new starts it as its own cluster that anyone can find and post in; the original five are only starters. |
+| Maps are a dusk sky; everything else is calm paper ("Evening sky") | The constellation is the product, so it gets the one bold surface: photos and interest colours glow on it. Feed, chat and plans stay quiet so content leads. Chosen by the team from two rendered mocks; replaces the cream + lavender + sage look, which read as a generic template. |
+| Starlight yellow means "connected" everywhere; periwinkle means "waiting" | One meaning per colour on both the map and paper: accepted lines, shared spaces, Accept and the Post button are starlight; pending lines and requests are periwinkle. Primary buttons are ink. |
+| One typeface, Bricolage Grotesque | Its narrow heavy cut gives headings character; its regular width stays readable at 13–16px. Replaces Inter + Fraunces. |
+| Reasons on map lines appear when you select either end | Always-on labels collided with node labels on the Moments map. A "Waiting" tag on the node keeps requests visible. |
+| Choosing an interest dims the others (as on the Moments and People maps) | Keeps a crowded map readable; the overlap counts move into the card's "Combine with" list. Dimming switches off while dragging, so drag-to-combine still works. |
+| Cards docked on a map report their height, and the map keeps exactly that much clear | A fixed guess left the phone card covering half the map. A browser test now fails if anything on the busiest maps covers anything else. |
 | Vite + Supabase; not Next.js/Prisma/Clerk | No server rendering is needed, and one service covers database, login, photo storage and live updates, with access rules in the database itself. |
 
 ## Credits

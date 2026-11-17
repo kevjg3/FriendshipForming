@@ -19,6 +19,9 @@ const MODES = [
   { value: 'stream', label: 'Stream', icon: Clapperboard },
 ] as const
 
+/* Text only on a phone, so the switch fits beside the mark and your avatar. */
+const PHONE_MODES = MODES.map(({ value, label }) => ({ value, label }))
+
 /**
  * Explore's controls. The interest chips are the same selection the constellation shows as a
  * merged pair, so choosing two chips is the tap alternative to dragging two clusters together.
@@ -31,21 +34,22 @@ export function ExploreHeader() {
   // Interests in use here, yours first; anything selected stays visible even if it is not in the top few.
   const chipIds = [...new Set([...explore.interests.map(rootOf).filter((id): id is string => Boolean(id)), ...rankedRoots(db, me)])].slice(0, MAX_CHIPS)
   const forYou = explore.interests.length === 0
+  const demo = getMode() === 'demo'
 
   return (
-    <header className="shrink-0 border-b border-line bg-canvas pt-safe">
-      <div className="flex items-center gap-3 px-4 pt-3 md:px-6">
-        <span className="flex items-center gap-2 md:hidden">
-          <Logo size={32} />
-          <span className="font-display text-2xl">Moment</span>
+    <header className="shrink-0 bg-canvas pt-safe">
+      {/* Phone: one row for the mark, the view switch and your account; chips below. */}
+      <div className="flex items-center gap-2.5 px-4 pt-3 md:gap-3 md:px-6">
+        <span className="shrink-0 md:hidden">
+          <Logo size={34} />
         </span>
-        <h1 className="hidden font-display text-3xl md:block">Explore</h1>
-        {getMode() === 'demo' && (
+        <h1 className="sr-only font-display text-4xl leading-none md:not-sr-only">Explore</h1>
+        {demo && (
           <button
             type="button"
             onClick={demoMenu.open}
             title="Sample people and posts, saved only in this browser"
-            className="rounded-full border border-dashed border-ink/30 px-2.5 py-1 text-[12px] font-semibold text-ink-muted hover:bg-surface"
+            className="hidden rounded-full border border-dashed border-ink/30 px-2.5 py-1 text-[12px] font-semibold text-ink-muted hover:bg-surface md:inline-block"
           >
             Demo data
           </button>
@@ -53,12 +57,22 @@ export function ExploreHeader() {
         <div className="ml-auto hidden md:block">
           <Segmented label="Explore view" value={explore.mode} options={MODES} onChange={(mode: ExploreMode) => explore.set({ mode })} />
         </div>
-        <button type="button" onClick={demoMenu.open} aria-label={getMode() === 'live' ? 'Your account' : `Viewing as ${me.name}. Open demo controls`} className="ml-auto rounded-full md:hidden">
+        <div className="min-w-0 flex-1 md:hidden">
+          <Segmented label="Explore view" value={explore.mode} options={PHONE_MODES} onChange={(mode: ExploreMode) => explore.set({ mode })} full size="sm" />
+        </div>
+        <button
+          type="button"
+          onClick={demoMenu.open}
+          aria-label={demo ? `Viewing as ${me.name}, demo data. Open demo controls` : 'Your account'}
+          className="relative shrink-0 rounded-full md:hidden"
+        >
           <Avatar profile={me} size={36} />
+          {demo && (
+            <span aria-hidden className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-dashed border-ink/40 bg-canvas px-1 text-[11px] leading-tight font-semibold text-ink-muted">
+              Demo
+            </span>
+          )}
         </button>
-      </div>
-      <div className="px-4 pt-3 md:hidden">
-        <Segmented label="Explore view" value={explore.mode} options={MODES} onChange={(mode: ExploreMode) => explore.set({ mode })} full size="sm" />
       </div>
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-3 md:px-6" role="group" aria-label="Filter by interest">
         <button

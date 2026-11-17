@@ -36,7 +36,7 @@ export function FeedCardSection() {
             <span className="rounded-full border border-books/40 px-3 py-0.5 text-sm text-books">Indie bookstores</span>
           </div>
           <div className="flex items-center gap-2 pt-1">
-            <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-lavender py-2.5 font-semibold">
+            <button type="button" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-ink py-2.5 font-semibold text-canvas">
               <Link2 size={18} aria-hidden /> Connect moment
             </button>
             <button type="button" aria-label="Save moment" className="rounded-full border border-line p-2.5 hover:bg-canvas">
@@ -75,14 +75,15 @@ function ClusterNode({ className, label }: { className: string; label: string })
 
 export function NodeSection() {
   return (
-    <Section id="nodes" title="Graph nodes" note="Each node type differs by shape and icon, not only color.">
+    <Section id="nodes" title="Graph nodes" note="Shown on the sky, as on every map. Each node type differs by shape and icon, not only colour.">
+      <div className="sky rounded-card p-5">
       <h3 className="mb-3 font-semibold">Interest cluster states</h3>
       <div className="flex flex-wrap gap-6">
         {CLUSTER_STATES.map((s) => (
           <ClusterNode key={s.label} {...s} />
         ))}
         <div className="flex flex-col items-center">
-          <div className="flex h-24 items-center rounded-full border-4 border-lavender bg-lavender-soft px-5">
+          <div className="flex h-24 items-center rounded-full border-4 border-star bg-surface px-5">
             <BookOpen size={20} className="text-books" aria-hidden />
             <span className="mx-2 font-semibold">Books + Coffee</span>
             <Coffee size={20} className="text-coffee" aria-hidden />
@@ -114,6 +115,7 @@ export function NodeSection() {
           <Label>Group · hull with members</Label>
         </div>
       </div>
+      </div>
     </Section>
   )
 }
@@ -121,13 +123,13 @@ export function NodeSection() {
 const EDGES = [
   { label: 'Suggested', stroke: 'var(--color-ink-muted)', dash: '2 6', width: 1.5, className: '' },
   { label: 'Pending', stroke: 'var(--color-lavender)', dash: '8 8', width: 2.5, className: 'edge-pending' },
-  { label: 'Accepted', stroke: 'var(--color-sage)', dash: undefined, width: 3, className: '' },
+  { label: 'Accepted', stroke: 'var(--color-star)', dash: undefined, width: 3, className: '' },
 ]
 
 export function EdgeSection() {
   return (
     <Section id="edges" title="Connection edges">
-      <div className="space-y-4">
+      <div className="sky space-y-4 rounded-card p-5">
         {EDGES.map((e) => (
           <div key={e.label} className="flex items-center gap-4">
             <svg width="220" height="20" aria-hidden>

@@ -35,7 +35,7 @@ export default function MomentsPage() {
   const note = (moment: Moment) => {
     if (tab === 'saved') return <span className="text-ink-muted">From {getProfile(db, moment.ownerId)?.name ?? 'someone'}</span>
     const linked = linkedWith(db, moment.id, me.id)
-    return linked ? <span className="font-medium text-sage-ink">{linked}</span> : <span className="text-ink-muted">Not linked yet</span>
+    return linked ? <span className="font-medium text-star-ink">{linked}</span> : <span className="text-ink-muted">Not linked yet</span>
   }
 
   return (

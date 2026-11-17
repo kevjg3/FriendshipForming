@@ -20,7 +20,7 @@ const StylesPage = lazy(() => import('./routes/styles/StylesPage'))
 function Loading() {
   return (
     <div className="flex h-full min-h-40 items-center justify-center" role="status" aria-label="Loading">
-      <span className="size-8 animate-pulse rounded-full bg-lavender" />
+      <span className="size-8 animate-pulse rounded-full bg-star" />
     </div>
   )
 }
@@ -29,7 +29,7 @@ function NotFound() {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
       <h1 className="font-display text-3xl">Nothing at this address</h1>
-      <Link to="/" className="rounded-full bg-lavender px-5 py-2.5 font-semibold">
+      <Link to="/" className="rounded-full bg-ink px-5 py-2.5 font-semibold text-canvas">
         Back to Explore
       </Link>
     </div>

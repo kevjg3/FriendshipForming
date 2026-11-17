@@ -170,7 +170,7 @@ export default function ProfilePage() {
   const momentNote = (moment: Moment) => {
     if (!own) return null
     const linked = linkedWith(db, moment.id, me.id)
-    return linked ? <span className="font-medium text-sage-ink">{linked}</span> : null
+    return linked ? <span className="font-medium text-star-ink">{linked}</span> : null
   }
 
   const locked = (what: string) => (
@@ -219,7 +219,7 @@ export default function ProfilePage() {
                   </Button>
                 </>
               ) : relation.kind === 'friends' ? (
-                <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'sage' })}>
+                <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'star' })}>
                   <MessageCircle size={18} aria-hidden /> Open shared space
                 </Link>
               ) : (

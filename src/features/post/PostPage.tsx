@@ -261,7 +261,7 @@ export default function PostPage() {
           </div>
 
           <aside className="lg:sticky lg:top-4 lg:self-start">
-            <p className="mb-2 text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Preview</p>
+            <p className="mb-2 text-sm font-semibold text-ink-muted">Preview</p>
             <div className="overflow-hidden rounded-card border border-line bg-surface shadow-soft">
               <div className="flex items-center gap-3 p-3">
                 <Avatar profile={me} size={36} />

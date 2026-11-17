@@ -62,7 +62,7 @@ export default function OnboardingPage() {
     <main className="min-h-dvh bg-canvas pt-safe">
       <form onSubmit={submit} noValidate className="mx-auto max-w-2xl space-y-6 px-4 py-8">
         <div>
-          <p className="text-[13px] font-semibold tracking-wider text-ink-muted uppercase">Welcome to Moment</p>
+          <p className="text-sm font-semibold text-ink-muted">Welcome to Moment</p>
           <h1 className="font-display text-3xl">Tell people a little about you</h1>
           <p className="mt-1 text-ink-muted">Others see your first name, photo, neighborhood and interests. Your “about you” line is shown only to people you connect with.</p>
         </div>

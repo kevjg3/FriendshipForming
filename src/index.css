@@ -1,29 +1,36 @@
 @import "tailwindcss";
 
 /*
- * Moment design tokens (style guide).
+ * Moment design tokens (style guide): "Evening sky".
+ * Maps are a dusk sky (the `.sky` scope below); everything else is calm daylight paper.
  * Every color, font, radius and shadow used by the app is defined here,
  * and /styles renders one example of each.
  */
 @theme {
-  /* Fonts */
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  /* One family: Bricolage Grotesque. Display text uses its narrow width at a heavy weight. */
+  --font-sans: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-display--font-variation-settings: "wdth" 82, "wght" 720;
 
-  /* Core palette */
-  --color-canvas: #f8f7f4;      /* page background */
+  /* Paper (default surfaces) */
+  --color-canvas: #f3f4f8;      /* page background */
   --color-surface: #ffffff;     /* cards, trays */
-  --color-ink: #252525;         /* primary text */
-  --color-ink-muted: #5a5a5a;   /* secondary text, >= 4.5:1 on canvas */
-  --color-line: #e4e1da;        /* borders, graph edges */
+  --color-ink: #1b1e33;         /* primary text, primary buttons */
+  --color-ink-muted: #565b75;   /* secondary text, >= 4.5:1 on canvas and surface */
+  --color-line: #dcdfe9;        /* borders, graph edges */
 
-  --color-lavender: #a99bef;    /* primary action fill, pending state */
-  --color-lavender-soft: #ece8fc;
-  --color-lavender-ink: #4f3fb0; /* lavender used as text (AA) */
+  /* Periwinkle: waiting for a reply, selection, drop targets */
+  --color-lavender: #6e79e0;
+  --color-lavender-soft: #e6e8fd;
+  --color-lavender-ink: #3b45a8; /* as text (AA) */
 
-  --color-sage: #a8c9b0;        /* accepted connection fill */
-  --color-sage-soft: #e6f0e8;
-  --color-sage-ink: #35603f;    /* sage used as text (AA) */
+  /* Starlight: connections that were accepted, shared spaces, the Post button */
+  --color-star: #ffc93c;        /* fill, always with ink text or icon on it */
+  --color-star-soft: #fff1c7;
+  --color-star-ink: #6b4f00;    /* as text (AA) */
+
+  /* The sky behind every map */
+  --color-sky: #1d2348;
 
   --color-danger: #b42318;
   --color-danger-soft: #fdecea;
@@ -54,10 +61,106 @@
   --color-i6: #a2493d;
   --color-i6-ink: #823a31;
 
-  /* Shape */
-  --radius-card: 16px;
-  --shadow-soft: 0 1px 2px rgb(37 37 37 / 0.06), 0 2px 8px rgb(37 37 37 / 0.05);
-  --shadow-lift: 0 4px 16px rgb(37 37 37 / 0.10);
+  /* Shape: paper relies on borders; only things that float (or sit on the sky) cast a shadow */
+  --radius-card: 18px;
+  --shadow-soft: 0 1px 0 rgb(27 30 51 / 0.05);
+  --shadow-lift: 0 10px 30px -8px rgb(27 30 51 / 0.28);
+}
+
+/*
+ * Night scope for map surfaces. Components keep using the same tokens (ink, surface, line, the
+ * interest colours) and read as light-on-dark inside it, so no component needs a dark variant.
+ */
+.sky {
+  --color-canvas: #1d2348;
+  --color-surface: #2a3166;
+  --color-ink: #ffffff;
+  --color-ink-muted: #bfc4e6;
+  --color-line: #5a649f;
+
+  --color-lavender: #aeb8ff;
+  --color-lavender-soft: #363f80;
+  --color-lavender-ink: #c3caff;
+
+  --color-star: #ffd66b;
+  --color-star-soft: #4a4560;
+  --color-star-ink: #ffe29a;
+
+  --color-danger: #ff8a80;
+  --color-danger-soft: #4a2a45;
+
+  /* Interest colours glow on the sky */
+  --color-books: #b9a2f0;
+  --color-coffee: #f0a27a;
+  --color-food: #c2d27a;
+  --color-music: #7fd3da;
+  --color-art: #f28fa3;
+  --color-books-ink: #d6c8f7;
+  --color-coffee-ink: #f6c2a6;
+  --color-food-ink: #d9e4a6;
+  --color-music-ink: #aee4e8;
+  --color-art-ink: #f7b8c5;
+  --color-i1: #8fb8ec;
+  --color-i1-ink: #bcd5f4;
+  --color-i2: #d9a0d6;
+  --color-i2-ink: #e9c6e7;
+  --color-i3: #9fd3a2;
+  --color-i3-ink: #c6e6c8;
+  --color-i4: #f0c06a;
+  --color-i4-ink: #f6d89f;
+  --color-i5: #b4c0d0;
+  --color-i5-ink: #d3dae4;
+  --color-i6: #f2a093;
+  --color-i6-ink: #f7c5bd;
+
+  --shadow-soft: 0 6px 18px -6px rgb(6 8 28 / 0.6);
+  --shadow-lift: 0 14px 36px -8px rgb(6 8 28 / 0.75);
+
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(ellipse 80% 60% at 50% 30%, #2a3270 0%, transparent 70%);
+  color: var(--color-ink);
+}
+
+/* Paper again: cards and trays that float over a map. Same values as the @theme defaults above. */
+.sky .paper {
+  --color-canvas: #f3f4f8;
+  --color-surface: #ffffff;
+  --color-ink: #1b1e33;
+  --color-ink-muted: #565b75;
+  --color-line: #dcdfe9;
+  --color-lavender: #6e79e0;
+  --color-lavender-soft: #e6e8fd;
+  --color-lavender-ink: #3b45a8;
+  --color-star: #ffc93c;
+  --color-star-soft: #fff1c7;
+  --color-star-ink: #6b4f00;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-books: #7a5fa8;
+  --color-coffee: #b5643c;
+  --color-food: #6b7a2c;
+  --color-music: #2f7f86;
+  --color-art: #c9566b;
+  --color-books-ink: #5f4688;
+  --color-coffee-ink: #8a4521;
+  --color-food-ink: #535f1d;
+  --color-music-ink: #21626a;
+  --color-art-ink: #a33650;
+  --color-i1: #2e6fb0;
+  --color-i1-ink: #245a8f;
+  --color-i2: #8e4c8c;
+  --color-i2-ink: #723c70;
+  --color-i3: #4f7f52;
+  --color-i3-ink: #3c6340;
+  --color-i4: #a8741a;
+  --color-i4-ink: #7c5513;
+  --color-i5: #5b6b7f;
+  --color-i5-ink: #46546a;
+  --color-i6: #a2493d;
+  --color-i6-ink: #823a31;
+  --shadow-soft: 0 1px 0 rgb(27 30 51 / 0.05);
+  --shadow-lift: 0 14px 36px -8px rgb(6 8 28 / 0.6);
+  color: var(--color-ink);
 }
 
 html {
@@ -144,6 +247,19 @@ textarea {
   font-family: var(--font-sans);
 }
 
+.react-flow__attribution {
+  background: transparent;
+}
+
+/* A halo in the sky colour keeps a node's label readable where lines cross it. */
+.node-label {
+  text-shadow: 0 0 3px var(--color-canvas), 0 0 6px var(--color-canvas), 0 0 10px var(--color-canvas);
+}
+
+.react-flow__attribution a {
+  color: var(--color-ink-muted);
+}
+
 .react-flow__node {
   cursor: grab;
   border-radius: 9999px;
@@ -183,10 +299,10 @@ textarea {
 @keyframes target-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 6px rgb(169 155 239 / 0.45);
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-lavender) 45%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 14px rgb(169 155 239 / 0.18);
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-lavender) 18%, transparent);
   }
 }
 
@@ -230,7 +346,26 @@ textarea {
   pointer-events: none;
 }
 
+/* Sign-in sky: the connection line draws itself once. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.starlight-draw {
+  stroke-dasharray: 1;
+  animation: draw 1.4s cubic-bezier(0.6, 0, 0.2, 1) 0.4s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .starlight-draw {
+    animation: none;
+  }
+
   .react-flow__node.snap,
   .node-body {
     transition: none;

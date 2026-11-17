@@ -46,6 +46,33 @@ Source of truth for scope: `docs/PLAN.md`. Branch: `feat/app-core` (off `main`).
 - [ ] Reporting or blocking someone (needed before opening the app to strangers)
 - [ ] Narrated demo video, slides, repo made public (course deliverables)
 
+## Visual polish: "Evening sky" (11/17)
+
+Direction chosen by the team from two mocks: map screens are a dusk sky, everything else is calm daylight paper. One bold thing (the sky), the rest quiet.
+
+Tokens
+- Paper: canvas `#F3F4F8`, surface `#FFFFFF`, ink `#1B1E33`, muted `#565B75`, line `#DCDFE9`
+- Sky (all React Flow canvases): `#1D2348`, raised `#2A3166`, line `#5A649F`, text white / `#BFC4E6`; interest colours get lighter "glow" variants there
+- Starlight `#FFC93C` replaces sage: accepted connections, shared spaces, the Post button. Periwinkle (old lavender slot) = pending / selection
+- Type: Bricolage Grotesque only (narrow width for display), replaces Inter + Fraunces
+- Shape: drop the identical soft shadow on every card; borders on paper, lift shadow only for things that float
+
+Checklist
+- [x] Tokens, fonts, `.sky` / `.paper` scopes, rename `sage` → `star`, primary button = ink
+- [x] Canvas: sky background, edges/labels/hint from tokens (`CanvasHint` replaces 4 copies), attribution restyled
+- [x] Explore header: phone 4 rows → 2 (mark + view switch + avatar with Demo tag; chips); neutral chips with coloured icons
+- [x] Moments map: line reasons show when either end is selected; "Waiting" tag on the requester's moment; text halo on node labels
+- [x] Merged interests: wider starlit overlap with dark text (white on light periwinkle failed contrast)
+- [x] Sign-in: laptop split with a drawn constellation on the sky; phone sky band with the pitch on paper
+- [x] Sentence-case labels instead of ALL CAPS (9 places + style guide)
+- [x] Feed / cards / connections / profile / post / space: restyled through tokens (no layout change needed after review)
+- [x] Logo, favicon, manifest + theme colour; `/styles` page shows the new guide (uses the real InterestChip)
+- [x] Verify: screenshots at 390×844 and 1440×900; lint clean, 101 unit, 57 e2e incl. axe on 15 screens pass
+- [x] Bug (reported): the "nothing here" note on the Moments/People maps covered You. Now a docked card with the map fitted around it; e2e test at both sizes
+- [x] Copy: after posting in an interest, maps/feed said "0 moments" and "Be the first to post one". Wording now lives in `src/lib/momentCopy.ts` and counts your own matching moments ("Only yours in Rock climbing so far"); unit + e2e tests
+- [x] Crowded maps: new e2e check (`e2e/clutter.spec.ts`) measures what covers what on 8 busy maps at both sizes. Fixed what it found: Moments rings too close on laptop (labels into the next ring); phone interest card covering half the map (cards now report their real height, the map zooms to the chosen interest, the rest dims, card shortened); nodes under the zoom buttons on phones (fit keeps that column clear)
+- [ ] Not checked: onboarding page in live mode (needs a fresh real account); real iPhone/Android
+
 ## Review
 
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.
