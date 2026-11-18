@@ -47,10 +47,14 @@ export const toast = {
   info: (text: string, action?: ToastAction) => show('info', text, action),
 }
 
-const STYLE: Record<ToastKind, { className: string; icon: typeof Check }> = {
-  success: { className: 'bg-star-soft text-star-ink border-star', icon: Check },
-  error: { className: 'bg-danger-soft text-danger border-danger/30', icon: AlertCircle },
-  info: { className: 'bg-surface text-ink border-line', icon: Info },
+/*
+ * Success is quiet (the check carries the meaning): yellow is kept for connection itself, the gold
+ * line, "Connected" and "I'm in", so it keeps meaning something.
+ */
+const STYLE: Record<ToastKind, { className: string; iconClassName: string; icon: typeof Check }> = {
+  success: { className: 'bg-surface text-ink border-line', iconClassName: 'text-lavender-ink', icon: Check },
+  error: { className: 'bg-danger-soft text-danger border-danger/30', iconClassName: '', icon: AlertCircle },
+  info: { className: 'bg-surface text-ink border-line', iconClassName: 'text-ink-muted', icon: Info },
 }
 
 function subscribe(listener: () => void): () => void {
@@ -64,7 +68,7 @@ export function Toaster() {
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] md:pt-4" aria-live="polite">
       <AnimatePresence>
         {current.map((item) => {
-          const { className, icon: Icon } = STYLE[item.kind]
+          const { className, iconClassName, icon: Icon } = STYLE[item.kind]
           return (
             <motion.div
               key={item.id}
@@ -74,7 +78,7 @@ export function Toaster() {
               exit={{ opacity: 0, y: -8 }}
               className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl border px-4 py-2.5 shadow-lift ${className}`}
             >
-              <Icon size={18} className="shrink-0" aria-hidden />
+              <Icon size={18} strokeWidth={2.5} className={`shrink-0 ${iconClassName}`} aria-hidden />
               <span className="font-medium">{item.text}</span>
               {item.action && (
                 <button

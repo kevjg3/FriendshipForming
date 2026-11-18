@@ -31,7 +31,7 @@ function withValue<T extends string | number>(choices: ReadonlyArray<{ value: T;
   return choices.some((choice) => choice.value === value) ? choices : [{ value, label }, ...choices]
 }
 const DURATION_CHOICES = DURATION_OPTIONS.map((value) => ({ value, label: formatDuration(value) }))
-const FIELD = 'w-full rounded-lg border border-transparent bg-transparent px-2 py-1 hover:border-line focus:border-lavender-ink focus:bg-surface focus:outline-none'
+const FIELD = 'w-full text-ellipsis rounded-lg border border-transparent bg-transparent px-2 py-1 hover:border-line focus:border-lavender-ink focus:bg-surface focus:outline-none'
 
 interface EditableTextProps {
   value: string
@@ -255,8 +255,9 @@ export function PlanPanel({ space }: PlanPanelProps) {
   const history = planHistory(db, space.id)
   const stops = plan ? stopsFor(db, plan.id) : []
   const members = space.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
-  const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES)
-  const unplanned = spaceMoments(db, space.id).filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
+  const shared = spaceMoments(db, space.id)
+  const unplanned = shared.filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
+  const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES, shared.map((moment) => moment.place))
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const everyone = space.memberIds.length > 2 ? 'you all' : 'you both'
   const timing = planTiming(stops)

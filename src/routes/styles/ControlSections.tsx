@@ -145,9 +145,9 @@ export function ToastSection() {
   return (
     <Section id="toasts" title="Toasts">
       <div className="flex flex-col gap-3 sm:flex-row">
-        <div role="status" className="flex items-center gap-3 rounded-card bg-star-soft px-4 py-3 text-star-ink shadow-soft">
-          <Check size={18} aria-hidden />
-          <span className="font-medium">Connection accepted</span>
+        <div role="status" className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-ink shadow-soft">
+          <Check size={18} strokeWidth={2.5} className="text-lavender-ink" aria-hidden />
+          <span className="font-medium">Plan proposed</span>
         </div>
         <div role="alert" className="flex items-center gap-3 rounded-card bg-danger-soft px-4 py-3 text-danger shadow-soft">
           <X size={18} aria-hidden />

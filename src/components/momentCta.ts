@@ -26,6 +26,8 @@ export function momentCta(db: Db, meId: Id, moment: Moment): MomentCta | null {
     case 'pending-in':
       return { label: `Respond to ${ownerName}`, icon: HandHeart, to: '/connections', variant: 'primary' }
     case 'friends':
+      // Already connected: their chat is a tap away (the "Connected" link); this adds to the space.
+      return { label: 'Add to our space', icon: Link2, to: `/connect/${moment.id}`, variant: 'secondary' }
     case 'none':
       return { label: 'Connect moment', icon: Link2, to: `/connect/${moment.id}`, variant: 'primary' }
   }

@@ -97,12 +97,12 @@ Phase 1 — bugs
 - [x] B1 Lock proposed plan (no silent revert of proposal + RSVPs)
 - [x] B2 Map labels: unclipped at edges, ≥14px on screen
 Phase 2 — core flow
-- [ ] Feed CTA for connected people → "Add to our space"
-- [ ] Connect: best-fit tag + shared-interest subtitle on my moments
-- [ ] "Keep exploring" after sending a request
-- [ ] Dedupe plan ideas against shared moments
-- [ ] Plan copy + title truncation
-- [ ] Neutral success toasts (yellow = connection)
+- [x] Feed CTA for connected people → "Add to our space"
+- [x] Connect: best-fit tag + shared-interest subtitle on my moments
+- [x] "Keep exploring" after sending a request
+- [x] Dedupe plan ideas against shared moments
+- [x] Plan copy + title truncation
+- [x] Neutral success toasts (yellow = connection)
 Phase 3 — navigation & layout
 - [ ] Moments nav slot → Chats; Connections keeps requests
 - [ ] Badge split (requests vs unread)

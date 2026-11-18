@@ -1,5 +1,5 @@
 import type { OnNodeDrag } from '@xyflow/react'
-import { ArrowLeft, Clock, HandHeart, Link2, List, MessageCircle, Plus, Send, UserRoundSearch } from 'lucide-react'
+import { ArrowLeft, Clock, Compass, HandHeart, Link2, List, MessageCircle, Plus, Send, UserRoundSearch } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Canvas } from '../../canvas/Canvas'
@@ -19,7 +19,7 @@ import { act, actConfirmed } from '../../lib/act'
 import { useSessionDraft } from '../../lib/drafts'
 import { z } from 'zod'
 import { useIsDesktop, useNow } from '../../lib/hooks'
-import { formatInterests } from '../../lib/interests'
+import { formatInterests, interestName, rootsOf, sharedInterests } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { connectVerdict, SNAP_RADIUS } from '../../lib/rules'
 import { overlapScore } from '../../lib/score'
@@ -31,6 +31,8 @@ import { useMomentSheet } from '../explore/useExplore'
 const NOTE_LIMIT = 140
 /** How far the chosen moment overlaps the target once snapped, like the two halves of a Venn pair. */
 const SNAP_OVERLAP = 14
+/** Clear space kept between the labels of neighbouring moments in a row. */
+const LABEL_GAP = 12
 const DESKTOP = { target: 136, mine: 84, targetAt: { x: 0, y: -140 }, rowY: [170], perRow: 6, gap: 124 }
 const PHONE = { target: 116, mine: 70, targetAt: { x: 0, y: -165 }, rowY: [90, 196], perRow: 3, gap: 104 }
 
@@ -136,6 +138,13 @@ function Composer() {
     [setParams],
   )
 
+  /** Under each of your moments: what it shares with theirs, so the best reply is easy to spot. */
+  const sharedLabel = useCallback((moment: Moment) => {
+    if (!target) return undefined
+    const shared = sharedInterests(moment.interestIds, target.interestIds)
+    return shared.length > 0 ? interestName(shared[0]) : 'Nothing shared'
+  }, [target])
+
   const derived = useMemo<CanvasNode[]>(() => {
     if (!target || !owner) return []
     const snapped: Point = { x: spec.targetAt.x - (spec.target / 2 + spec.mine / 2 - SNAP_OVERLAP), y: spec.targetAt.y + 6 }
@@ -155,12 +164,13 @@ function Composer() {
           width: spec.mine, height: spec.mine, className: '', draggable: stage !== 'pending', zIndex: drag?.id === moment.id ? 40 : isChosen ? 6 : 4,
           data: {
             photo: moment.photo, title: moment.place, accent: 'var(--color-ink)', mine: true, tag: isChosen ? 'You' : undefined, quiet: !isDesktop || isChosen,
+            subtitle: sharedLabel(moment), keepSubtitle: true, labelWidth: spec.gap - LABEL_GAP,
             active: armedId === moment.id, dim: stage !== 'draft' && !isChosen,
           },
         }
       }),
     ]
-  }, [db, me.id, target, owner, shown, home, spec, stage, chosen, drag, armedId, isDesktop])
+  }, [db, me.id, target, owner, shown, home, spec, stage, chosen, drag, armedId, isDesktop, sharedLabel])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
@@ -300,6 +310,11 @@ function Composer() {
   const cardKey = drag ? null : stage === 'pending' ? 'pending' : stage === 'preview' ? `preview-${chosen?.id}` : armed ? `armed-${armed.id}` : null
   const friends = relation.kind === 'friends'
 
+  const exploreRoot = rootsOf(target.interestIds)[0]
+  const exploreMore = exploreRoot
+    ? { to: `/?i=${exploreRoot}&view=moments`, label: `Keep exploring ${interestName(exploreRoot)}` }
+    : { to: '/', label: 'Keep exploring' }
+
   const verdictLine = (moment: Moment) => {
     const verdict = connectVerdict(db, me.id, moment.id, target.id)
     return verdict.ok ? `You both like ${formatInterests(verdict.shared, 2)}` : verdict.reason
@@ -359,6 +374,10 @@ function Composer() {
               {owner.name} sees your moment beside theirs, with what you share: {formatInterests(pending.sharedInterestIds, 2)}. Your shared space opens when they accept.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
+              {/* Sending is not the end: carry on browsing what brought you here. */}
+              <Link to={exploreMore.to} className={buttonClass({ variant: 'primary' })}>
+                <Compass size={18} aria-hidden /> {exploreMore.label}
+              </Link>
               {getMode() === 'demo' && (
                 <Button
                   variant="secondary"

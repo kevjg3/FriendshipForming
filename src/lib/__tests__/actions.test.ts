@@ -164,6 +164,12 @@ describe('plan suggestions', () => {
     expect(ideas.map((idea) => idea.template.title)).not.toContain('Browse the shelves')
   })
 
+  it('does not repeat a place already offered as one of the shared moments', () => {
+    const ideas = suggestStops(space, members, [], PLAN_TEMPLATES, ['Corner Books'])
+    expect(ideas.map((idea) => idea.template.place)).not.toContain('Corner Books')
+    expect(ideas).toHaveLength(3)
+  })
+
   it('names a stop from the moment’s interest when it has no activity', () => {
     expect(fallbackActivity(['used-rare'])).toBe('Browse the shelves')
     expect(fallbackActivity([])).toBe('Meet up')
