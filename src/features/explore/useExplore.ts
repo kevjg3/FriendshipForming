@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Id, Moment } from '../../data/types'
 import { rootOf, rootsOf } from '../../lib/interests'
 
@@ -67,7 +67,7 @@ export function useExplore() {
 
   const set = useCallback(
     (patch: ExplorePatch, options: { replace?: boolean } = {}) => {
-      setParams((current) => serialize({ ...parse(current), ...patch }, current), { replace: options.replace ?? false })
+      setParams((current) => serialize({ ...parse(current), ...patch }, current), { replace: options.replace ?? (patch.mode === undefined && patch.view === undefined) })
     },
     [setParams],
   )
@@ -80,7 +80,7 @@ export function useExplore() {
         const without = now.interests.filter((id) => rootOf(id) !== rootId)
         const interests = without.length < now.interests.length ? without : [...now.interests, rootId].slice(-MAX_SELECTED)
         return serialize({ ...now, interests, focus: null }, current)
-      })
+      }, { replace: true })
     },
     [setParams],
   )
@@ -99,23 +99,30 @@ export function useExplore() {
 /** Open or close the moment detail sheet, which lives in the URL as `?m=<id>` on any screen. */
 export function useMomentSheet() {
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const openId = params.get('m')
+  const openedFromScreen = Boolean(location.state?.openedMomentSheet)
   const open = useCallback(
     (momentId: Id) => {
       setParams((current) => {
         const next = new URLSearchParams(current)
         next.set('m', momentId)
         return next
-      })
+      }, { replace: Boolean(openId), state: { ...location.state, openedMomentSheet: !openId || openedFromScreen } })
     },
-    [setParams],
+    [setParams, openId, location.state, openedFromScreen],
   )
   const close = useCallback(() => {
+    if (openedFromScreen) {
+      navigate(-1)
+      return
+    }
     setParams((current) => {
       const next = new URLSearchParams(current)
       next.delete('m')
       return next
-    })
-  }, [setParams])
+    }, { replace: true, state: location.state })
+  }, [setParams, openedFromScreen, navigate, location.state])
   return { openId, open, close }
 }

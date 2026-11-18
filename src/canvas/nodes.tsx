@@ -60,6 +60,7 @@ export interface MomentData extends NodeState {
   labelAbove?: boolean
   /** Keep the second label line even when zoomed out (when it is the reason to pick this node). */
   keepSubtitle?: boolean
+  compactCaption?: boolean
   /** Widest the label may be on screen, in flow units: the space to the next node in a row. */
   labelWidth?: number
   inPlan?: boolean
@@ -162,7 +163,7 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
   const label = `${interestName(data.a)} + ${interestName(data.b)}`
   return (
     <div className={`${stateClass(data)} node-fit size-full rounded-[70px]`}>
-      <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} shared: ${label}`}>
+      <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching both ${label}`}>
         <svg viewBox="0 0 220 140" className="size-full overflow-visible" aria-hidden>
           <circle cx="80" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
           <circle cx="140" cy="70" r="62" fill="var(--color-surface)" stroke={right.color} strokeWidth="4" />
@@ -174,7 +175,7 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
         <RightIcon size={22} className={`absolute top-1/2 right-[16%] -translate-y-1/2 ${right.text}`} aria-hidden />
         <span className="absolute inset-0 flex flex-col items-center justify-center text-sky">
           <span className="font-display text-3xl leading-none">{data.count}</span>{' '}
-          <span className="map-text font-semibold" style={fit('12px', '9cqw')}>shared</span>
+          <span className="map-text font-semibold" style={fit('12px', '9cqw')}>{data.count === 1 ? 'moment' : 'moments'}</span>
         </span>
       </button>
       <span className="map-steady pointer-events-none absolute top-full left-1/2 mt-2 w-max origin-top -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
@@ -216,7 +217,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         onClick={useActivate(id)}
         aria-label={data.ariaLabel ?? `${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
         className={`${BUTTON} overflow-hidden border-[3px] bg-line shadow-soft`}
-        style={{ borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
+        style={{ ...(data.compactCaption ? { width: '78%', height: '78%', marginLeft: '11%' } : {}), borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
       >
         <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
       </button>
@@ -229,8 +230,8 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         </span>
       )}
       {!data.quiet && (
-        <span className={data.labelAbove ? LABEL_ABOVE : LABEL} style={data.labelWidth ? { maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
-          <span className="block truncate text-sm font-semibold">{data.title}</span>
+        <span className={data.labelAbove ? LABEL_ABOVE : LABEL} style={data.labelWidth ? { ...(data.compactCaption ? { top: '78%', marginTop: 0 } : {}), maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
+          <span className={`block truncate text-sm ${data.mine && !data.tag ? 'text-ink-muted' : 'font-semibold'}`}>{data.title}</span>
           {data.subtitle && <span className={`${data.keepSubtitle ? '' : 'node-sub'} block truncate text-sm text-ink-muted`}>{data.subtitle}</span>}
         </span>
       )}

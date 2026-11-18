@@ -250,6 +250,10 @@ export function PeopleCanvas() {
   }
 
   const fitIds = useMemo(() => [ME, ...people.map((person) => person.id), ...groups.map((group) => group.id), ...(hiddenCount > 0 ? [MORE] : [])], [people, groups, hiddenCount])
+  const closeCard = () => {
+    setSelectedId(null)
+    if (explore.focus) explore.set({ focus: null }, { replace: true })
+  }
   const cardKey = !picking && (selectedId === ME || selectedPerson || selectedGroup) ? selectedId : null
   /** Nobody else to show with this filter: the map still shows you, with a docked note beside you. */
   const alone = people.length === 0 && !picking
@@ -376,7 +380,7 @@ export function PeopleCanvas() {
         edges={edges}
         onNodesChange={onNodesChange}
         onActivate={onActivate}
-        onBackgroundClick={() => setSelectedId(null)}
+        onBackgroundClick={closeCard}
         fitKey={`${isDesktop}|${interestsKey}|${scope}|${people.length}|${groups.length}`}
         fitIds={fitIds}
         focus={focus}
@@ -447,7 +451,7 @@ export function PeopleCanvas() {
         </CanvasHint>
       )}
 
-      <DockCard cardKey={cardKey} onClose={() => setSelectedId(null)}>
+      <DockCard cardKey={cardKey} onClose={closeCard}>
         {selectedId === ME ? (
           <>
             <h2 className="pr-8 font-display text-2xl">You are here</h2>
