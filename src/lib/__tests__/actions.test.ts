@@ -4,7 +4,7 @@ import { PLAN_TEMPLATES } from '../../data/templates'
 import type { Connection, Db, PlanStop } from '../../data/types'
 import { nextNodePosition, nextStopTime, reduce, type Action } from '../actions'
 import { mergeVerdict } from '../rules'
-import { addableMoments, getProfile, groupInvites, isSaved, joinRequests, pairSpace, planFor, planIsSet, relationship, spaceMessages, spaceMoments, stopsFor } from '../selectors'
+import { addableMoments, getProfile, momentDeleteEffects, groupInvites, isSaved, joinRequests, pairSpace, planFor, planIsSet, relationship, spaceMessages, spaceMoments, stopsFor } from '../selectors'
 import { fallbackActivity, suggestStops } from '../suggest'
 
 const NOW = new Date(2026, 10, 18, 12).getTime()
@@ -211,12 +211,11 @@ describe('moments and profile', () => {
     expect(isSaved(run(saved, { type: 'toggleSave', userId: 'maya', momentId: 'alex-corner' }), 'maya', 'alex-corner')).toBe(false)
   })
 
-  it('posts new moments first and deletes only unused ones', () => {
+  it('posts new moments first and deletes them', () => {
     const moment = { ...seed.moments[0], id: 'new', ownerId: 'maya', createdAt: NOW }
     const posted = run(seed, { type: 'postMoment', moment })
     expect(posted.moments[0].id).toBe('new')
     expect(run(posted, { type: 'deleteMoment', momentId: 'new' }).moments.some((item) => item.id === 'new')).toBe(false)
-    expect(run(seed, { type: 'deleteMoment', momentId: 'maya-gallery' })).toBe(seed)
   })
 
   it('updates profile interests', () => {
@@ -230,5 +229,47 @@ describe('merging interests', () => {
     expect(mergeVerdict([], 'coffee', 'books')).toEqual({ ok: true, pair: ['books', 'coffee'] })
     expect(mergeVerdict([], 'books', 'books')).toMatchObject({ ok: false })
     expect(mergeVerdict(['books', 'coffee'], 'art', 'music')).toMatchObject({ ok: false, reason: expect.stringContaining('Separate') })
+  })
+})
+
+describe('removing things', () => {
+  it('deletes a linked moment the way the database does, keeping the space and its chat', () => {
+    const before = spaceMessages(seed, 's-maya-nia').length
+    const after = run(seed, { type: 'deleteMoment', momentId: 'maya-gallery' })
+    expect(after.moments.some((moment) => moment.id === 'maya-gallery')).toBe(false)
+    expect(after.spaceNodes.some((node) => node.momentId === 'maya-gallery')).toBe(false)
+    expect(after.spaceLinks.some((link) => link.a === 'maya-gallery' || link.b === 'maya-gallery')).toBe(false)
+    expect(after.connections.some((item) => item.fromMomentId === 'maya-gallery' || item.toMomentId === 'maya-gallery')).toBe(false)
+    expect(pairSpace(after, 'maya', 'nia')).toBeDefined()
+    expect(spaceMessages(after, 's-maya-nia')).toHaveLength(before)
+  })
+
+  it('lists what deleting a moment will change, so the confirm can say so', () => {
+    expect(momentDeleteEffects(seed, 'maya', 'maya-gallery')).toMatchObject({ spaces: [{ spaceId: 's-maya-nia', kind: 'pair', name: 'Nia' }], pending: [] })
+    const sent = run(seed, { type: 'sendConnection', connection: request })
+    expect(momentDeleteEffects(sent, 'maya', 'maya-reading').pending).toEqual(['Hana', 'Alex'])
+    expect(momentDeleteEffects(seed, 'maya', 'maya-sunday')).toMatchObject({ spaces: [], pending: [] })
+  })
+
+  it('ends a one-to-one connection for both people, so they can connect again later', () => {
+    const ended = run(seed, { type: 'endConnection', spaceId: 's-maya-nia', userId: 'maya' })
+    expect(ended.spaces.some((space) => space.id === 's-maya-nia')).toBe(false)
+    expect(spaceMessages(ended, 's-maya-nia')).toHaveLength(0)
+    expect(ended.spaceNodes.some((node) => node.spaceId === 's-maya-nia')).toBe(false)
+    expect(ended.plans.some((plan) => plan.spaceId === 's-maya-nia')).toBe(false)
+    expect(relationship(ended, 'maya', 'nia').kind).toBe('none')
+    expect(ended.connections.every((item) => item.spaceId !== 's-maya-nia')).toBe(true)
+    // Only members can end it, and only one-to-one spaces: groups have Leave group.
+    expect(run(seed, { type: 'endConnection', spaceId: 's-maya-nia', userId: 'alex' })).toBe(seed)
+    expect(run(seed, { type: 'endConnection', spaceId: 'g-bookcircle', userId: 'priya' })).toBe(seed)
+  })
+
+  it('deletes only your own, non-system messages', () => {
+    const mine = spaceMessages(seed, 's-maya-nia').find((message) => message.authorId === 'maya' && !message.system)!
+    const theirs = spaceMessages(seed, 's-maya-nia').find((message) => message.authorId === 'nia' && !message.system)!
+    const system = spaceMessages(seed, 's-maya-nia').find((message) => message.system)!
+    expect(run(seed, { type: 'deleteMessage', messageId: mine.id, userId: 'maya' }).messages.some((message) => message.id === mine.id)).toBe(false)
+    expect(run(seed, { type: 'deleteMessage', messageId: theirs.id, userId: 'maya' })).toBe(seed)
+    expect(run(seed, { type: 'deleteMessage', messageId: system.id, userId: system.authorId })).toBe(seed)
   })
 })

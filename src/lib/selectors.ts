@@ -51,13 +51,29 @@ export function savedMoments(db: Db, userId: Id): Moment[] {
     .reverse()
 }
 
-/** A moment stays while a connection or a shared space depends on it. The reducer enforces the same rule. */
-export function canDeleteMoment(db: Db, momentId: Id): boolean {
-  const inSpace = db.spaceNodes.some((node) => node.momentId === momentId)
-  const inConnection = db.connections.some(
-    (item) => item.status !== 'cancelled' && item.status !== 'declined' && (item.fromMomentId === momentId || item.toMomentId === momentId),
-  )
-  return !inSpace && !inConnection
+/** What deleting one of your moments also changes, so the confirm can say it before anything happens. */
+export interface MomentDeleteEffects {
+  /** Shared spaces it is pinned or linked in (the space and its chat stay; the photo leaves). */
+  spaces: { spaceId: Id; kind: Space['kind']; name: string }[]
+  /** People whose pending request with this moment is withdrawn. */
+  pending: string[]
+}
+
+export function momentDeleteEffects(db: Db, meId: Id, momentId: Id): MomentDeleteEffects {
+  const spaceIds = new Set([
+    ...db.spaceNodes.filter((node) => node.momentId === momentId).map((node) => node.spaceId),
+    ...db.spaceLinks.filter((link) => link.a === momentId || link.b === momentId).map((link) => link.spaceId),
+  ])
+  const spaces = db.spaces.filter((space) => spaceIds.has(space.id) && space.memberIds.includes(meId)).map((space) => ({
+    spaceId: space.id,
+    kind: space.kind,
+    // A one-to-one space is named by the other person; a group by its own name.
+    name: space.kind === 'group' ? space.name : (getProfile(db, space.memberIds.find((id) => id !== meId) ?? '')?.name ?? 'someone'),
+  }))
+  const pending = db.connections
+    .filter((item) => item.status === 'pending' && (item.fromMomentId === momentId || item.toMomentId === momentId))
+    .map((item) => getProfile(db, item.fromUserId === meId ? item.toUserId : item.fromUserId)?.name ?? 'someone')
+  return { spaces, pending }
 }
 
 export const isSaved = (db: Db, userId: Id, momentId: Id): boolean =>

@@ -126,7 +126,7 @@ function StopRow({ space, stop, index, count, locked, onMove }: StopRowProps) {
               <EditableText value={stop.title} label="Activity" className="font-semibold" onCommit={(title) => update({ title })} />
               <EditableText value={stop.place} label="Place" placeholder="Add a place" allowEmpty className="text-base text-ink-muted" onCommit={(place) => update({ place })} />
             </div>
-            <IconButton icon={X} label={`Remove ${stop.title}`} tone="plain" onClick={() => changePlan(space, { type: 'removeStop', stopId: stop.id }) && toast.info('Stop removed')} />
+            <IconButton icon={X} label={`Remove ${stop.title}`} tone="plain" onClick={() => changePlan(space, { type: 'removeStop', stopId: stop.id }) && toast.info('Stop removed', { label: 'Undo', run: () => changePlan(space, { type: 'addStop', stop }) })} />
           </>
         )}
       </div>

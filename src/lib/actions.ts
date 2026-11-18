@@ -1,6 +1,5 @@
 import type { Connection, Db, Id, InterestRecord, Message, Moment, Plan, PlanStop, Profile, Rsvp, Space, SpaceLink, SpaceNode } from '../data/types'
 import { formatInterests, sharedInterests } from './interests'
-import { canDeleteMoment } from './selectors'
 import { fromMinutes, LAST_SLOT, toMinutes } from './time'
 
 /**
@@ -12,6 +11,8 @@ export type Action =
   | { type: 'toggleSave'; userId: Id; momentId: Id }
   | { type: 'postMoment'; moment: Moment }
   | { type: 'deleteMoment'; momentId: Id }
+  | { type: 'endConnection'; spaceId: Id; userId: Id }
+  | { type: 'deleteMessage'; messageId: Id; userId: Id }
   | { type: 'createInterest'; interest: InterestRecord }
   | { type: 'createProfile'; profile: Profile }
   | { type: 'updateProfile'; userId: Id; patch: Partial<Pick<Profile, 'name' | 'avatar' | 'bio' | 'neighborhood' | 'interestIds'>> }
@@ -171,14 +172,39 @@ function acceptConnection(db: Db, connection: Connection, spaceId: Id, at: numbe
   }
 }
 
+/**
+ * Deleting a moment always works. Like the database, it takes the moment out of every space and
+ * drops requests made with it; messages and plan stops that showed it keep their text.
+ */
 function deleteMoment(db: Db, momentId: Id): Db {
-  if (!canDeleteMoment(db, momentId)) return db
+  if (!db.moments.some((moment) => moment.id === momentId)) return db
   return {
     ...db,
     moments: db.moments.filter((moment) => moment.id !== momentId),
     saves: db.saves.filter((save) => save.momentId !== momentId),
+    spaceNodes: db.spaceNodes.filter((node) => node.momentId !== momentId),
+    spaceLinks: db.spaceLinks.filter((link) => link.a !== momentId && link.b !== momentId),
+    connections: db.connections.filter((item) => item.fromMomentId !== momentId && item.toMomentId !== momentId),
     messages: db.messages.map((message) => (message.momentId === momentId ? { ...message, momentId: null } : message)),
     planStops: db.planStops.map((stop) => (stop.momentId === momentId ? { ...stop, momentId: null } : stop)),
+  }
+}
+
+/** Ending a one-to-one connection closes its space for both people, with everything in it. */
+function endConnection(db: Db, spaceId: Id, userId: Id): Db {
+  const space = db.spaces.find((item) => item.id === spaceId)
+  if (!space || space.kind !== 'pair' || !space.memberIds.includes(userId)) return db
+  const planIds = new Set(db.plans.filter((plan) => plan.spaceId === spaceId).map((plan) => plan.id))
+  return {
+    ...db,
+    spaces: db.spaces.filter((item) => item.id !== spaceId),
+    spaceNodes: db.spaceNodes.filter((node) => node.spaceId !== spaceId),
+    spaceLinks: db.spaceLinks.filter((link) => link.spaceId !== spaceId),
+    messages: db.messages.filter((message) => message.spaceId !== spaceId),
+    plans: db.plans.filter((plan) => plan.spaceId !== spaceId),
+    planStops: db.planStops.filter((stop) => !planIds.has(stop.planId)),
+    readMarkers: db.readMarkers.filter((marker) => marker.spaceId !== spaceId),
+    connections: db.connections.map((item) => (item.spaceId === spaceId ? { ...item, spaceId: null } : item)),
   }
 }
 
@@ -200,6 +226,15 @@ export function reduce(db: Db, action: Action): Db {
 
     case 'deleteMoment':
       return deleteMoment(db, action.momentId)
+
+    case 'endConnection':
+      return endConnection(db, action.spaceId, action.userId)
+
+    case 'deleteMessage': {
+      const message = db.messages.find((item) => item.id === action.messageId)
+      if (!message || message.system || message.authorId !== action.userId) return db
+      return { ...db, messages: db.messages.filter((item) => item.id !== message.id) }
+    }
 
     case 'createInterest': {
       // Same name, same id: if someone already started it, it is simply used.

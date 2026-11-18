@@ -134,6 +134,18 @@ Follow-up (same branch): text inside map nodes and on lines now meets 14px on la
 
 Review: unit 146 passed, e2e 157 passed (8 skipped), tsc + lint clean. Walked the full path at 390×844 and checked 1440×900. Note: "Step 1" never shows for the demo person (already connected), only for real new accounts.
 
+## Undo and delete (branch `feat/undo-delete`)
+
+- [x] Delete a moment any time; confirm lists spaces it leaves and requests withdrawn (`delete_moment` server function)
+- [x] End a one-to-one connection (`end_connection`), space closes for both, can reconnect
+- [x] Delete your own message (new permission rule)
+- [x] Undo for Unlink and Remove stop
+- [x] Delete account, live only, typed DELETE (`delete_my_account` + photo cleanup)
+- [x] Applied migrations `20261119000000_undo_delete.sql` and `20261119100000_list_own_photos.sql` to production
+- [x] Live check (2 throwaway accounts): delete account removes the login, data, avatar and moment photos; other users' photos untouched. First run found photos left behind (storage had no list rule); fixed and re-verified
+
+Review: unit + DB rules 154 passed, e2e 167 passed (8 skipped), tsc/lint/build clean. Visual check at 390×844.
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

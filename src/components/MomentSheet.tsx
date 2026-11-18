@@ -1,10 +1,9 @@
+import { DeleteMoment } from './DeleteMoment'
 import { MomentConnections } from './MomentConnections'
 import { Bookmark, CalendarDays, MapPin, Network } from 'lucide-react'
 import { Link } from 'react-router'
 import { momentGraphHref, useMomentSheet } from '../features/explore/useExplore'
-import { actConfirmed } from '../lib/act'
-import { cleanupMomentPhoto } from '../lib/upload'
-import { canDeleteMoment, discoverMoments, getMoment, getProfile, isSaved } from '../lib/selectors'
+import { discoverMoments, getMoment, getProfile, isSaved } from '../lib/selectors'
 import { overlapScore } from '../lib/score'
 import { useDb, useMe } from '../lib/store'
 import { formatDate } from '../lib/time'
@@ -16,7 +15,6 @@ import { Button, buttonClass } from './ui/Button'
 import { InterestTag } from './ui/Chip'
 import { Photo } from './ui/Photo'
 import { Sheet } from './ui/Sheet'
-import { toast } from './ui/Toast'
 
 const RELATED_COUNT = 3
 
@@ -44,14 +42,6 @@ export function MomentSheet() {
     .sort((a, b) => overlapScore(b.interestIds, moment.interestIds) - overlapScore(a.interestIds, moment.interestIds))
     .slice(0, RELATED_COUNT)
 
-  // The reducer refuses to delete a moment that a connection or shared space depends on; the button says so up front.
-  const inUse = !canDeleteMoment(db, moment.id)
-  const remove = async () => {
-    if (inUse || !await actConfirmed({ type: 'deleteMoment', momentId: moment.id })) return
-    sheet.close()
-    toast.info('Moment deleted')
-    void cleanupMomentPhoto(moment.photo)
-  }
 
   return (
     <Sheet
@@ -134,10 +124,7 @@ export function MomentSheet() {
 
         {mine && (
           <div className="border-t border-line pt-4">
-            <Button variant="danger" size="sm" disabled={inUse} onClick={() => void remove()}>
-              Delete this moment
-            </Button>
-            {inUse && <p className="mt-2 text-sm text-ink-muted">This moment is part of a connection or shared space, so it stays.</p>}
+            <DeleteMoment moment={moment} onDeleted={sheet.close} />
           </div>
         )}
       </div>

@@ -20,6 +20,8 @@ test('the checklist starts at picking an interest and advances as you go', async
     localStorage.clear()
   })
   await page.goto('/')
+  // The demo data is written once its code has loaded: wait for the app before editing it.
+  await page.locator('main#main').waitFor({ state: 'visible' })
   await page.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('moment.db') ?? '{}')
     const gone = new Set(db.spaces.filter((space: { memberIds: string[] }) => space.memberIds.includes('maya')).map((space: { id: string }) => space.id))

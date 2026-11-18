@@ -23,7 +23,7 @@ export async function drag(page: Page, from: Locator, to: Locator): Promise<void
   await page.mouse.up()
 }
 
-export async function storedCount(page: Page, table: 'connections' | 'spaceLinks' | 'planStops' | 'moments'): Promise<number> {
+export async function storedCount(page: Page, table: 'connections' | 'spaceLinks' | 'planStops' | 'moments' | 'messages' | 'spaces'): Promise<number> {
   // Demo data now loads in its own chunk; navigation can finish before the store is installed.
   await page.locator('main#main').waitFor({ state: 'visible' })
   return page.evaluate((name) => JSON.parse(localStorage.getItem('moment.db') ?? '{}')[name]?.length ?? 0, table)

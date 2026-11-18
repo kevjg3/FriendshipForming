@@ -6,6 +6,7 @@ import { EMPTY_DB, getDb, getStatus, getUserId, installBackend, newId, receive, 
 import { toast } from '../../components/ui/Toast'
 import { describeError, describeLoadError, supabase } from './client'
 import { conflictNotice, isOutOfDate, SaveConflict } from './conflicts'
+import { removeAllMyPhotos } from './photos'
 import { liveTransport } from './presence'
 import { dbToRows, diffRows, KEYS, rowsToDb, TABLES, type Row, type Rows, type Table } from './rows'
 import { WriteQueue } from './writeQueue'
@@ -125,6 +126,18 @@ async function write(prev: Db, next: Db, action: Action, requestId: string): Pro
     if (error) throw error
     return
   }
+  // Deleting a moment or ending a connection also removes rows that belong to the other person,
+  // so the server does it in one step (the table rules would refuse those rows from here).
+  if (action.type === 'deleteMoment') {
+    const { error } = await supabase().rpc('delete_moment', { p_moment: action.momentId, p_request: requestId })
+    if (error) throw error
+    return
+  }
+  if (action.type === 'endConnection') {
+    const { error } = await supabase().rpc('end_connection', { p_space: action.spaceId, p_request: requestId })
+    if (error) throw error
+    return
+  }
   if (action.type === 'respondConnection' && action.accept) {
     // Accepting creates rows that belong to both people, so the server does it in one step.
     const space = next.spaces.find((item) => item.id === action.spaceId)
@@ -181,7 +194,7 @@ const backend: Backend = {
     const touched = new Set(diffRows(dbToRows(prev), dbToRows(next)).map((op) => op.table))
     if (prev.plans !== next.plans) touched.add('plans')
     if (['createGroup', 'respondInvite', 'respondJoin', 'leaveGroup', 'removeMember', 'proposePlan', 'reopenPlan', 'cancelPlan', 'archivePlan', 'setRsvp', 'updatePlan', 'updateStop', 'addStop', 'removeStop', 'reorderStops'].includes(action.type)) touched.add('messages')
-    scheduleReload(RELOAD_DEBOUNCE_MS, action.type === 'deleteMoment' ? TABLES : [...touched])
+    scheduleReload(RELOAD_DEBOUNCE_MS, action.type === 'deleteMoment' || action.type === 'endConnection' ? TABLES : [...touched])
     return queue.enqueue(async () => {
       if (actor !== getUserId()) throw new Error('Your account changed. Discard these changes and try again.')
       try { await write(prev, next, action, requestId) }
@@ -385,4 +398,23 @@ export async function completePasswordRecovery(password: string): Promise<string
 
 export async function signOut(): Promise<void> {
   await supabase().auth.signOut()
+}
+
+/**
+ * Delete the signed-in account for good. Photos go first (storage is not reached by the database's
+ * cascades); a photo that cannot be removed does not stop the account from being deleted.
+ * Returns a message for the person if the account itself could not be deleted.
+ */
+export async function deleteAccount(): Promise<string | null> {
+  await waitForSaves()
+  const db = getDb()
+  const me = getUserId()
+  const known = [...db.moments.filter((moment) => moment.ownerId === me).map((moment) => moment.photo), db.profiles.find((profile) => profile.id === me)?.avatar ?? '']
+  const leftover = await removeAllMyPhotos(known)
+  const { error } = await supabase().rpc('delete_my_account')
+  if (error) return describeError(error)
+  if (leftover > 0) toast.info('Your account is deleted. A few photos could not be removed yet; they are no longer linked to you.')
+  // The login no longer exists on the server, so only this browser's session needs clearing.
+  await supabase().auth.signOut({ scope: 'local' })
+  return null
 }
