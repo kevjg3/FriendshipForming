@@ -407,10 +407,14 @@ export async function signOut(): Promise<void> {
  */
 export async function deleteAccount(): Promise<string | null> {
   await waitForSaves()
-  const leftover = await removeAllMyPhotos()
+  const db = getDb()
+  const me = getUserId()
+  const known = [...db.moments.filter((moment) => moment.ownerId === me).map((moment) => moment.photo), db.profiles.find((profile) => profile.id === me)?.avatar ?? '']
+  const leftover = await removeAllMyPhotos(known)
   const { error } = await supabase().rpc('delete_my_account')
   if (error) return describeError(error)
   if (leftover > 0) toast.info('Your account is deleted. A few photos could not be removed yet; they are no longer linked to you.')
-  await signOut()
+  // The login no longer exists on the server, so only this browser's session needs clearing.
+  await supabase().auth.signOut({ scope: 'local' })
   return null
 }
