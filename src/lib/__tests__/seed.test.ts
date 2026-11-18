@@ -34,6 +34,7 @@ describe('seed data', () => {
 
   it('starts Maya with one friend, one request and one group invite', () => {
     expect(friendIds(db, 'maya')).toEqual(['nia'])
+    expect(pairSpace(db, 'maya', 'maya')).toBeUndefined()
     expect(incomingRequests(db, 'maya').map((request) => request.fromUserId)).toEqual(['hana'])
     expect(groupInvites(db, 'maya').map((space) => space.id)).toEqual(['g-bookcircle'])
     expect(inboxCount(db, 'maya')).toBe(2)
