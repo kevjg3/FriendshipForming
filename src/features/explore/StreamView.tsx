@@ -1,5 +1,5 @@
 import { NoMomentsState } from '../../components/NoMomentsState'
-import { Bookmark, ChevronDown, ChevronUp, MapPin, Network } from 'lucide-react'
+import { Bookmark, ChevronDown, ChevronUp, MapPin, Network, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toggleSave } from '../../components/MomentCard'
@@ -9,7 +9,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { buttonClass, IconButton } from '../../components/ui/Button'
 import type { Moment } from '../../data/types'
 import { photoUrl } from '../../lib/photo'
-import { discoverMoments, getProfile, isSaved, relationship } from '../../lib/selectors'
+import { discoverMoments, getProfile, isSaved } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { momentGraphHref, useExplore, useMomentSheet } from './useExplore'
 
@@ -72,7 +72,7 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
 }
 
 /**
- * One moment at a time from people you have not met yet, best match first. Swipe on a phone;
+ * One discoverable moment at a time, best match first. Swipe on a phone;
  * use the arrow keys or the buttons on a laptop.
  */
 export function StreamView() {
@@ -82,7 +82,7 @@ export function StreamView() {
   const scroller = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
 
-  const moments = discoverMoments(db, me, explore.interests).filter((moment) => relationship(db, me.id, moment.ownerId).kind !== 'friends')
+  const moments = discoverMoments(db, me, explore.interests)
   const filterKey = explore.interests.join(',')
 
   useEffect(() => {
@@ -100,7 +100,7 @@ export function StreamView() {
   if (moments.length === 0) {
     return (
       <div className="flex h-full items-center p-4">
-        <NoMomentsState interests={explore.interests} subject="new people" onClear={() => explore.set({ interests: [] })} />
+        <NoMomentsState interests={explore.interests} onClear={() => explore.set({ interests: [] })} />
       </div>
     )
   }
@@ -111,7 +111,7 @@ export function StreamView() {
         ref={scroller}
         tabIndex={0}
         role="region"
-        aria-label="Stream of moments from new people. Use the up and down arrow keys to move."
+        aria-label="Stream of moments. Use the up and down arrow keys to move."
         className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-lavender-ink focus-visible:ring-inset"
         onScroll={(event) => setIndex(Math.round(event.currentTarget.scrollTop / Math.max(1, event.currentTarget.clientHeight)))}
         onKeyDown={(event) => {
@@ -132,6 +132,14 @@ export function StreamView() {
       <p className="pointer-events-none absolute top-3 right-3 rounded-full bg-surface px-3 py-1 text-sm font-semibold tabular-nums shadow-soft md:top-7 md:right-[calc(50%-270px)]" aria-live="polite">
         {Math.min(index + 1, moments.length)} of {moments.length}
       </p>
+      {moments.length > 1 && index >= moments.length - 1 && (
+        <button type="button" className={`${buttonClass({ variant: 'secondary', size: 'sm' })} absolute top-3 left-3 md:top-7 md:left-[calc(50%-208px)]`} onClick={() => {
+          scroller.current?.scrollTo({ top: 0, behavior: 'instant' })
+          scroller.current?.focus({ preventScroll: true })
+        }}>
+          <RotateCcw size={16} aria-hidden /> Back to first moment
+        </button>
+      )}
       <div className="absolute top-1/2 right-[calc(50%-290px)] hidden -translate-y-1/2 flex-col gap-2 md:flex">
         <IconButton icon={ChevronUp} label="Previous moment" disabled={index === 0} onClick={() => go(-1)} />
         <IconButton icon={ChevronDown} label="Next moment" disabled={index >= moments.length - 1} onClick={() => go(1)} />
