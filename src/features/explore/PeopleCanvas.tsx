@@ -28,6 +28,9 @@ import { useDb, useMe } from '../../lib/store'
 import { GroupSheet } from './GroupSheet'
 import { useExplore, useMomentSheet } from './useExplore'
 
+/* Lines this map draws, for the map key. */
+const LEGEND = ['accepted', 'pending', 'suggested', 'friend', 'member'] as const
+
 const ME = 'me'
 const MORE = 'more'
 const CENTER: Point = { x: 0, y: 0 }
@@ -177,7 +180,7 @@ export function PeopleCanvas() {
         data: {
           name: group.name, count: group.memberIds.length, member: group.memberIds.includes(me.id),
           avatars: group.memberIds.map((id) => getProfile(db, id)?.avatar).filter((avatar): avatar is string => Boolean(avatar)),
-          active: selectedId === group.id, dim: dim(group.id),
+          active: selectedId === group.id, dim: dim(group.id), labelAbove: at(group.id).y < 0,
         },
       })),
     ]
@@ -367,6 +370,7 @@ export function PeopleCanvas() {
   return (
     <>
       <Canvas
+        legend={LEGEND}
         label="People near you. You are in the middle; people are placed by how much they share with you, and groups sit beside their members. Select a person or group for details."
         nodes={nodes}
         edges={edges}

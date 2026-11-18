@@ -1,6 +1,6 @@
 import { MessageCircle } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import type { Db, Id, Moment, Space } from '../../data/types'
@@ -19,10 +19,10 @@ export interface ConnectedState {
  * together into a pair, then the words and buttons arrive. Tune the feel here.
  */
 const TIMING = {
-  arrive: 0.35, // the sky fades in and the photos settle
-  ignite: 0.75, // the starlight line draws from yours to theirs
-  join: 0.6, // the photos slide together and square off into a pair
-  words: 0.4, // the headline and buttons fade up
+  arrive: 0.25, // the sky fades in and the photos settle
+  ignite: 0.45, // the starlight line draws from yours to theirs
+  join: 0.4, // the photos slide together and square off into a pair
+  words: 0.3, // the headline and buttons fade up (all in by ~1.4s)
 }
 const EASE = [0.2, 0.8, 0.2, 1] as const
 
@@ -67,6 +67,14 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
   // Captured once: the router state is cleared straight away so a refresh or Back does not replay it.
   const [pair] = useState(() => (connectionId ? pairFor(db, connectionId, space.id, me.id) : null))
   const [open, setOpen] = useState(pair !== null)
+  // A tap during the animation jumps to the end; once everything is in, a tap outside closes.
+  const [skipped, setSkipped] = useState(false)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (!open || settled) return
+    const timer = window.setTimeout(() => setSettled(true), (TIMING.arrive + TIMING.ignite + TIMING.join + TIMING.words) * 1000)
+    return () => window.clearTimeout(timer)
+  }, [open, settled])
 
   useEffect(() => {
     if (connectionId) navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
@@ -86,8 +94,9 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
   const ignite = TIMING.arrive
   const join = ignite + TIMING.ignite
   const words = join + TIMING.join
-  // With reduced motion everything is simply in its final place.
-  const at = (delay: number, duration: number) => (still ? { duration: 0 } : { delay, duration, ease: EASE })
+  // With reduced motion (or once skipped) everything is simply in its final place.
+  const instant = still || skipped
+  const at = (delay: number, duration: number) => (instant ? { duration: 0 } : { delay, duration, ease: EASE })
   const close = () => setOpen(false)
 
   return (
@@ -107,28 +116,35 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: at(0, TIMING.arrive) }}
           exit={{ opacity: 0, transition: { duration: still ? 0 : 0.3 } }}
-          onClick={(event) => event.target === event.currentTarget && close()}
+          onClick={(event) => {
+            if (!settled && !instant) {
+              setSkipped(true)
+              setSettled(true)
+            } else if (event.target === event.currentTarget) close()
+          }}
         >
+          {/* Re-mounted when skipped, so every part starts from its final state. */}
+          <Fragment key={skipped ? 'skipped' : 'playing'}>
           {/* The two moments, apart at first with the waiting line between them. */}
           <div className="relative h-[var(--w)] w-full max-w-lg" aria-hidden>
             <motion.span
               className="absolute top-1/2 left-1/2 h-[3px] w-[calc(var(--w)*1.8)] -translate-x-1/2 -translate-y-1/2 bg-[repeating-linear-gradient(90deg,var(--color-lavender)_0_9px,transparent_9px_17px)]"
-              initial={{ opacity: still ? 0 : 1 }}
+              initial={{ opacity: instant ? 0 : 1 }}
               animate={{ opacity: 0 }}
               transition={at(join, TIMING.join * 0.5)}
             />
             <motion.span
               className="absolute top-1/2 left-1/2 h-1 w-[calc(var(--w)*1.8)] origin-left -translate-y-1/2 rounded-full bg-star shadow-[0_0_14px_var(--color-star)]"
               style={{ x: '-50%' }}
-              initial={{ scaleX: still ? 1 : 0, opacity: 1 }}
-              animate={{ scaleX: 1, opacity: still ? 0 : [1, 1, 0] }}
-              transition={still ? { duration: 0 } : { scaleX: at(ignite, TIMING.ignite), opacity: { delay: join, duration: TIMING.join, times: [0, 0.6, 1] } }}
+              initial={{ scaleX: instant ? 1 : 0, opacity: 1 }}
+              animate={{ scaleX: 1, opacity: instant ? 0 : [1, 1, 0] }}
+              transition={instant ? { duration: 0 } : { scaleX: at(ignite, TIMING.ignite), opacity: { delay: join, duration: TIMING.join, times: [0, 0.6, 1] } }}
             />
             <motion.span
               className="absolute top-1/2 left-1/2 size-[calc(var(--w)*1.4)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,var(--color-star)_0%,transparent_65%)]"
               initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: still ? 0.35 : [0, 0.9, 0.35], scale: 1 }}
-              transition={still ? { duration: 0 } : { delay: join + TIMING.join * 0.6, duration: 0.7, ease: EASE }}
+              animate={{ opacity: instant ? 0.35 : [0, 0.9, 0.35], scale: 1 }}
+              transition={instant ? { duration: 0 } : { delay: join + TIMING.join * 0.6, duration: 0.7, ease: EASE }}
             />
             {(['mine', 'theirs'] as const).map((side) => {
               const moment = pair[side]
@@ -140,10 +156,10 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
                   alt=""
                   draggable={false}
                   className="absolute top-0 left-1/2 -ml-[calc(var(--w)/2)] size-[var(--w)] border-[3px] border-white object-cover shadow-lift"
-                  initial={{ x: `${sign * 90}%`, borderRadius: '50%', scale: still ? 1 : 0.85, opacity: still ? 1 : 0 }}
+                  initial={{ x: `${sign * 90}%`, borderRadius: '50%', scale: instant ? 1 : 0.85, opacity: instant ? 1 : 0 }}
                   animate={{ x: `${sign * 53}%`, borderRadius: '22%', scale: 1, opacity: 1 }}
                   transition={
-                    still
+                    instant
                       ? { duration: 0 }
                       : { x: at(join, TIMING.join), borderRadius: at(join, TIMING.join), scale: at(0, TIMING.arrive), opacity: at(0, TIMING.arrive) }
                   }
@@ -152,7 +168,7 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
             })}
           </div>
 
-          <motion.div className="mt-10 max-w-md" initial={{ opacity: 0, y: still ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={at(words, TIMING.words)}>
+          <motion.div className="mt-10 max-w-md" initial={{ opacity: 0, y: instant ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={at(words, TIMING.words)}>
             <h2 id="connected-title" className="font-display text-4xl leading-tight md:text-5xl">
               You and {pair.name} are connected
             </h2>
@@ -182,6 +198,7 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
               </Button>
             </div>
           </motion.div>
+          </Fragment>
         </motion.div>
       )}
     </AnimatePresence>

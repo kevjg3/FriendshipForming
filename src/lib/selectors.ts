@@ -171,6 +171,25 @@ export function planIsSet(plan: Plan, space: Space): boolean {
   return plan.status === 'proposed' && space.memberIds.length > 1 && space.memberIds.every((memberId) => plan.rsvps[memberId] === 'going')
 }
 
+/** Who one of your moments has been linked with, across your shared spaces. */
+export function linkedWith(db: Db, momentId: Id, meId: Id): string | null {
+  const names = new Set<string>()
+  for (const item of db.spaceLinks) {
+    if (item.a !== momentId && item.b !== momentId) continue
+    const other = getMoment(db, item.a === momentId ? item.b : item.a)
+    if (other && other.ownerId !== meId) names.add(getProfile(db, other.ownerId)?.name ?? 'someone')
+  }
+  return names.size > 0 ? `Linked with ${[...names].join(', ')}` : null
+}
+
+/**
+ * A plan that is out for answers (or cancelled) is read-only. Editing it would quietly clear
+ * everyone's answers, so changes start with an explicit "Suggest a change" / "Edit the plan".
+ */
+export function planIsLocked(plan: Plan): boolean {
+  return plan.status !== 'draft'
+}
+
 /** Moments a member could bring into a space: their own posts and saves that are not already in it. */
 export function addableMoments(db: Db, space: Space, userId: Id): Moment[] {
   const inSpace = new Set(db.spaceNodes.filter((node) => node.spaceId === space.id).map((node) => node.momentId))

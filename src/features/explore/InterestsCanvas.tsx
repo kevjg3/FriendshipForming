@@ -21,6 +21,9 @@ import { interestBrowser } from '../../app/ui'
 import { useDb, useMe } from '../../lib/store'
 import { useExplore } from './useExplore'
 
+/* Lines this map draws, for the map key. */
+const LEGEND = ['overlap', 'tree'] as const
+
 /*
  * Interests sit on a ring (an ellipse shaped to the screen). Nothing sits in the middle, so no line runs
  * behind a circle. Starter interests keep a fixed order that puts the pairs that overlap most side by
@@ -290,6 +293,7 @@ export function InterestsCanvas() {
   return (
     <>
       <Canvas
+        legend={LEGEND}
         label="Interest constellation. Each circle is an interest; drag one onto another to combine them, or use the filter chips above."
         nodes={nodes}
         edges={edges}

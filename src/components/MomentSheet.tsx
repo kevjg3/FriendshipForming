@@ -64,7 +64,7 @@ export function MomentSheet() {
               <cta.icon size={18} aria-hidden /> {cta.label === 'Connect moment' ? 'Connect a moment' : cta.label}
             </Link>
           ) : (
-            <Link to="/moments" className={`${buttonClass({ variant: 'secondary' })} flex-1`}>
+            <Link to="/profile" className={`${buttonClass({ variant: 'secondary' })} flex-1`}>
               Your moments
             </Link>
           )}

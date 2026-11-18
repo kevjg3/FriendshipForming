@@ -5,7 +5,7 @@ import type { Action } from '../../lib/actions'
 import { act } from '../../lib/act'
 import { nextStopTime } from '../../lib/actions'
 import { rootsOf } from '../../lib/interests'
-import { getProfile, planFor, stopsFor } from '../../lib/selectors'
+import { getProfile, planFor, planIsLocked, stopsFor } from '../../lib/selectors'
 import { getDb, getMode, getUserId, newId } from '../../lib/store'
 import { fallbackActivity } from '../../lib/suggest'
 import { nextSaturday } from '../../lib/time'
@@ -30,6 +30,30 @@ export function changePlan(space: Space, action: Action): boolean {
     announce(space, `${name} changed “${before.title}”, so it is a draft again and needs everyone's answer`)
   }
   return true
+}
+
+/**
+ * Reopen a proposed plan for editing, telling the chat why. The one way to unlock a plan: answers
+ * are cleared only when someone has chosen to change it.
+ */
+export function reopenForChanges(space: Space, plan: Plan): boolean {
+  if (!act({ type: 'reopenPlan', planId: plan.id })) return false
+  const name = getProfile(getDb(), getUserId())?.name ?? 'Someone'
+  announce(space, `${name} reopened “${plan.title}” to make changes`)
+  return true
+}
+
+/** The space's plan when it can take new stops; otherwise explains why not and offers to reopen it. */
+function editablePlan(space: Space): Plan | undefined {
+  const plan = ensurePlan(space)
+  if (!plan || !planIsLocked(plan)) return plan
+  const cancelled = plan.status === 'cancelled'
+  const label = cancelled ? 'Reschedule' : plan.proposedBy === getUserId() ? 'Edit the plan' : 'Suggest a change'
+  toast.info(cancelled ? 'This plan was cancelled' : 'This plan is waiting on answers', {
+    label,
+    run: () => { reopenForChanges(space, plan) },
+  })
+  return undefined
 }
 
 const TITLE_WORD: Record<string, string> = {
@@ -59,7 +83,7 @@ export function ensurePlan(space: Space): Plan | undefined {
 
 /** Turn a moment in the space into a stop on the plan. Returns true if a stop was added. */
 export function addMomentToPlan(space: Space, moment: Moment): boolean {
-  const plan = ensurePlan(space)
+  const plan = editablePlan(space)
   if (!plan) return false
   const stops = stopsFor(getDb(), plan.id)
   if (stops.some((stop) => stop.momentId === moment.id)) {
@@ -76,7 +100,7 @@ export function addMomentToPlan(space: Space, moment: Moment): boolean {
 }
 
 export function addTemplateToPlan(space: Space, template: PlanTemplate): boolean {
-  const plan = ensurePlan(space)
+  const plan = editablePlan(space)
   if (!plan) return false
   const stops = stopsFor(getDb(), plan.id)
   return changePlan(space, {
@@ -86,7 +110,7 @@ export function addTemplateToPlan(space: Space, template: PlanTemplate): boolean
 }
 
 export function addBlankStop(space: Space): Id | null {
-  const plan = ensurePlan(space)
+  const plan = editablePlan(space)
   if (!plan) return null
   const stops = stopsFor(getDb(), plan.id)
   const id = newId('stop')

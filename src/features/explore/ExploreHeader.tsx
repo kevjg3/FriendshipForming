@@ -1,5 +1,5 @@
 import { Clapperboard, Heart, LayoutGrid, Network, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { demoMenu } from '../../app/ui'
 import { Logo } from '../../app/Logo'
 import { Avatar } from '../../components/ui/Avatar'
@@ -38,6 +38,17 @@ export function ExploreHeader() {
   const demo = getMode() === 'demo'
   const guideKey = `moment.guide-dismissed.${me.id}`
   const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(guideKey) === 'yes' } catch { return false } })
+  const dismissGuide = () => {
+    setDismissed(true)
+    try { localStorage.setItem(guideKey, 'yes') } catch { /* Guide may show again next time. */ }
+  }
+  // Picking an interest is the guide's first step: once someone has done it, the guide has done its job.
+  const pickedInterest = explore.interests.length > 0
+  useEffect(() => {
+    if (pickedInterest && !dismissed) dismissGuide()
+    // dismissGuide only writes state and storage; re-running for it would change nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedInterest, dismissed])
 
   return (
     <header className="shrink-0 bg-canvas pt-safe">
@@ -79,10 +90,7 @@ export function ExploreHeader() {
       </div>
       {!dismissed && explore.mode === 'constellation' && <div className="mx-4 mt-2 flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm text-ink-muted md:mx-6">
         <p className="flex-1"><strong className="text-ink">Start with something you love.</strong> Pick an interest, open a moment, then connect with one of yours.</p>
-        <button type="button" aria-label="Dismiss getting started guide" className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas" onClick={() => {
-          setDismissed(true)
-          try { localStorage.setItem(guideKey, 'yes') } catch { /* Guide may show again next time. */ }
-        }}><X size={18} aria-hidden /></button>
+        <button type="button" aria-label="Dismiss getting started guide" className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas" onClick={dismissGuide}><X size={18} aria-hidden /></button>
       </div>}
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-3 md:px-6" role="group" aria-label="Filter by interest">
         <button

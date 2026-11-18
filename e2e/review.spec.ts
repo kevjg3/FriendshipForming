@@ -142,7 +142,7 @@ test('a group member can leave from the Members menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Members', exact: true }).click()
   await page.getByRole('button', { name: 'Leave group', exact: true }).click()
   await page.getByRole('button', { name: 'Confirm leave group', exact: true }).click()
-  await expect(page).toHaveURL(/\/connections/)
+  await expect(page).toHaveURL(/\/chats/)
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('moment.db')!).spaces.find((space: {id: string}) => space.id === 'g-bookcircle').memberIds.includes('maya'))).toBe(false)
 })
 
@@ -154,9 +154,84 @@ test('an organiser removes a member and transfers the group before leaving', asy
   await page.getByRole('button', { name: 'Leave group', exact: true }).click()
   await page.getByLabel('Next organiser').selectOption('ruth')
   await page.getByRole('button', { name: 'Transfer and leave group', exact: true }).click()
-  await expect(page).toHaveURL(/\/connections/)
+  await expect(page).toHaveURL(/\/chats/)
   const group = await page.evaluate(() => JSON.parse(localStorage.getItem('moment.db')!).spaces.find((space: {id: string}) => space.id === 'g-bookcircle'))
   expect(group.ownerId).toBe('ruth')
   expect(group.memberIds).not.toContain('priya')
   expect(group.memberIds).not.toContain('ben')
+})
+
+test('a proposed plan stays as proposed until someone chooses to change it', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=plan')
+  await page.getByRole('button', { name: 'Propose plan', exact: true }).click()
+  await expect(page.getByText('Proposed to Nia')).toBeVisible()
+
+  // Nia answers. Nothing on the plan can be edited by accident while answers are being collected.
+  await page.goto('/space/s-maya-nia?tab=plan&as=nia')
+  await expect(page.getByText('Maya proposed this plan')).toBeVisible()
+  await page.getByRole('button', { name: "I'm in" }).click()
+  await expect(page.getByRole('combobox', { name: /Start time for/ })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Plan title' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add your own stop' })).toHaveCount(0)
+  await expect(page.getByText('5:30 PM – 6:30 PM · 1 hr')).toBeVisible()
+
+  // Choosing to change it is explicit: the plan reopens as a draft, and the chat says so.
+  await page.getByRole('button', { name: 'Suggest a change' }).click()
+  await expect(page.getByRole('combobox', { name: /Start time for/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Propose plan', exact: true })).toBeVisible()
+})
+
+test('requests and unread messages are counted separately in the navigation', async ({ page }) => {
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
+  await expect(nav.getByRole('link', { name: /Connections/ })).toContainText(/\d+ requests?/)
+  await expect(nav.getByRole('link', { name: /Chats/ })).toContainText(/\d+ unread messages?/)
+  await nav.getByRole('link', { name: /Connections/ }).click()
+  await expect(page.getByText('Your shared spaces')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Your chats' }).click()
+  await expect(page).toHaveURL(/\/chats/)
+})
+
+test('on a phone, a space with unread messages opens on the chat', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/space/s-maya-nia')
+  await expect(page.getByRole('tab', { name: /Chat/, selected: true })).toBeVisible()
+  await expect(page.getByPlaceholder('Write a message')).toBeVisible()
+})
+
+test('a map key explains what the lines mean', async ({ page }) => {
+  await page.goto('/?view=moments')
+  await page.getByRole('button', { name: 'Map key' }).click()
+  const key = page.getByRole('group', { name: 'Map key' })
+  await expect(key).toContainText('Request waiting for a reply')
+  await page.keyboard.press('Escape')
+  await expect(key).toBeHidden()
+})
+
+test('the getting-started guide steps aside once an interest is picked', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Start with something you love.')).toBeVisible()
+  await page.getByRole('button', { name: 'Books', exact: true }).click()
+  await expect(page.getByText('Start with something you love.')).toBeHidden()
+  await page.goto('/')
+  await expect(page.getByText('Start with something you love.')).toBeHidden()
+})
+
+test('buttons that do different things have different names for screen readers', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=plan')
+  await expect(page.getByRole('button', { name: 'Propose plan', exact: true })).toBeVisible()
+  const addNames = await page.getByRole('button', { name: /^Add .+ to the plan$/ }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+  expect(addNames.length).toBeGreaterThan(1)
+  expect(new Set(addNames).size).toBe(addNames.length)
+
+  await page.goto('/?view=moments')
+  const mine = await page.getByRole('button', { name: /^Your moment at / }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+  expect(new Set(mine).size).toBe(mine.length)
+})
+
+test('the old moments library link opens your profile, where those tabs now live', async ({ page }) => {
+  await page.goto('/moments')
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(page.getByRole('heading', { name: 'Maya' })).toBeVisible()
 })

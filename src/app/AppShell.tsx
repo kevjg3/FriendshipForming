@@ -1,4 +1,4 @@
-import { Bookmark, Compass, Plus, Users, type LucideIcon } from 'lucide-react'
+import { Compass, MessageCircle, Plus, Users, type LucideIcon } from 'lucide-react'
 import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { MomentSheet } from '../components/MomentSheet'
@@ -23,7 +23,7 @@ const LEFT: NavItem[] = [
   { to: '/', label: 'Explore', icon: Compass, end: true },
   { to: '/connections', label: 'Connections', icon: Users },
 ]
-const RIGHT: NavItem[] = [{ to: '/moments', label: 'Moments', icon: Bookmark }]
+const RIGHT: NavItem[] = [{ to: '/chats', label: 'Chats', icon: MessageCircle }]
 
 /** Focused flows hide the phone tab bar so the task (and the keyboard) gets the whole screen. */
 const FOCUSED_ROUTE = /^\/(space|connect|post)(\/|$)/
@@ -31,12 +31,18 @@ const FOCUSED_ROUTE = /^\/(space|connect|post)(\/|$)/
 /* The current tab is marked by a bar along its top edge as well as by colour. */
 const ACTIVE_TAB = 'text-ink before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-ink'
 
-function Badge({ count }: { count: number }) {
+interface BadgeInfo {
+  count: number
+  /** Read by screen readers after the count, e.g. "2 requests". */
+  noun: [singular: string, plural: string]
+}
+
+function Badge({ count, noun }: BadgeInfo) {
   if (count === 0) return null
   return (
     <span className="absolute -top-1 -right-2 flex min-w-5 items-center justify-center rounded-full bg-lavender-ink px-1 text-[12px] font-bold text-surface">
       <span aria-hidden>{count}</span>
-      <span className="sr-only">{count} waiting for you</span>
+      <span className="sr-only">{count} {count === 1 ? noun[0] : noun[1]}</span>
     </span>
   )
 }
@@ -49,7 +55,11 @@ export default function AppShell() {
   const db = useDb()
   const me = useMe()
   const { pathname } = useLocation()
-  const inbox = inboxCount(db, me.id) + unreadTotal(db, me.id)
+  // Requests and invitations wait on Connections; unread messages on Chats.
+  const badges: Record<string, BadgeInfo> = {
+    '/connections': { count: inboxCount(db, me.id), noun: ['request', 'requests'] },
+    '/chats': { count: unreadTotal(db, me.id), noun: ['unread message', 'unread messages'] },
+  }
   const focused = FOCUSED_ROUTE.test(pathname)
   useLiveNotices()
 
@@ -64,7 +74,7 @@ export default function AppShell() {
     >
       <span className="relative">
         <item.icon size={22} strokeWidth={1.9} aria-hidden />
-        {item.to === '/connections' && <Badge count={inbox} />}
+        {badges[item.to] && <Badge {...badges[item.to]} />}
       </span>
       {item.label}
     </NavLink>
@@ -81,7 +91,7 @@ export default function AppShell() {
     >
       <span className="relative">
         <item.icon size={22} strokeWidth={1.9} aria-hidden />
-        {item.to === '/connections' && <Badge count={inbox} />}
+        {badges[item.to] && <Badge {...badges[item.to]} />}
       </span>
       {item.label}
     </NavLink>

@@ -81,6 +81,8 @@ test.describe('without dragging', () => {
 
   test('plan stops can be reordered with the keyboard', async ({ page }) => {
     await page.goto('/space/g-bookcircle?as=priya&tab=plan')
+    // The sample plan is out for answers, so it is read-only until someone chooses to change it.
+    await page.getByRole('button', { name: /^(Edit the plan|Suggest a change)$/ }).click()
     const stops = page.getByRole('list', { name: 'Stops, in order' }).getByRole('listitem')
     await expect(stops).toHaveCount(2)
     const first = await stops.nth(0).getByRole('textbox', { name: 'Activity' }).inputValue()
@@ -94,7 +96,7 @@ test.describe('without dragging', () => {
     await page.keyboard.press('Space')
 
     await expect(stops.nth(1).getByRole('textbox', { name: 'Activity' })).toHaveValue(first)
-    // Changing a proposed plan sends it back to draft, so nobody is held to something they did not see.
+    // Reopened, it is a draft until proposed again, so nobody is held to something they did not see.
     await expect(page.getByRole('button', { name: 'Propose plan' })).toBeVisible()
   })
 
@@ -104,8 +106,9 @@ test.describe('without dragging', () => {
     await nav.getByRole('link', { name: /Connections/ }).click()
     await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible()
     await expect(page.getByText('Waiting on you')).toBeVisible()
-    await nav.getByRole('link', { name: 'Moments' }).click()
-    await expect(page.getByRole('heading', { name: 'Your moments' })).toBeVisible()
+    await nav.getByRole('link', { name: /Chats/ }).click()
+    await expect(page.getByRole('heading', { name: 'Chats' })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Your chats' }).getByRole('listitem').first()).toBeVisible()
     await nav.getByRole('link', { name: 'Profile' }).click()
     await expect(page.getByRole('heading', { name: 'Maya' })).toBeVisible()
     await nav.getByRole('link', { name: /Post/ }).click()
@@ -168,6 +171,7 @@ test('chat preserves the reading position for incoming messages and offers a jum
 
 test('plan timing reveals overlaps and recovers when the times are adjusted', async ({ page }, testInfo) => {
   await page.goto('/space/g-bookcircle?as=priya&tab=plan')
+  await page.getByRole('button', { name: /^(Edit the plan|Suggest a change)$/ }).click()
   const stops = page.getByRole('list', { name: 'Stops, in order' }).getByRole('listitem')
   await expect(stops).toHaveCount(2)
   await stops.nth(0).getByRole('combobox', { name: /^Start time/ }).selectOption('14:00')

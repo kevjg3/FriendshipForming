@@ -22,7 +22,7 @@ test('posting a moment validates the form, then shows it in the constellation, t
   await expect(page.getByText('Your moment is live')).toBeVisible()
   await expect(page).toHaveURL(/view=moments/)
   expect(await storedCount(page, 'moments')).toBe(before + 1)
-  await expect(page.getByRole('button', { name: 'Your moment at Second Story Books' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Your moment at Second Story Books/ })).toBeVisible()
 
   await page.goto('/profile')
   await expect(page.getByRole('button', { name: /Second Story Books/ }).first()).toBeVisible()

@@ -14,11 +14,11 @@ import { downloadCalendar, googleCalendarUrl } from '../../lib/calendar'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
 import { planTiming, stopEndLabel } from '../../lib/planTiming'
-import { getMoment, getProfile, planFor, planHistory, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
+import { getMoment, getProfile, planFor, planHistory, planIsLocked, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { suggestStops } from '../../lib/suggest'
 import { dateOptions, DURATION_OPTIONS, formatDate, formatDuration, formatTime, TIME_OPTIONS } from '../../lib/time'
-import { addBlankStop, addMomentToPlan, addTemplateToPlan, announce, changePlan, ensurePlan } from './planActions'
+import { addBlankStop, addMomentToPlan, addTemplateToPlan, announce, changePlan, ensurePlan, reopenForChanges } from './planActions'
 
 interface PlanPanelProps {
   space: Space
@@ -31,7 +31,7 @@ function withValue<T extends string | number>(choices: ReadonlyArray<{ value: T;
   return choices.some((choice) => choice.value === value) ? choices : [{ value, label }, ...choices]
 }
 const DURATION_CHOICES = DURATION_OPTIONS.map((value) => ({ value, label: formatDuration(value) }))
-const FIELD = 'w-full rounded-lg border border-transparent bg-transparent px-2 py-1 hover:border-line focus:border-lavender-ink focus:bg-surface focus:outline-none'
+const FIELD = 'w-full text-ellipsis rounded-lg border border-transparent bg-transparent px-2 py-1 hover:border-line focus:border-lavender-ink focus:bg-surface focus:outline-none'
 
 interface EditableTextProps {
   value: string
@@ -75,10 +75,12 @@ interface StopRowProps {
   stop: PlanStop
   index: number
   count: number
+  /** The plan is out for answers: show the stop, don't offer to change it. */
+  locked: boolean
   onMove: (from: number, to: number) => void
 }
 
-function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
+function StopRow({ space, stop, index, count, locked, onMove }: StopRowProps) {
   const db = useDb()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id })
   const moment = stop.momentId ? getMoment(db, stop.momentId) : undefined
@@ -91,16 +93,18 @@ function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
       className={`pop-in rounded-card border border-line bg-surface p-2.5 ${isDragging ? 'relative z-10 shadow-lift' : 'shadow-soft'}`}
     >
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          aria-label={`Reorder ${stop.title}. Press space, then use the arrow keys.`}
-          className="mt-1 flex size-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-muted hover:bg-canvas active:cursor-grabbing"
-        >
-          <GripVertical size={18} aria-hidden />
-        </button>
+        {!locked && (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder ${stop.title}. Press space, then use the arrow keys.`}
+            className="mt-1 flex size-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-muted hover:bg-canvas active:cursor-grabbing"
+          >
+            <GripVertical size={18} aria-hidden />
+          </button>
+        )}
         {moment ? (
           <img src={photoUrl(moment.photo, 112, 112)} alt="" className="mt-0.5 size-12 shrink-0 rounded-xl object-cover" />
         ) : (
@@ -108,21 +112,37 @@ function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
             <MapPin size={20} aria-hidden />
           </span>
         )}
-        <div className="min-w-0 flex-1">
-          <EditableText value={stop.title} label="Activity" className="font-semibold" onCommit={(title) => update({ title })} />
-          <EditableText value={stop.place} label="Place" placeholder="Add a place" allowEmpty className="text-base text-ink-muted" onCommit={(place) => update({ place })} />
-        </div>
-        <IconButton icon={X} label={`Remove ${stop.title}`} tone="plain" onClick={() => changePlan(space, { type: 'removeStop', stopId: stop.id }) && toast.info('Stop removed')} />
+        {locked ? (
+          <div className="min-w-0 flex-1 px-2 py-1">
+            <p className="font-semibold">{stop.title}</p>
+            {stop.place && <p className="text-ink-muted">{stop.place}</p>}
+            <p className="mt-1 text-sm font-medium tabular-nums">
+              {formatTime(stop.time)} – {stopEndLabel(stop)} · {formatDuration(stop.durationMin)}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="min-w-0 flex-1">
+              <EditableText value={stop.title} label="Activity" className="font-semibold" onCommit={(title) => update({ title })} />
+              <EditableText value={stop.place} label="Place" placeholder="Add a place" allowEmpty className="text-base text-ink-muted" onCommit={(place) => update({ place })} />
+            </div>
+            <IconButton icon={X} label={`Remove ${stop.title}`} tone="plain" onClick={() => changePlan(space, { type: 'removeStop', stopId: stop.id }) && toast.info('Stop removed')} />
+          </>
+        )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <PillSelect label={`Start time for ${stop.title}`} value={stop.time} options={withValue(TIME_CHOICES, stop.time, formatTime(stop.time))} onChange={(time) => update({ time })} />
-        <PillSelect label={`How long ${stop.title} takes`} value={stop.durationMin} options={DURATION_CHOICES} onChange={(durationMin) => update({ durationMin })} />
-        <span className="ml-auto flex shrink-0">
-          <IconButton icon={ArrowUp} label={`Move ${stop.title} earlier`} tone="plain" disabled={index === 0} onClick={() => onMove(index, index - 1)} />
-          <IconButton icon={ArrowDown} label={`Move ${stop.title} later`} tone="plain" disabled={index === count - 1} onClick={() => onMove(index, index + 1)} />
-        </span>
-      </div>
-      <p className="mt-1 px-2 text-xs text-ink-muted">Ends at {stopEndLabel(stop)}</p>
+      {!locked && (
+        <>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <PillSelect label={`Start time for ${stop.title}`} value={stop.time} options={withValue(TIME_CHOICES, stop.time, formatTime(stop.time))} onChange={(time) => update({ time })} />
+            <PillSelect label={`How long ${stop.title} takes`} value={stop.durationMin} options={DURATION_CHOICES} onChange={(durationMin) => update({ durationMin })} />
+            <span className="ml-auto flex shrink-0">
+              <IconButton icon={ArrowUp} label={`Move ${stop.title} earlier`} tone="plain" disabled={index === 0} onClick={() => onMove(index, index - 1)} />
+              <IconButton icon={ArrowDown} label={`Move ${stop.title} later`} tone="plain" disabled={index === count - 1} onClick={() => onMove(index, index + 1)} />
+            </span>
+          </div>
+          <p className="mt-1 px-2 text-xs text-ink-muted">Ends at {stopEndLabel(stop)}</p>
+        </>
+      )}
       {stop.place && <a className="mt-1 inline-flex min-h-9 items-center gap-1 px-2 text-sm font-semibold text-lavender-ink underline" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${stop.place}, ${moment?.neighborhood ?? ''}, Philadelphia`)}`} target="_blank" rel="noopener noreferrer">Directions <MapPin size={14} aria-hidden /></a>}
     </li>
   )
@@ -213,10 +233,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
         size="sm"
         icon={Pencil}
         className="mt-2"
-        onClick={() => {
-          if (!act({ type: 'reopenPlan', planId: plan.id })) return
-          announce(space, `${me.name} reopened “${plan.title}” to make changes`)
-        }}
+        onClick={() => reopenForChanges(space, plan)}
       >
         {iProposed ? 'Edit the plan' : 'Suggest a change'}
       </Button>
@@ -238,13 +255,15 @@ export function PlanPanel({ space }: PlanPanelProps) {
   const history = planHistory(db, space.id)
   const stops = plan ? stopsFor(db, plan.id) : []
   const members = space.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
-  const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES)
-  const unplanned = spaceMoments(db, space.id).filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
+  const shared = spaceMoments(db, space.id)
+  const unplanned = shared.filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
+  const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES, shared.map((moment) => moment.place))
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const everyone = space.memberIds.length > 2 ? 'you all' : 'you both'
   const timing = planTiming(stops)
   const dates = dateOptions(Date.now())
   const dateChoices = (plan && !dates.includes(plan.date) ? [plan.date, ...dates] : dates).map((value) => ({ value, label: formatDate(value) }))
+  const locked = plan ? planIsLocked(plan) : false
 
   const move = (from: number, to: number) => {
     if (!plan) return
@@ -272,9 +291,17 @@ export function PlanPanel({ space }: PlanPanelProps) {
           <>
             <div>
               <p className="text-sm font-semibold text-ink-muted">Your plan</p>
-              <EditableText value={plan.title} label="Plan title" className="-ml-2 font-display text-2xl" onCommit={(title) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { title } })} />
+              {locked ? (
+                <h2 className="font-display text-2xl">{plan.title}</h2>
+              ) : (
+                <EditableText value={plan.title} label="Plan title" className="-ml-2 font-display text-2xl" onCommit={(title) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { title } })} />
+              )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <PillSelect label="Date" value={plan.date} options={dateChoices} onChange={(date) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { date } })} />
+                {locked ? (
+                  <span className="font-semibold">{formatDate(plan.date)}</span>
+                ) : (
+                  <PillSelect label="Date" value={plan.date} options={dateChoices} onChange={(date) => changePlan(space, { type: 'updatePlan', planId: plan.id, patch: { date } })} />
+                )}
                 {stops.length > 0 && (
                   <span className="text-sm text-ink-muted">
                     {stops.length} {stops.length === 1 ? 'stop' : 'stops'} · {formatDuration(timing.spanMinutes)} together
@@ -302,7 +329,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
                     <p className="mt-2 text-sm text-ink-muted">Adjust a start time or duration to leave room between stops.</p>
                   </div>
                 ) : (
-                  <p className="mt-1 text-sm text-ink-muted">Leave a little time to get between places.</p>
+                  !locked && stops.length > 1 && <p className="mt-1 text-sm text-ink-muted">Leave a little time to get between places.</p>
                 )}
               </div>
             )}
@@ -317,15 +344,18 @@ export function PlanPanel({ space }: PlanPanelProps) {
                 No stops yet. Drag a moment into the plan tray, or add one below.
               </p>
             ) : (
-              <><p className="text-sm text-ink-muted">Reorder activities between the existing time slots. Start times stay in order.</p><DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-                <SortableContext items={stops.map((stop) => stop.id)} strategy={verticalListSortingStrategy}>
-                  <ol className="space-y-2" aria-label="Stops, in order">
-                    {stops.map((stop, index) => (
-                      <StopRow key={stop.id} space={space} stop={stop} index={index} count={stops.length} onMove={move} />
-                    ))}
-                  </ol>
-                </SortableContext>
-              </DndContext></>
+              <>
+                {!locked && stops.length > 1 && <p className="text-sm text-ink-muted">Drag or use the arrows to reorder. Times stay in order.</p>}
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+                  <SortableContext items={stops.map((stop) => stop.id)} strategy={verticalListSortingStrategy} disabled={locked}>
+                    <ol className="space-y-2" aria-label="Stops, in order">
+                      {stops.map((stop, index) => (
+                        <StopRow key={stop.id} space={space} stop={stop} index={index} count={stops.length} locked={locked} onMove={move} />
+                      ))}
+                    </ol>
+                  </SortableContext>
+                </DndContext>
+              </>
             )}
 
             {plan.status === 'draft' && (
@@ -350,29 +380,41 @@ export function PlanPanel({ space }: PlanPanelProps) {
           </div>
         )}
 
-        {unplanned.length > 0 && (
+        {locked && plan?.status === 'proposed' && (
+          <p className="text-sm text-ink-muted">
+            To change a stop or add one, choose “{plan.proposedBy === me.id ? 'Edit the plan' : 'Suggest a change'}” above. Everyone will be asked again.
+          </p>
+        )}
+
+        {!locked && unplanned.length > 0 && (
           <section aria-labelledby="from-moments">
             <h3 id="from-moments" className="text-sm font-semibold">
               From your shared moments
             </h3>
             <ul className="mt-2 space-y-2">
-              {unplanned.map((moment) => (
-                <li key={moment.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-2">
-                  <img src={photoUrl(moment.photo, 96, 96)} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{moment.activity || moment.place}</span>
-                    <span className="block truncate text-sm text-ink-muted">{moment.place}</span>
-                  </span>
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => addMomentToPlan(space, moment)}>
-                    Add
-                  </Button>
-                </li>
-              ))}
+              {unplanned.map((moment) => {
+                // Two people can share a moment at the same place: whose it is tells them apart.
+                const ownerName = getProfile(db, moment.ownerId)?.name
+                const whose = moment.ownerId === me.id ? 'Your moment' : ownerName ? `${ownerName}'s moment` : 'Their moment'
+                const what = moment.activity || moment.place
+                return (
+                  <li key={moment.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-2">
+                    <img src={photoUrl(moment.photo, 96, 96)} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{what}</span>
+                      <span className="block truncate text-sm text-ink-muted">{moment.place} · {whose}</span>
+                    </span>
+                    <Button variant="secondary" size="sm" icon={Plus} aria-label={`Add ${what} (${whose.toLowerCase()}) to the plan`} onClick={() => addMomentToPlan(space, moment)}>
+                      Add
+                    </Button>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )}
 
-        {ideas.length > 0 && (
+        {!locked && ideas.length > 0 && (
           <section aria-labelledby="ideas">
             <h3 id="ideas" className="flex items-center gap-1.5 text-sm font-semibold">
               <Lightbulb size={16} aria-hidden /> Ideas based on what {everyone} like
@@ -387,7 +429,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
                     </span>
                     <span className="block text-sm text-lavender-ink">Because {everyone} like {formatInterests(because, 2)}</span>
                   </span>
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
+                  <Button variant="secondary" size="sm" icon={Plus} aria-label={`Add ${template.title} at ${template.place} to the plan`} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
                     Add
                   </Button>
                 </li>
@@ -396,9 +438,11 @@ export function PlanPanel({ space }: PlanPanelProps) {
           </section>
         )}
 
-        <Button variant="ghost" icon={Plus} onClick={() => addBlankStop(space)}>
-          Add your own stop
-        </Button>
+        {!locked && (
+          <Button variant="ghost" icon={Plus} onClick={() => addBlankStop(space)}>
+            Add your own stop
+          </Button>
+        )}
         {history.length > 0 && <section className="border-t border-line pt-4" aria-label="Past plans"><h3 className="font-display text-xl">Past plans</h3><ul className="mt-3 space-y-2">{history.map((past) => <li key={past.id} className="rounded-card border border-line bg-surface p-3"><p className="font-semibold">{past.title}</p><p className="text-sm text-ink-muted">{formatDate(past.date)} · {stopsFor(db, past.id).length} stops</p><Button variant="ghost" size="sm" className="mt-1" onClick={() => downloadCalendar(past, stopsFor(db, past.id))}>Export itinerary</Button></li>)}</ul></section>}
       </div>
     </div>

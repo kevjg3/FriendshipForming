@@ -1,10 +1,11 @@
-import { Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
+import { Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useMemo, useRef, type ReactNode, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { IconButton } from '../components/ui/Button'
 import { useElementSize } from '../lib/hooks'
-import { EDGE_TYPES } from './edges'
+import { CanvasLegend } from './CanvasLegend'
+import { EDGE_TYPES, type LinkKind } from './edges'
 import { CanvasContext, NODE_TYPES, type CanvasNode } from './nodes'
 
 export interface CanvasFocus {
@@ -37,6 +38,8 @@ interface CanvasProps {
   inset?: { top?: number; bottom?: number; left?: number }
   /** Reports the zoom level as it changes (for revealing detail when zoomed in). */
   onZoom?: (zoom: number) => void
+  /** Kinds of line on this map, explained by a "Map key" button beside the zoom controls. */
+  legend?: readonly LinkKind[]
   children?: ReactNode
 }
 
@@ -44,7 +47,16 @@ interface CanvasProps {
 const EDGE_PADDING = { top: 64, left: 36, right: 68, bottom: 44 }
 /* On a phone the left margin is small, but the right keeps the zoom buttons' column clear (44px + margin). */
 const NARROW = { width: 640, left: 14, right: 62 }
+/*
+ * Labels hang below or above (and spill either side of) their node, outside the box fitView measures. Keep
+ * this much extra room when fitting so edge labels never fall into the clipped margin.
+ */
+const LABEL_ROOM = { top: 40, bottom: 40, side: 40 }
 const MIN_FIT_ZOOM = 0.5
+/* Labels keep their on-screen size down to the smallest fitted zoom (zooming out further by hand
+   shrinks them), and drop their second line below DETAIL_ZOOM unless hovered, focused or selected. */
+const MAX_LABEL_SCALE = 1 / MIN_FIT_ZOOM
+const DETAIL_ZOOM = 0.9
 const MAX_FIT_ZOOM = 1.15
 /** Zoom used when jumping to a moment or person from another screen. */
 export const FOCUS_ZOOM = 1.05
@@ -62,7 +74,22 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, onZoom, children }: CanvasProps) {
+/**
+ * Keeps node labels readable at any zoom by writing --label-scale and data-zoomed-out straight onto
+ * the canvas wrapper, so zooming re-renders this empty component rather than the whole map.
+ */
+function LabelZoom({ target }: { target: RefObject<HTMLDivElement | null> }) {
+  const zoom = useStore((state) => state.transform[2])
+  useEffect(() => {
+    const element = target.current
+    if (!element) return
+    element.style.setProperty('--label-scale', String(Math.min(MAX_LABEL_SCALE, Math.max(1, 1 / zoom))))
+    element.toggleAttribute('data-zoomed-out', zoom < DETAIL_ZOOM)
+  }, [zoom, target])
+  return null
+}
+
+function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, onZoom, legend, children }: CanvasProps) {
   const flow = useReactFlow()
   const wrapper = useRef<HTMLDivElement>(null)
   const size = useElementSize(wrapper)
@@ -78,10 +105,10 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
     const targets = everything ? undefined : fitTargets.current?.map((id) => ({ id }))
     const narrow = sizeRef.current.width < NARROW.width
     const padding = {
-      top: `${EDGE_PADDING.top + (insetRef.current?.top ?? 0)}px`,
-      left: `${(narrow ? NARROW.left : EDGE_PADDING.left) + (insetRef.current?.left ?? 0)}px`,
-      right: `${narrow ? NARROW.right : EDGE_PADDING.right}px`,
-      bottom: `${EDGE_PADDING.bottom + (insetRef.current?.bottom ?? 0)}px`,
+      top: `${EDGE_PADDING.top + LABEL_ROOM.top + (insetRef.current?.top ?? 0)}px`,
+      left: `${(narrow ? NARROW.left : EDGE_PADDING.left) + LABEL_ROOM.side + (insetRef.current?.left ?? 0)}px`,
+      right: `${(narrow ? NARROW.right : EDGE_PADDING.right) + LABEL_ROOM.side}px`,
+      bottom: `${EDGE_PADDING.bottom + LABEL_ROOM.bottom + (insetRef.current?.bottom ?? 0)}px`,
     } as const
     void flow.fitView({ padding, minZoom: MIN_FIT_ZOOM, maxZoom: MAX_FIT_ZOOM, duration: animate && !prefersReducedMotion() ? 450 : 0, nodes: targets })
   }
@@ -149,7 +176,9 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
             <IconButton icon={ZoomIn} label="Zoom in" onClick={() => void flow.zoomIn({ duration: 200 })} />
             <IconButton icon={ZoomOut} label="Zoom out" onClick={() => void flow.zoomOut({ duration: 200 })} />
             <IconButton icon={Maximize} label="Fit everything on screen" onClick={() => fit(true, true)} />
+            {legend && legend.length > 0 && <CanvasLegend kinds={legend} />}
           </Panel>
+          <LabelZoom target={wrapper} />
           {children}
         </ReactFlow>
       </CanvasContext.Provider>

@@ -90,6 +90,35 @@ Details and operational follow-ups: `docs/REVIEW_IMPLEMENTATION.md`.
 - [ ] Verify actual emails, uploads/private realtime, concurrent accounts, and physical iPhone/Android behavior
 - [ ] Assign report review and receipt/avatar/orphan-upload retention policies
 
+
+## Review findings fixes (branch `fix/review-findings`, plan: ~/.claude/plans/have-a-plan-to-wiggly-prism.md)
+
+Phase 1 — bugs
+- [x] B1 Lock proposed plan (no silent revert of proposal + RSVPs)
+- [x] B2 Map labels: unclipped at edges, ≥14px on screen
+Phase 2 — core flow
+- [x] Feed CTA for connected people → "Add to our space"
+- [x] Connect: best-fit tag + shared-interest subtitle on my moments
+- [x] "Keep exploring" after sending a request
+- [x] Dedupe plan ideas against shared moments
+- [x] Plan copy + title truncation
+- [x] Neutral success toasts (yellow = connection)
+Phase 3 — navigation & layout
+- [x] Moments nav slot → Chats; Connections keeps requests
+- [x] Badge split (requests vs unread)
+- [x] Phone space opens Chat when unread
+- [x] Compact plan tray when Plan tab open
+- [x] Explore chrome on phone: guide auto-dismisses once an interest is picked. Chip-row hiding dropped: the chips are the tap path for combining interests and hold "All interests".
+- [x] Map legend
+- [x] Faster, skippable "connected" celebration
+Phase 4 — a11y
+- [x] Distinct names for plan "Add" buttons
+- [x] Distinct names for duplicate own-moment nodes
+
+Review: 4 commits on `fix/review-findings`. 138 unit (89% statements) + 129 e2e pass. Two changes went further than planned: shared-moment rows now name whose moment it is (found by the new name-uniqueness test), and the plan tray says when the plan is waiting on answers. One planned item was dropped: hiding the phone chip row (it is the tap path for combining interests). Not done: on the shared-space map, the gold link line can cross a node's place label (seen in the Nia space). It was already there before these changes, and the overlap test does not check lines.
+
+Follow-up (same branch): text inside map nodes and on lines now meets 14px on laptop (new test). On phone, text inside small circles grows only as far as the circle allows ("15 nearby" about 11–12px, "shared"/"+11" about 12.8px). Removed the orphaned /moments page (it redirects to the profile); `linkedWith` moved to selectors.
+
 ## Review
 
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.
