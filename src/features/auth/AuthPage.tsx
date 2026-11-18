@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
 import { sendPasswordReset, signIn, signUp } from '../../lib/live/backend'
+import { describeError } from '../../lib/live/client'
 import { SkyHero, SkyWordmark } from './SkyHero'
 
 type Mode = 'signIn' | 'signUp'
@@ -36,6 +37,7 @@ export default function AuthPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     setError(null)
     setNotice(null)
     const parsed = credentials.safeParse({ email, password })
@@ -44,6 +46,7 @@ export default function AuthPage() {
       return
     }
     setBusy(true)
+    try {
     if (mode === 'signIn') {
       const problem = await signIn(parsed.data.email, parsed.data.password)
       if (problem) setError(problem)
@@ -52,10 +55,12 @@ export default function AuthPage() {
       if (result.error) setError(result.error)
       else if (result.confirmEmail) setNotice(`We sent a link to ${parsed.data.email}. Open it to confirm your account, then sign in here.`)
     }
-    setBusy(false)
+    } catch (error) { setError(describeError(error)) }
+    finally { setBusy(false) }
   }
 
   const reset = async () => {
+    if (busy) return
     setError(null)
     const parsed = credentials.shape.email.safeParse(email)
     if (!parsed.success) {
@@ -63,10 +68,12 @@ export default function AuthPage() {
       return
     }
     setBusy(true)
+    try {
     const problem = await sendPasswordReset(parsed.data)
-    setBusy(false)
     if (problem) setError(problem)
     else setNotice(`If there is an account for ${parsed.data}, a link to set a new password is on its way.`)
+    } catch (error) { setError(describeError(error)) }
+    finally { setBusy(false) }
   }
 
   return (

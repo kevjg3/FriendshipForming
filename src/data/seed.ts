@@ -26,6 +26,8 @@ export function buildSeed(now: number): Db {
   const momentById = new Map(moments.map((moment) => [moment.id, moment]))
   const base: Db = {
     version: SEED_VERSION,
+    readMarkers: [],
+    blocks: [], reports: [],
     profiles: PEOPLE,
     interests: INTERESTS.map(({ id, name, parentId }) => ({ id, name, parentId, createdBy: null })),
     moments,

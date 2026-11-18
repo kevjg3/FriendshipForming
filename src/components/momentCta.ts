@@ -1,6 +1,6 @@
 import { Clock, HandHeart, Link2, type LucideIcon } from 'lucide-react'
 import type { Db, Id, Moment } from '../data/types'
-import { getProfile, relationship } from '../lib/selectors'
+import { getProfile, isBlocked, relationship } from '../lib/selectors'
 import type { ButtonVariant } from './ui/Button'
 
 export interface MomentCta {
@@ -15,6 +15,7 @@ export interface MomentCta {
  * moment appears (feed, stream, detail, graph) uses this, so the answer is always the same.
  */
 export function momentCta(db: Db, meId: Id, moment: Moment): MomentCta | null {
+  if (isBlocked(db, meId, moment.ownerId)) return null
   const relation = relationship(db, meId, moment.ownerId)
   const ownerName = getProfile(db, moment.ownerId)?.name ?? 'them'
   switch (relation.kind) {

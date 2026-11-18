@@ -4,6 +4,8 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import AppShell from './app/AppShell'
 import { boot } from './app/boot'
 import { Gate } from './app/Gate'
+import { ErrorBoundary } from './app/ErrorBoundary'
+import { setStatus } from './lib/store'
 import ExplorePage from './features/explore/ExplorePage'
 import './index.css'
 
@@ -39,10 +41,11 @@ function NotFound() {
 const root = document.getElementById('root')
 if (!root) throw new Error('Root element #root not found')
 
-void boot()
+void boot().catch(() => setStatus('error', 'The app could not start. Check your connection and try again.'))
 
 createRoot(root).render(
   <StrictMode>
+    <ErrorBoundary>
     <BrowserRouter>
       <Suspense fallback={<Loading />}>
         <Routes>
@@ -68,5 +71,6 @@ createRoot(root).render(
         </Routes>
       </Suspense>
     </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 )

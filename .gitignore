@@ -8,5 +8,9 @@ dist/
 .vercel
 .claude/settings.local.json
 test-results/
+test-results-live/
 playwright-report/
 coverage/
+
+# Supabase CLI link details (project ref, pooler address): machine-specific
+supabase/.temp/

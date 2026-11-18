@@ -16,7 +16,7 @@ import { Sheet } from '../../components/ui/Sheet'
 import { toast } from '../../components/ui/Toast'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
 import type { Moment, Profile } from '../../data/types'
-import { act } from '../../lib/act'
+import { act, actConfirmed } from '../../lib/act'
 import { expand, formatInterests, interestName, rootOf, rootsOf, sharedInterests } from '../../lib/interests'
 import { connectVerdict } from '../../lib/rules'
 import { friendIds, getProfile, groupsFor, momentsBy, pairSpace, relationship, savedMoments } from '../../lib/selectors'
@@ -24,6 +24,7 @@ import { getMode, useDb, useMe } from '../../lib/store'
 import { AVATAR_EDGE } from '../../lib/photo'
 import { preparePhoto } from '../../lib/upload'
 import { linkedWith } from '../library/MomentsPage'
+import { PeopleControls } from './PeopleControls'
 
 type Tab = 'moments' | 'saved' | 'interests' | 'friends' | 'groups'
 const BIO_LIMIT = 160
@@ -33,6 +34,7 @@ function EditProfileSheet({ open, onClose, profile }: { open: boolean; onClose: 
   const [name, setName] = useState(profile.name)
   const [avatar, setAvatar] = useState(profile.avatar)
   const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [bio, setBio] = useState(profile.bio)
   const [neighborhood, setNeighborhood] = useState(profile.neighborhood)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -50,19 +52,23 @@ function EditProfileSheet({ open, onClose, profile }: { open: boolean; onClose: 
     }
   }
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return
     const trimmed = name.trim()
     if (!trimmed) {
       toast.error('Your name cannot be empty.')
       return
     }
-    if (!act({ type: 'updateProfile', userId: profile.id, patch: { name: trimmed, avatar, bio: bio.trim(), neighborhood } })) return
-    toast.success('Profile updated')
-    onClose()
+    setSaving(true)
+    try {
+      if (!await actConfirmed({ type: 'updateProfile', userId: profile.id, patch: { name: trimmed, avatar, bio: bio.trim(), neighborhood } })) return
+      toast.success('Profile updated')
+      onClose()
+    } finally { setSaving(false) }
   }
   return (
-    <Sheet open={open} onClose={onClose} title="Edit profile" desktop="center" footer={<Button full disabled={uploading} onClick={save}>Save</Button>}>
-      <div className="space-y-4">
+    <Sheet open={open} onClose={() => { if (!saving) onClose() }} title="Edit profile" desktop="center" footer={<Button full disabled={uploading || saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</Button>}>
+      <fieldset disabled={saving} className="space-y-4">
         <div className="flex items-center gap-4">
           <Avatar profile={{ name: name || profile.name, avatar }} size={64} />
           <Button variant="secondary" size="sm" icon={uploading ? LoaderCircle : Camera} disabled={uploading} onClick={() => fileInput.current?.click()}>
@@ -100,7 +106,7 @@ function EditProfileSheet({ open, onClose, profile }: { open: boolean; onClose: 
             ))}
           </select>
         </label>
-      </div>
+      </fieldset>
     </Sheet>
   )
 }
@@ -158,8 +164,8 @@ export default function ProfilePage() {
     { value: 'moments', label: 'Moments', icon: Images, badge: posted.length },
     ...(own ? [{ value: 'saved' as const, label: 'Saved', icon: Bookmark, badge: saved.length }] : []),
     { value: 'interests', label: 'Interests', icon: Shapes },
-    { value: 'friends', label: 'Friends', icon: Users, badge: connected ? friends.length : undefined },
-    { value: 'groups', label: 'Groups', icon: UsersRound, badge: connected ? groups.length : undefined },
+    { value: 'friends', label: own ? 'Friends' : 'Visible connections', icon: Users, badge: connected ? friends.length : undefined },
+    { value: 'groups', label: own ? 'Groups' : 'Visible groups', icon: UsersRound, badge: connected ? groups.length : undefined },
   ]
   const tab: Tab = requested && tabs.some((item) => item.value === requested) ? requested : 'moments'
   const mine = momentsBy(db, me.id)
@@ -235,8 +241,8 @@ export default function ProfilePage() {
           <dl className="mt-5 flex gap-6 text-sm">
             {[
               ['Moments', posted.length],
-              ['Friends', connected ? friends.length : null],
-              ['Groups', connected ? groups.length : null],
+              [own ? 'Friends' : 'Visible connections', connected ? friends.length : null],
+              [own ? 'Groups' : 'Visible groups', connected ? groups.length : null],
             ].map(([label, value]) => (
               <div key={label}>
                 <dd className="font-display text-2xl">{value ?? '–'}</dd>
@@ -244,12 +250,14 @@ export default function ProfilePage() {
               </div>
             ))}
           </dl>
+          {!own && <PeopleControls person={profile} />}
 
           <div className="no-scrollbar -mx-4 mt-5 overflow-x-auto px-4">
             <Segmented label="Profile sections" value={tab} options={tabs} onChange={(next: Tab) => setParams(next === 'moments' ? {} : { tab: next }, { replace: true })} size="sm" />
           </div>
 
           <div className="mt-5 pb-8">
+            {!own && connected && (tab === 'friends' || tab === 'groups') && <p className="mb-4 text-sm text-ink-muted">These are public or shared spaces you can access. Private connections and groups outside your network are not included.</p>}
             {tab === 'moments' &&
               (posted.length > 0 ? (
                 <MomentGrid moments={posted} note={momentNote} />
@@ -284,7 +292,7 @@ export default function ProfilePage() {
                   <p className="mb-3 text-ink-muted">What you and {profile.name} have in common: {formatInterests(shared, 4)}.</p>
                   <InterestSummary ids={shared} />
                   <p className="mt-3 flex items-center gap-1.5 text-sm text-ink-muted">
-                    <Lock size={14} aria-hidden /> The rest of {profile.name}'s interests show once you are connected.
+                    Interests are public. These are the ones you share; their about-you line stays private until you connect.
                   </p>
                 </div>
               ) : (
@@ -356,7 +364,7 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
-      {own && <EditProfileSheet key={`${profile.name}|${profile.avatar}|${profile.bio}|${profile.neighborhood}`} open={editing} onClose={() => setEditing(false)} profile={profile} />}
+      {own && <EditProfileSheet key={`${profile.id}-${editing}`} open={editing} onClose={() => setEditing(false)} profile={profile} />}
     </div>
   )
 }

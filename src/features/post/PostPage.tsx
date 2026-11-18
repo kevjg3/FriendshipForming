@@ -1,6 +1,6 @@
 import { Camera, ImageUp, LoaderCircle, MapPin, Send } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { InterestPicker, mostSpecific } from '../../components/InterestPicker'
 import { PageHeader } from '../../components/PageHeader'
@@ -12,16 +12,18 @@ import { toast } from '../../components/ui/Toast'
 import { SAMPLE_PHOTOS } from '../../data/moments'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
 import type { Moment } from '../../data/types'
-import { act } from '../../lib/act'
+import { actConfirmed } from '../../lib/act'
+import { useSessionDraft } from '../../lib/drafts'
 import { MOMENT_EDGE, photoUrl } from '../../lib/photo'
-import { rankedRoots } from '../../lib/selectors'
+import { getMoment, getProfile, rankedRoots } from '../../lib/selectors'
 import { getMode, newId, useDb, useMe } from '../../lib/store'
 import { toIsoDate } from '../../lib/time'
-import { preparePhoto } from '../../lib/upload'
+import { cleanupMomentPhoto, preparePhoto } from '../../lib/upload'
 import { momentGraphHref } from '../explore/useExplore'
 
 const CAPTION_LIMIT = 140
 const PLACE_LIMIT = 40
+const draftSchema = z.object({ photo: z.string(), caption: z.string().max(CAPTION_LIMIT), place: z.string().max(PLACE_LIMIT), neighborhood: z.string(), date: z.string(), interests: z.array(z.string()) })
 
 type Field = 'photo' | 'caption' | 'place' | 'neighborhood' | 'date' | 'interests'
 
@@ -79,16 +81,24 @@ export default function PostPage() {
   const me = useMe()
   const db = useDb()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const target = getMoment(db, params.get('connect') ?? '')
+  const recipient = target && target.ownerId !== me.id ? getProfile(db, target.ownerId) : undefined
   const demo = getMode() === 'demo'
   const today = toIsoDate(new Date())
   const fileInput = useRef<HTMLInputElement>(null)
-  const [photo, setPhoto] = useState('')
+  const [draft, setDraft, clearDraft] = useSessionDraft(`moment.post-draft.${me.id}.${recipient ? target!.id : 'new'}`, draftSchema, {
+    photo: '', caption: '', place: '', neighborhood: me.neighborhood, date: today, interests: recipient ? target!.interestIds : [],
+  })
+  const { photo, caption, place, neighborhood, date, interests } = draft
+  const setPhoto = (photo: string) => setDraft((current) => ({ ...current, photo }))
+  const setCaption = (caption: string) => setDraft((current) => ({ ...current, caption }))
+  const setPlace = (place: string) => setDraft((current) => ({ ...current, place }))
+  const setNeighborhood = (neighborhood: string) => setDraft((current) => ({ ...current, neighborhood }))
+  const setDate = (date: string) => setDraft((current) => ({ ...current, date }))
+  const setInterests = (interests: string[]) => setDraft((current) => ({ ...current, interests }))
   const [preparing, setPreparing] = useState(false)
-  const [caption, setCaption] = useState('')
-  const [place, setPlace] = useState('')
-  const [neighborhood, setNeighborhood] = useState<string>(me.neighborhood)
-  const [date, setDate] = useState(today)
-  const [interests, setInterests] = useState<string[]>([])
+  const [publishing, setPublishing] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   // Interests already in use here come first in the picker.
   const suggested = useMemo(() => rankedRoots(db, me), [db, me])
@@ -99,7 +109,9 @@ export default function PostPage() {
     if (!file) return
     setPreparing(true)
     try {
-      setPhoto(await preparePhoto(file, 'moments', MOMENT_EDGE))
+      const nextPhoto = await preparePhoto(file, 'moments', MOMENT_EDGE)
+      setPhoto(nextPhoto)
+      if (photo !== nextPhoto) void cleanupMomentPhoto(photo)
       clear('photo')
     } catch (error: unknown) {
       setErrors((current) => ({ ...current, photo: error instanceof Error ? error.message : 'That photo could not be used.' }))
@@ -111,8 +123,9 @@ export default function PostPage() {
 
   const tags = mostSpecific(interests)
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
+    if (publishing || preparing) return
     const parsed = buildSchema(today).safeParse({ photo, caption, place, neighborhood, date, interests: tags })
     if (!parsed.success) {
       const next: Partial<Record<Field, string>> = {}
@@ -133,9 +146,13 @@ export default function PostPage() {
     const failure = demo
       ? "Couldn't post: this browser's storage is full. Try one of the sample photos, or reset the demo data."
       : "Couldn't post. Check your connection and try again."
-    if (!act({ type: 'postMoment', moment }, failure)) return
-    toast.success('Your moment is live')
-    navigate(momentGraphHref(moment))
+    setPublishing(true)
+    try {
+      if (!await actConfirmed({ type: 'postMoment', moment }, failure)) return
+      clearDraft()
+      toast.success('Your moment is live')
+      navigate(recipient ? `/connect/${encodeURIComponent(target!.id)}?with=${encodeURIComponent(moment.id)}` : momentGraphHref(moment), { replace: Boolean(recipient) })
+    } finally { setPublishing(false) }
   }
 
   const errorText = (field: Field) =>
@@ -149,9 +166,10 @@ export default function PostPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Post a moment" subtitle="A small glimpse of your day" backTo="/" />
+      <PageHeader title="Post a moment" subtitle={recipient ? `Next: connect with ${recipient.name}` : 'A small glimpse of your day · draft kept in this tab'} backTo={recipient ? `/connect/${encodeURIComponent(target!.id)}` : '/'} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <form onSubmit={onSubmit} noValidate className="mx-auto grid max-w-5xl gap-8 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <form onSubmit={(event) => void onSubmit(event)} noValidate className="mx-auto grid max-w-5xl gap-8 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <fieldset disabled={publishing} className="contents">
           <div className="space-y-6">
             <fieldset>
               <legend className="font-semibold">Photo</legend>
@@ -171,6 +189,7 @@ export default function PostPage() {
                 />
               )}
               {errorText('photo')}
+              {!demo && <p className="mt-2 text-sm text-ink-muted">Your moment is discoverable by signed-in people. Anyone with its image link can also open the photo.</p>}
             </fieldset>
 
             <label className="block">
@@ -289,10 +308,12 @@ export default function PostPage() {
                 </div>
               </div>
             </div>
-            <Button type="submit" full icon={Send} className="mt-4" disabled={preparing}>
-              Publish moment
+            <Button type="submit" full icon={Send} className="mt-4" disabled={preparing || publishing}>
+              {publishing ? 'Publishing…' : 'Publish moment'}
             </Button>
+            <Button variant="ghost" full className="mt-2" disabled={publishing || preparing} onClick={() => { clearDraft(); void cleanupMomentPhoto(photo) }}>Discard draft</Button>
           </aside>
+          </fieldset>
         </form>
       </div>
     </div>

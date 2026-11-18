@@ -25,7 +25,7 @@ Source of truth for scope: `docs/PLAN.md`. Branch: `feat/app-core` (off `main`).
 ## Real accounts (11/17)
 
 - [x] Database schema, access rules and the accept-request function (`supabase/migrations/`), tested as different people against a real Postgres (`supabase/tests/rules.test.ts`, 14 tests)
-- [x] Sync layer: change → database writes (`src/lib/live/rows.ts`, tested), live updates, reload on focus and every 20 s as a safety net, optimistic changes undone with a message if refused
+- [x] Sync layer: transactional database writes, scoped live reloads, focus/minute recovery refresh, acknowledged saves with retry/server reload and preserved drafts
 - [x] Sign in / create account / forgot password; first-run profile (name, photo, neighborhood, interests); account menu with sign out; edit name and photo
 - [x] Photo upload to storage; presence, typing and live dragging over a private per-space channel
 - [x] "About you" line private until connected (enforced by the database)
@@ -41,9 +41,6 @@ Source of truth for scope: `docs/PLAN.md`. Branch: `feat/app-core` (off `main`).
 - [ ] Deploy check on `friendship-forming-app` after merging to `main`
 - [ ] Update the Meeting II requirement text in `docs/PLAN.md` to the approved version
 - [ ] Drag a photo into a Saved tray (Save button exists; the drag version was cut)
-- [ ] Leaving a group, removing a member
-- [ ] Setting a new password after following the reset email (the email is sent; the "choose a new password" screen is not built)
-- [ ] Reporting or blocking someone (needed before opening the app to strangers)
 - [ ] Narrated demo video, slides, repo made public (course deliverables)
 
 ## Visual polish: "Evening sky" (11/17)
@@ -74,6 +71,24 @@ Checklist
 - [x] Connection moment (`src/features/space/ConnectedMoment.tsx`): accepting opens the new space with the waiting line lighting up, the two photos joining as a pair, their note, and "Say hi" (cursor in chat) / "Look around". Plays once (not on refresh), also for the requester via the "accepted" notice; static with reduced motion. e2e + axe test
 - [x] Fixed on the way: starlight fills used `text-ink`, which turns white inside the sky (white on yellow); now `text-sky` everywhere. No more chat toast for the note that arrives with a brand-new space
 - [ ] Not checked: onboarding page in live mode (needs a fresh real account); real iPhone/Android
+
+## Review improvements implemented locally (11/17)
+
+Details and operational follow-ups: `docs/REVIEW_IMPLEMENTATION.md`.
+
+- [x] Transactional/idempotent saves, paused dependent writes, confirmed form submission, server reload and retry notices
+- [x] Server event attribution and plan revision checks; private unread markers, reports, and enforced block rules
+- [x] Password recovery completion, expired-link guidance, route-preserving confirmation, profile-setup drafts
+- [x] Post/connection drafts, first-post return to the connection, phone header, tablet layout, 16px plan fields
+- [x] First-use guidance, accessible tap hints, zoom boundaries and selected-cluster expansion, feed action placement
+- [x] Unread badges, per-space history pagination, preservation of referenced/own moments
+- [x] Plan cancel/reschedule/archive/history, calendar export, directions, reorder explanation
+- [x] Group member removal, leaving and organiser transfer; block/unblock and private report submission
+- [x] App error recovery, live reconnect feedback, moment-upload cleanup and accurate image visibility copy
+- [x] Apply the hardening migration to the linked hosted database and verify API schema recognition
+- [ ] Deploy the matching frontend to the hosted project
+- [ ] Verify actual emails, uploads/private realtime, concurrent accounts, and physical iPhone/Android behavior
+- [ ] Assign report review and receipt/avatar/orphan-upload retention policies
 
 ## Review
 

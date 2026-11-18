@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -7,7 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
  * Runs the real migration in an in-process Postgres and checks the access rules as different people.
  * The few Supabase pieces the migration relies on (roles, auth.uid(), auth.users) are stood in for here.
  */
-const MIGRATION = readFileSync(fileURLToPath(new URL('../migrations/20261117000000_moment.sql', import.meta.url)), 'utf8')
+const MIGRATION_DIR = fileURLToPath(new URL('../migrations/', import.meta.url))
+const MIGRATION = readdirSync(MIGRATION_DIR).filter((file) => file.endsWith('.sql')).sort().map((file) => readFileSync(`${MIGRATION_DIR}/${file}`, 'utf8')).join('\n')
 
 const SUPABASE_STANDINS = `
   create role anon nologin;
@@ -197,5 +198,107 @@ describe('saves', () => {
     await as(MAYA, () => rows(`insert into saves (user_id, moment_id) values ($1, 'm-taylor')`, [MAYA]))
     expect(await as(MAYA, () => count('select * from saves'))).toBe(1)
     expect(await as(TAYLOR, () => count('select * from saves'))).toBe(0)
+  })
+})
+
+describe('review hardening', () => {
+  const apply = (id: string, ops: unknown[]) => rows('select apply_changes($1, $2::jsonb)', [id, JSON.stringify(ops)])
+  it('rejects forged system events even from a member', async () => {
+    for (const author of [MAYA, ALEX]) {
+      await expect(as(MAYA, () => rows(`insert into messages(id,space_id,author_id,body,system) values('forged','s1',$1,'Alex agreed',true)`, [author]))).rejects.toThrow(/row-level security/)
+    }
+  })
+
+  it('rolls back every part of an action when a later write is refused', async () => {
+    await expect(as(MAYA, () => apply('atomic-fail', [
+      { kind: 'update', table: 'profiles', key: { id: MAYA }, changes: { name: 'Unsaved name' }, expected: { name: 'Maya' } },
+      { kind: 'update', table: 'profiles', key: { id: ALEX }, changes: { name: 'Fake Alex' } },
+    ]))).rejects.toThrow(/changed since/)
+    expect((await rows('select name from profiles where id=$1', [MAYA]))[0]).toEqual({ name: 'Maya' })
+    expect(await count(`select * from mutation_receipts where id='atomic-fail'`)).toBe(0)
+  })
+
+  it('retries a committed request without repeating it and rejects stale edits', async () => {
+    const ops = [{ kind: 'update', table: 'profiles', key: { id: MAYA }, changes: { name: 'Maya J' }, expected: { name: 'Maya' } }]
+    await as(MAYA, () => apply('retry-once', ops))
+    await as(MAYA, () => apply('retry-once', ops))
+    expect((await rows('select name from profiles where id=$1', [MAYA]))[0]).toEqual({ name: 'Maya J' })
+    await expect(as(MAYA, () => apply('stale-edit', ops))).rejects.toThrow(/changed since/)
+    await expect(as(SAM, () => apply('retry-once', ops))).rejects.toThrow(/save id already used/)
+    await as(MAYA, () => rows(`update profiles set name='Maya' where id=$1`, [MAYA]))
+  })
+
+  it('records group events on the server and accepts a repeated acceptance safely', async () => {
+    await as(MAYA, () => apply('group-save', [
+      { kind: 'insert', table: 'spaces', row: { id: 'atomic-group', kind: 'group', name: 'Weekend books', owner_id: MAYA } },
+      { kind: 'insert', table: 'space_members', row: { space_id: 'atomic-group', user_id: MAYA, status: 'member' } },
+    ]))
+    expect(await as(MAYA, () => rows(`select author_id,body,system from messages where space_id='atomic-group'`))).toEqual([{ author_id: MAYA, body: 'Maya started Weekend books', system: true }])
+    await as(ALEX, () => rows(`select accept_connection('c1','s1','{}','forged opening')`))
+    expect(await count(`select * from messages where id='s1-sys0'`)).toBe(1)
+  })
+
+  it('serializes plan revisions and preserves archived itineraries', async () => {
+    const operation = [{ kind: 'update', table: 'plans', key: { id: 'p1' }, changes: { title: 'Updated together' }, expected: { title: 'A Bookish Afternoon' } }]
+    const save = () => rows('select apply_changes($1,$2::jsonb,$3::jsonb)', ['plan-version', JSON.stringify(operation), JSON.stringify([{ id: 'p1', revision: 0 }])])
+    await as(MAYA, save)
+    await as(MAYA, save)
+    expect((await rows(`select title,revision from plans where id='p1'`))[0]).toEqual({ title: 'Updated together', revision: 1 })
+    await expect(as(ALEX, () => rows(`select apply_changes('stale-plan','[]','[{"id":"p1","revision":0}]')`))).rejects.toThrow(/Plan changed/)
+    await as(MAYA, () => apply('archive-plan', [{ kind: 'update', table: 'plans', key: { id: 'p1' }, changes: { status: 'archived' } }, { kind: 'insert', table: 'plans', row: { id: 'p-next', space_id: 's1', title: 'Next time', date: '2026-12-01' } }]))
+    expect(await count(`select * from plans where space_id='s1'`)).toBe(2)
+    expect(await count(`select * from plan_stops where plan_id='p1'`)).toBe(1)
+  })
+
+  it('keeps read markers private and monotonic across devices', async () => {
+    await as(MAYA, () => apply('read-first', [{ kind: 'insert', table: 'space_reads', row: { space_id: 's1', user_id: MAYA, last_read_at: '2026-11-17T12:00:00Z' } }]))
+    await as(MAYA, () => apply('read-stale', [{ kind: 'insert', table: 'space_reads', row: { space_id: 's1', user_id: MAYA, last_read_at: '2026-11-16T12:00:00Z' } }]))
+    expect(await as(ALEX, () => count('select * from space_reads'))).toBe(0)
+    expect((await as(MAYA, () => rows(`select last_read_at::text as read from space_reads where space_id='s1'`)))[0]).toEqual({ read: '2026-11-17 12:00:00+00' })
+    await expect(as(ALEX, () => apply('fake-read', [{ kind: 'insert', table: 'space_reads', row: { space_id: 's1', user_id: MAYA, last_read_at: '2026-11-18T12:00:00Z' } }]))).rejects.toThrow(/row-level security/)
+  })
+
+  it('enforces blocks and keeps reports private', async () => {
+    await as(MAYA, () => apply('block-alex', [{ kind: 'insert', table: 'blocks', row: { blocker_id: MAYA, blocked_id: ALEX } }]))
+    for (const person of [MAYA, ALEX]) await expect(as(person, () => rows(`insert into messages(id,space_id,author_id,body) values('blocked-message','s1',$1,'Hello')`, [person]))).rejects.toThrow(/row-level security/)
+    await expect(as(ALEX, () => rows(`insert into connections(id,from_user,to_user,from_moment,to_moment) values('blocked-request',$1,$2,'m-alex','m-maya')`, [ALEX, MAYA]))).rejects.toThrow(/row-level security/)
+    await as(MAYA, () => apply('report-alex', [{ kind: 'insert', table: 'reports', row: { id: 'report-1', reporter_id: MAYA, subject_id: ALEX, reason: 'Unwanted contact' } }]))
+    expect(await as(MAYA, () => count('select * from reports'))).toBe(1)
+    expect(await as(ALEX, () => count('select * from reports'))).toBe(0)
+    expect(await as(SAM, () => count('select * from blocks'))).toBe(0)
+    await as(ALEX, () => rows(`delete from blocks where blocker_id=$1`, [MAYA]))
+    expect(await count('select * from blocks')).toBe(1)
+    await as(MAYA, () => rows(`delete from blocks where blocker_id=$1`, [MAYA]))
+  })
+
+  it('requires a successor when an organiser leaves and removes their access', async () => {
+    await as(MAYA, () => rows(`insert into space_members(space_id,user_id,status) values('atomic-group',$1,'invited')`, [ALEX]))
+    await as(ALEX, () => rows(`update space_members set status='member' where space_id='atomic-group' and user_id=$1`, [ALEX]))
+    await expect(as(MAYA, () => rows(`select leave_group('atomic-group',null,'leave-invalid')`))).rejects.toThrow(/Choose another accepted member/)
+    await as(MAYA, () => rows(`select leave_group('atomic-group',$1,'leave-once')`, [ALEX]))
+    await as(MAYA, () => rows(`select leave_group('atomic-group',$1,'leave-once')`, [ALEX]))
+    expect((await rows(`select owner_id from spaces where id='atomic-group'`))[0]).toEqual({ owner_id: ALEX })
+    expect(await as(MAYA, () => count(`select * from messages where space_id='atomic-group'`))).toBe(0)
+    expect(await as(ALEX, () => count(`select * from messages where space_id='atomic-group' and body='Maya left the group'`))).toBe(1)
+    await expect(as(MAYA, () => rows(`select leave_group('s1',null)`))).rejects.toThrow(/not a group member/)
+  })
+
+  it('only lets a member propose as themselves, with at least one stop', async () => {
+    await expect(as(MAYA, () => rows(`update plans set status='proposed',proposed_by=$1 where id='p-next'`, [ALEX]))).rejects.toThrow(/propose as yourself/)
+    await expect(as(MAYA, () => rows(`update plans set status='proposed',proposed_by=$1 where id='p-next'`, [MAYA]))).rejects.toThrow(/Add a stop/)
+  })
+
+  it('compares array fields exactly when rejecting stale edits', async () => {
+    await as(MAYA, () => rows(`update profiles set interest_ids='{books,coffee}' where id=$1`, [MAYA]))
+    await expect(as(MAYA, () => apply('stale-interests', [{ kind: 'update', table: 'profiles', key: { id: MAYA }, changes: { interest_ids: ['art'] }, expected: { interest_ids: ['books'] } }]))).rejects.toThrow(/changed since/)
+    expect((await rows('select interest_ids from profiles where id=$1', [MAYA]))[0]).toEqual({ interest_ids: ['books', 'coffee'] })
+  })
+
+  it('rejects zero-row deletes and retries a confirmed delete without repeating it', async () => {
+    await expect(as(MAYA, () => apply('forbidden-delete', [{ kind: 'delete', table: 'profiles', key: { id: ALEX } }]))).rejects.toThrow(/changed since/)
+    const operation = [{ kind: 'delete', table: 'saves', key: { user_id: MAYA, moment_id: 'm-taylor' } }]
+    await as(MAYA, () => apply('unsave-once', operation))
+    await as(MAYA, () => apply('unsave-once', operation))
+    expect(await as(MAYA, () => count('select * from saves'))).toBe(0)
   })
 })

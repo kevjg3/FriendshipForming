@@ -13,6 +13,18 @@ export function useIsDesktop(): boolean {
   return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches)
 }
 
+/** A shared space needs room for both a readable map and its 420px conversation panel. */
+export function useSplitSpace(): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const media = window.matchMedia('(min-width: 1100px)')
+      media.addEventListener('change', listener)
+      return () => media.removeEventListener('change', listener)
+    },
+    () => window.matchMedia('(min-width: 1100px)').matches,
+  )
+}
+
 export interface Size {
   width: number
   height: number

@@ -7,7 +7,7 @@ import { InterestTag } from '../../components/ui/Chip'
 import { Sheet } from '../../components/ui/Sheet'
 import { toast } from '../../components/ui/Toast'
 import type { Id, Profile } from '../../data/types'
-import { act } from '../../lib/act'
+import { actConfirmed } from '../../lib/act'
 import { commonInterests, interestName, sharedInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
 import { momentsBy } from '../../lib/selectors'
@@ -35,6 +35,7 @@ export function GroupSheet({ open, onClose, invitees, onCreated }: GroupSheetPro
   const [name, setName] = useState(suggestedName)
   const [openerId, setOpenerId] = useState<Id | null>(null)
   const [isPublic, setIsPublic] = useState(true)
+  const [sending, setSending] = useState(false)
   const mine = momentsBy(db, me.id)
 
   useEffect(() => {
@@ -46,11 +47,13 @@ export function GroupSheet({ open, onClose, invitees, onCreated }: GroupSheetPro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, suggestedName])
 
-  const create = () => {
+  const create = async () => {
     const trimmed = name.trim()
-    if (!trimmed) return
+    if (!trimmed || sending) return
+    setSending(true)
+    try {
     const id = newId('g')
-    const created = act({
+    const created = await actConfirmed({
       type: 'createGroup',
       openerMomentId: openerId,
       at: Date.now(),
@@ -64,17 +67,18 @@ export function GroupSheet({ open, onClose, invitees, onCreated }: GroupSheetPro
     onCreated()
     onClose()
     navigate(`/space/${id}`)
+    } finally { setSending(false) }
   }
 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => { if (!sending) onClose() }}
       title="Start a group"
       desktop="center"
       footer={
-        <Button full icon={Send} disabled={!name.trim() || invitees.length < 2} onClick={create}>
-          Send {invitees.length} invitations
+        <Button full icon={Send} disabled={sending || !name.trim() || invitees.length < 2} onClick={() => void create()}>
+          {sending ? 'Sending invitations…' : `Send ${invitees.length} invitations`}
         </Button>
       }
     >

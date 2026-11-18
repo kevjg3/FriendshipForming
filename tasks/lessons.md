@@ -10,3 +10,9 @@ Patterns from corrections and bug reports, so the same mistake is not made twice
 - **Rule:** measure overlap, don't eyeball it. `coveredPairs()` in `e2e/helpers.ts` lists every node, label, line label and floating control that covers another; `e2e/clutter.spec.ts` runs it on the busiest maps. Add a map there when adding one.
 - **Rule:** never hardcode how much room a docked card needs; pass `onHeight` from `DockCard` into the canvas inset.
 - **Rule:** nothing floats over the middle of a map. Messages go in the docked card slot, with the canvas `inset` reserving room for it.
+
+## Find where an error came from before explaining it (11/17)
+
+- **What happened:** a pasted "relation profiles already exists" error was explained as someone re-running the setup SQL by hand. It actually came from the Supabase GitHub integration, which tries to apply `supabase/migrations/` on every merge to `main`; the database had been set up through the SQL Editor, so its migration history was empty and the integration re-ran the whole file.
+- **Rule:** when the user mentions a commit, check that commit's GitHub checks first (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs` and `/statuses`). Integrations (Vercel, Supabase) report there.
+- **Rule:** a database set up by pasting SQL must have its migration marked applied (`supabase migration repair --status applied <version>`), or every deploy fails.

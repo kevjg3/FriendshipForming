@@ -66,8 +66,6 @@ function leafSpots(center: Point, subtopic: Point, count: number): Point[] {
 }
 /** How close two cluster centres must be for a drop to count as "onto". */
 const MERGE_RADIUS = 104
-/** Zooming in past this reveals every interest's subtopics. */
-const DEEP_ZOOM = 1.3
 const PAIR_ID = 'pair'
 
 interface DragState {
@@ -85,7 +83,6 @@ export function InterestsCanvas() {
   const explore = useExplore()
   const isDesktop = useIsDesktop()
   const [drag, setDrag] = useState<DragState | null>(null)
-  const [deep, setDeep] = useState(false)
   /** Space the docked card takes at the bottom of the map on a phone, as measured. */
   const [cardHeight, setCardHeight] = useState(0)
   const dragRef = useRef<DragState | null>(null)
@@ -172,7 +169,8 @@ export function InterestsCanvas() {
       })
     }
 
-    const expanded = ringIds.filter((root) => !hidden.has(root) && (deep || focusRoot === root))
+    // Expand one chosen cluster. Expanding every cluster while zooming causes collisions.
+    const expanded = ringIds.filter((root) => !hidden.has(root) && focusRoot === root)
     const focusChain = focusId ? ancestorsOf(focusId) : []
     for (const root of expanded) {
       const center = layout[root]
@@ -197,7 +195,7 @@ export function InterestsCanvas() {
     return result
     // `selectedKey` stands in for `selected`, `pair`, `focusId` and `focusRoot`, which derive from it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedKey, layout, nodeSize, drag, deep, count, noteFor, ringIds, hiddenRoots, ringBottom])
+  }, [selectedKey, layout, nodeSize, drag, count, noteFor, ringIds, hiddenRoots, ringBottom])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
@@ -300,7 +298,6 @@ export function InterestsCanvas() {
         onNodeDragStart={onNodeDragStart}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
-        onZoom={(zoom) => setDeep(zoom > DEEP_ZOOM)}
         fitKey={`${isDesktop}|${selectedKey}|${ringKey}`}
         fitIds={phoneFocus}
         inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: Math.max(cardHeight, 40) }) : { bottom: 40 }}
@@ -312,7 +309,7 @@ export function InterestsCanvas() {
             ? drag.target?.ok
               ? `Release to combine with ${interestName(drag.target.id)}`
               : 'Drop it on another interest'
-            : 'Drag one interest onto another to see where they overlap'}
+            : 'Tap an interest to explore it, or drag two together. Lines count shared moments.'}
         </CanvasHint>
       )}
 

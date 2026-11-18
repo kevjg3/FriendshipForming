@@ -25,7 +25,7 @@ describe('rows', () => {
 
   it('sends only the columns that changed', () => {
     expect(ops(seed, { type: 'moveSpaceNode', spaceId: 's-maya-nia', momentId: 'nia-studio', x: 5, y: 7 })).toEqual([
-      { kind: 'update', table: 'space_nodes', key: { space_id: 's-maya-nia', moment_id: 'nia-studio' }, changes: { x: 5, y: 7 } },
+      expect.objectContaining({ kind: 'update', table: 'space_nodes', key: { space_id: 's-maya-nia', moment_id: 'nia-studio' }, changes: { x: 5, y: 7 }, expected: expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }) }),
     ])
   })
 

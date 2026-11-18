@@ -24,6 +24,7 @@ Open the address it prints. It works at laptop width and at phone width (try the
 | `npm run build` | Type-check and build for production |
 | `npm test` | Unit tests for the app logic, and the database access rules checked against a real Postgres (Vitest) |
 | `npm run test:e2e` | End-to-end tests in a real browser at laptop and phone sizes (Playwright). First time: `npx playwright install chromium-headless-shell` |
+| `npm run test:e2e -- --config playwright.live.config.ts` | Live transport/recovery tests with intercepted requests and fake credentials |
 | `npm run lint` | Lint |
 
 ## Real accounts or demo
@@ -34,7 +35,10 @@ Open the address it prints. It works at laptop width and at phone width (try the
 - **Demo** (when no project is configured): sample people saved in this browser, for development, tests
   and offline demos.
 
-Browser tests always build in demo mode, even if `.env.local` configures Supabase. They start their own preview server so an existing real-account build cannot silently replace the test app.
+The default browser suite builds in demo mode, even if `.env.local` configures Supabase. It starts its own preview server so an existing real-account build cannot silently replace the test app.
+
+The separate live-test config starts an isolated server with fake Supabase settings. The latest
+review improvements and their rollout requirements are in [docs/REVIEW_IMPLEMENTATION.md](docs/REVIEW_IMPLEMENTATION.md).
 
 ## Trying the demo as two people
 
@@ -47,6 +51,16 @@ There are no passwords in the demo. You start as **Maya**. To see both sides of 
 **Reset demo data** in the same menu returns everything to the starting point.
 
 Chat keeps unfinished messages in this tab's session storage, separately for each person and shared space. Switching to Plan or refreshing keeps the draft; sending clears it. Incoming messages offer a **New messages** button when you are reading older history.
+
+Post, profile-setup and connection drafts are also kept per person and task in this tab. When posting
+is required to connect, publishing returns to that connection with the new moment selected. Live
+forms wait for server confirmation before clearing their drafts; a failed or unconfirmed save pauses
+dependent changes and offers **Retry saving** or **Reload server state**.
+
+Connections and space tabs show unread messages backed by private per-user read markers. Plans can
+be cancelled, rescheduled or archived to keep an itinerary while starting another; confirmed plans
+export to a calendar file. Group organisers can remove members and transfer ownership before
+leaving. Profiles provide block/unblock and private reporting controls.
 
 Plans show each stop's end time, the full itinerary's time range (including breaks), and a warning if stops overlap. Late-night finishes are marked **next day**.
 
@@ -72,7 +86,7 @@ e2e/            Playwright tests
 
 **Data.** Every change is an action handled by one pure reducer (`src/lib/actions.ts`); screens only use `dispatch` and the selector functions. `src/lib/store.ts` hands each change to a backend:
 
-- **Live** (`src/lib/live/`): the change shows at once and is saved in the background. `rows.ts` turns the change into the exact inserts, updates and deletes the database needs; accepting a request runs as one database function. Other people's changes arrive over Supabase Realtime, which only sends each person what the access rules let them see. If the server refuses a change, the person is told why and the screen reloads the true state.
+- **Live** (`src/lib/live/`): the change shows at once and is saved in the background. `rows.ts` turns it into database operations committed in one transaction; retries use the same request ID. Acceptance and organiser transfer use dedicated functions. Realtime refreshes affected tables/spaces under the access rules. An unconfirmed save pauses dependent writes and offers retry or server reload; critical forms retain drafts until acknowledgement.
 - **Demo** (`src/lib/demo.ts`): saved in this browser before it is shown, and shared between its tabs.
 
 **Privacy.** Enforced by the database, not just the screens (`supabase/migrations/`): requests are visible only to the two people in them; a shared space and its chat, moments and plan only to its members; the "about you" line only to people you are connected with; saves only to you. Signed-out visitors can read nothing.

@@ -4,11 +4,12 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Photo } from '../../components/ui/Photo'
 import type { Message, Moment, Space } from '../../data/types'
-import { act } from '../../lib/act'
+import { act, actConfirmed } from '../../lib/act'
 import { rootsOf } from '../../lib/interests'
 import type { Presence } from '../../lib/presence'
-import { addableMoments, getMoment, getProfile, planFor, spaceMessages, spaceMoments, stopsFor } from '../../lib/selectors'
-import { newId, useDb, useMe } from '../../lib/store'
+import { addableMoments, getMoment, getProfile, isBlocked, planFor, spaceMessages, spaceMoments, stopsFor } from '../../lib/selectors'
+import { getMode, newId, useDb, useMe } from '../../lib/store'
+import { hasOlderMessages, loadOlderMessages } from '../../lib/live/backend'
 import { clockTime } from '../../lib/time'
 import { useMomentSheet } from '../explore/useExplore'
 import { AddMomentSheet } from './AddMomentSheet'
@@ -79,6 +80,10 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
   const lastMessageId = useRef<string | undefined>(undefined)
   const [unread, setUnread] = useState(false)
   const [attaching, setAttaching] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const historyHeight = useRef<number | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -88,15 +93,35 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
   const hasSpoken = messages.some((message) => !message.system && message.authorId === me.id)
   const othersMoments = spaceMoments(db, space.id).filter((moment) => moment.ownerId !== me.id)
   const typingNames = presence.typing.map((id) => getProfile(db, id)?.name).filter(Boolean)
+  const blocked = space.kind === 'pair' && space.memberIds.some((id) => isBlocked(db, me.id, id))
 
   const scrollToLatest = () => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
     nearBottom.current = true
     setUnread(false)
+    markRead()
   }
+
+  const markRead = () => {
+    if (document.visibilityState !== 'visible' || !nearBottom.current) return
+    const at = messages.at(-1)?.createdAt
+    const previous = db.readMarkers.find((marker) => marker.spaceId === space.id && marker.userId === me.id)?.lastReadAt ?? 0
+    if (at && at > previous) act({ type: 'markRead', spaceId: space.id, userId: me.id, at })
+  }
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === 'visible') markRead() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [messages, me.id, space.id])
 
   useEffect(() => {
     const latest = messages.at(-1)
+    if (historyHeight.current !== null && scroller.current) {
+      scroller.current.scrollTop += scroller.current.scrollHeight - historyHeight.current
+      historyHeight.current = null
+      lastMessageId.current = latest?.id
+      return
+    }
     const changed = latest?.id !== lastMessageId.current
     const sentByMe = changed && latest?.authorId === me.id && !latest.system
     if (nearBottom.current || sentByMe) scrollToLatest()
@@ -104,16 +129,20 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
     lastMessageId.current = latest?.id
   }, [messages, typingNames.length, me.id])
 
-  const send = (body: string, momentId: string | null = null) => {
+  const send = async (body: string, momentId: string | null = null) => {
+    if (sending || blocked) return
     const trimmed = body.trim().slice(0, MESSAGE_LIMIT)
     if (!trimmed && !momentId) return
     const message: Message = { id: newId('msg'), spaceId: space.id, authorId: me.id, body: trimmed, momentId, system: false, createdAt: Date.now() }
-    if (act({ type: 'sendMessage', message })) setText('')
+    setSending(true)
+    try {
+      if (await actConfirmed({ type: 'sendMessage', message })) setText('')
+    } finally { setSending(false) }
   }
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    send(text)
+    void send(text)
     input.current?.focus()
   }
 
@@ -122,8 +151,16 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
       <div ref={scroller} onScroll={(event) => {
         const node = event.currentTarget
         nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 64
-        if (nearBottom.current) setUnread(false)
+        if (nearBottom.current) { setUnread(false); markRead() }
       }} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" role="log" aria-label="Messages" aria-live="polite">
+        {getMode() === 'live' && hasOlderMessages(space.id) && <div className="text-center"><Button variant="secondary" size="sm" disabled={loadingOlder} onClick={async () => {
+          setLoadingOlder(true); setHistoryError('')
+          historyHeight.current = scroller.current?.scrollHeight ?? null
+          nearBottom.current = false
+          try { await loadOlderMessages(space.id) } catch { setHistoryError('Older messages could not load. Please try again.'); historyHeight.current = null }
+          finally { setLoadingOlder(false) }
+        }}>{loadingOlder ? 'Loading…' : 'Load older messages'}</Button></div>}
+        {historyError && <p role="alert" className="text-sm text-danger">{historyError}</p>}
         {messages.map((message) => {
           if (message.system) {
             return (
@@ -164,7 +201,7 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
         </div>
       )}
 
-      {!hasSpoken && (
+      {!hasSpoken && !blocked && (
         <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-4 pb-2" aria-label="Ways to start">
           {starters(space, othersMoments).map((starter) => (
             <button
@@ -182,13 +219,15 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
         </div>
       )}
 
+      {blocked && <p className="px-4 py-2 text-sm text-ink-muted" role="status">Messaging is unavailable while either person has blocked the other. Your previous conversation is still here.</p>}
       <form onSubmit={onSubmit} className="flex shrink-0 items-center gap-2 border-t border-line bg-canvas px-3 py-2 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
-        <IconButton icon={Paperclip} label="Share one of your moments" onClick={() => setAttaching(true)} />
+        <IconButton icon={Paperclip} label="Share one of your moments" disabled={blocked || sending} onClick={() => setAttaching(true)} />
         <label className="min-w-0 flex-1">
           <span className="sr-only">Message</span>
           <input
             ref={input}
             value={text}
+            readOnly={sending || blocked}
             maxLength={MESSAGE_LIMIT}
             onChange={(event) => {
               setText(event.target.value)
@@ -200,7 +239,7 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
             className="min-h-11 w-full rounded-full border border-line bg-surface px-4 focus:border-lavender-ink focus:outline-none"
           />
         </label>
-        <IconButton icon={Send} label="Send message" type="submit" disabled={!text.trim()} className="!border-transparent !bg-ink !text-canvas" />
+        <IconButton icon={Send} label={sending ? 'Sending message' : 'Send message'} type="submit" disabled={blocked || sending || !text.trim()} className="!border-transparent !bg-ink !text-canvas" />
       </form>
 
       <AddMomentSheet
@@ -209,7 +248,7 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
         title="Share a moment"
         hint="It appears in the chat, where anyone can add it to the plan."
         moments={[...spaceMoments(db, space.id).filter((moment) => moment.ownerId === me.id), ...addableMoments(db, space, me.id)]}
-        onPick={(moment) => send(text, moment.id)}
+        onPick={(moment) => { void send(text, moment.id) }}
       />
     </div>
   )

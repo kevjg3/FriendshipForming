@@ -65,14 +65,16 @@ export const isSaved = (db: Db, userId: Id, momentId: Id): boolean =>
 
 /** Other people's moments under every selected interest, most relevant to the viewer first. */
 export function discoverMoments(db: Db, viewer: Profile, selected: readonly Id[]): Moment[] {
-  const candidates = db.moments.filter((moment) => moment.ownerId !== viewer.id && matchesAll(moment.interestIds, selected))
+  const candidates = db.moments.filter((moment) => moment.ownerId !== viewer.id && !isBlocked(db, viewer.id, moment.ownerId) && matchesAll(moment.interestIds, selected))
   return rankMoments(viewer, candidates)
 }
 
 /** How many discoverable moments sit under both interests: the weight of the edge between two clusters. */
 export function overlapCount(db: Db, viewerId: Id, selected: readonly Id[]): number {
-  return db.moments.filter((moment) => moment.ownerId !== viewerId && matchesAll(moment.interestIds, selected)).length
+  return db.moments.filter((moment) => moment.ownerId !== viewerId && !isBlocked(db, viewerId, moment.ownerId) && matchesAll(moment.interestIds, selected)).length
 }
+
+export const isBlocked = (db: Db, a: Id, b: Id): boolean => db.blocks.some((block) => (block.blockerId === a && block.blockedId === b) || (block.blockerId === b && block.blockedId === a))
 
 export function pairSpace(db: Db, a: Id, b: Id): Space | undefined {
   return db.spaces.find((space) => space.kind === 'pair' && space.memberIds.includes(a) && space.memberIds.includes(b))
@@ -152,7 +154,15 @@ export function spaceMoments(db: Db, spaceId: Id): Moment[] {
     .filter((moment): moment is Moment => Boolean(moment))
 }
 
-export const planFor = (db: Db, spaceId: Id): Plan | undefined => db.plans.find((plan) => plan.spaceId === spaceId)
+export const planFor = (db: Db, spaceId: Id): Plan | undefined => db.plans.find((plan) => plan.spaceId === spaceId && plan.status !== 'archived')
+export const planHistory = (db: Db, spaceId: Id): Plan[] => db.plans.filter((plan) => plan.spaceId === spaceId && plan.status === 'archived').sort((a, b) => b.date.localeCompare(a.date))
+
+export function unreadMessages(db: Db, spaceId: Id, userId: Id): number {
+  const read = db.readMarkers.find((marker) => marker.spaceId === spaceId && marker.userId === userId)?.lastReadAt ?? 0
+  return db.messages.filter((message) => message.spaceId === spaceId && message.authorId !== userId && !message.system && message.createdAt > read).length
+}
+
+export const unreadTotal = (db: Db, userId: Id) => spacesFor(db, userId).reduce((total, space) => total + unreadMessages(db, space.id, userId), 0)
 
 export const stopsFor = (db: Db, planId: Id): PlanStop[] => db.planStops.filter((stop) => stop.planId === planId)
 

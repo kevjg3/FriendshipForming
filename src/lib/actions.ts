@@ -38,6 +38,13 @@ export type Action =
   | { type: 'proposePlan'; planId: Id; userId: Id }
   | { type: 'setRsvp'; planId: Id; userId: Id; rsvp: Rsvp }
   | { type: 'reopenPlan'; planId: Id }
+  | { type: 'archivePlan'; planId: Id }
+  | { type: 'cancelPlan'; planId: Id }
+  | { type: 'markRead'; spaceId: Id; userId: Id; at: number }
+  | { type: 'leaveGroup'; spaceId: Id; userId: Id; successorId: Id | null }
+  | { type: 'removeMember'; spaceId: Id; userId: Id }
+  | { type: 'blockPerson'; userId: Id; otherId: Id; blocked: boolean }
+  | { type: 'reportPerson'; report: Db['reports'][number] }
 
 const MAX_SPACE_INTERESTS = 5
 const DEFAULT_FIRST_STOP = '14:00'
@@ -90,7 +97,7 @@ function touchPlan(db: Db, planId: Id, update: (plan: Plan) => Plan = (plan) => 
   return {
     ...db,
     plans: db.plans.map((plan) =>
-      plan.id === planId ? { ...update(plan), status: 'draft' as const, proposedBy: null, rsvps: {} } : plan,
+      plan.id === planId ? { ...update(plan), revision: (plan.revision ?? 0) + 1, status: 'draft' as const, proposedBy: null, rsvps: {} } : plan,
     ),
   }
 }
@@ -345,7 +352,7 @@ export function reduce(db: Db, action: Action): Db {
       return action.message.body.trim() || action.message.momentId ? { ...db, messages: [...db.messages, action.message] } : db
 
     case 'createPlan':
-      return db.plans.some((plan) => plan.spaceId === action.plan.spaceId) ? db : { ...db, plans: [...db.plans, action.plan] }
+      return db.plans.some((plan) => plan.spaceId === action.plan.spaceId && plan.status !== 'archived') ? db : { ...db, plans: [...db.plans, action.plan] }
 
     case 'updatePlan':
       return touchPlan(db, action.planId, (plan) => ({ ...plan, ...action.patch }))
@@ -387,7 +394,7 @@ export function reduce(db: Db, action: Action): Db {
         ...db,
         plans: db.plans.map((plan) =>
           plan.id === action.planId
-            ? { ...plan, status: 'proposed' as const, proposedBy: action.userId, rsvps: { [action.userId]: 'going' as const } }
+            ? { ...plan, revision: (plan.revision ?? 0) + 1, status: 'proposed' as const, proposedBy: action.userId, rsvps: { [action.userId]: 'going' as const } }
             : plan,
         ),
       }
@@ -398,12 +405,47 @@ export function reduce(db: Db, action: Action): Db {
         ...db,
         plans: db.plans.map((plan) =>
           plan.id === action.planId && plan.status === 'proposed'
-            ? { ...plan, rsvps: { ...plan.rsvps, [action.userId]: action.rsvp } }
+            ? { ...plan, revision: (plan.revision ?? 0) + 1, rsvps: { ...plan.rsvps, [action.userId]: action.rsvp } }
             : plan,
         ),
       }
 
     case 'reopenPlan':
       return touchPlan(db, action.planId)
+
+    case 'cancelPlan':
+    case 'archivePlan':
+      return { ...db, plans: db.plans.map((plan) => plan.id === action.planId ? { ...plan, revision: (plan.revision ?? 0) + 1, status: action.type === 'archivePlan' ? 'archived' as const : 'cancelled' as const } : plan) }
+
+    case 'markRead': {
+      const previous = db.readMarkers.find((marker) => marker.spaceId === action.spaceId && marker.userId === action.userId)
+      if (previous && previous.lastReadAt >= action.at) return db
+      return { ...db, readMarkers: [...db.readMarkers.filter((marker) => marker !== previous), { spaceId: action.spaceId, userId: action.userId, lastReadAt: action.at }] }
+    }
+
+    case 'leaveGroup':
+    case 'removeMember': {
+      const space = db.spaces.find((item) => item.id === action.spaceId)
+      if (!space || space.kind !== 'group') return db
+      if (space.ownerId === action.userId && (action.type !== 'leaveGroup' || !action.successorId || action.successorId === action.userId || !space.memberIds.includes(action.successorId))) return db
+      return mapSpace(db, space.id, (item) => ({ ...item,
+        ownerId: action.type === 'leaveGroup' && item.ownerId === action.userId ? action.successorId! : item.ownerId,
+        memberIds: item.memberIds.filter((id) => id !== action.userId),
+        invitedIds: item.invitedIds.filter((id) => id !== action.userId), requestedIds: item.requestedIds.filter((id) => id !== action.userId),
+      }))
+    }
+
+    case 'blockPerson': {
+      if (action.userId === action.otherId) return db
+      const blocks = db.blocks.filter((block) => !(block.blockerId === action.userId && block.blockedId === action.otherId))
+      if (action.blocked) blocks.push({ blockerId: action.userId, blockedId: action.otherId })
+      return { ...db, blocks, connections: action.blocked ? db.connections.map((connection) => {
+        if (connection.status !== 'pending' || ![connection.fromUserId, connection.toUserId].includes(action.userId) || ![connection.fromUserId, connection.toUserId].includes(action.otherId)) return connection
+        return { ...connection, status: connection.fromUserId === action.userId ? 'cancelled' as const : 'declined' as const }
+      }) : db.connections }
+    }
+
+    case 'reportPerson':
+      return { ...db, reports: [...db.reports, action.report] }
   }
 }

@@ -1,12 +1,12 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js'
-import { toast } from '../../components/ui/Toast'
 import { dbSchema, type Db } from '../../data/types'
 import type { Action } from '../actions'
 import { setPresenceTransport } from '../presence'
-import { EMPTY_DB, getDb, getStatus, getUserId, installBackend, receive, setStatus, setUserId, type Backend } from '../store'
-import { describeError, supabase } from './client'
+import { EMPTY_DB, getDb, getStatus, getUserId, installBackend, newId, receive, setConnectionState, setStatus, setSyncProblem, setUserId, waitForSaves, type Backend } from '../store'
+import { describeError, describeLoadError, supabase } from './client'
 import { liveTransport } from './presence'
-import { dbToRows, diffRows, rowsToDb, TABLES, type Op, type Row, type Rows, type Table } from './rows'
+import { dbToRows, diffRows, KEYS, rowsToDb, TABLES, type Row, type Rows, type Table } from './rows'
+import { WriteQueue } from './writeQueue'
 
 /**
  * Live backend: real accounts in Supabase. Changes show at once and are saved in the background, in
@@ -15,9 +15,10 @@ import { dbToRows, diffRows, rowsToDb, TABLES, type Op, type Row, type Rows, typ
  * app comes back into view and every so often, in case a live update was missed.
  */
 const NEWEST_MOMENTS = 1000
-const NEWEST_MESSAGES = 2000
+const MESSAGE_PAGE = 100
+const QUERY_PAGE = 500
 const RELOAD_DEBOUNCE_MS = 150
-const SAFETY_RELOAD_MS = 20_000
+const SAFETY_RELOAD_MS = 60_000
 
 interface Order {
   column: string
@@ -33,44 +34,95 @@ const ORDER: Partial<Record<Table, Order>> = {
   space_members: { column: 'created_at', ascending: true },
   connections: { column: 'created_at', ascending: true },
   space_links: { column: 'created_at', ascending: true },
-  messages: { column: 'created_at', ascending: false, limit: NEWEST_MESSAGES },
+  messages: { column: 'created_at', ascending: false },
   plan_stops: { column: 'time', ascending: true },
 }
 
-async function fetchTable(table: Table): Promise<Row[]> {
+async function fetchTable(table: Table, spaceId?: string, limit?: number): Promise<Row[]> {
   const order = ORDER[table]
-  const base = supabase().from(table).select('*')
-  const ordered = order ? base.order(order.column, { ascending: order.ascending }) : base
-  const { data, error } = await (order?.limit ? ordered.limit(order.limit) : ordered)
-  if (error) throw error
-  const rows = (data ?? []) as Row[]
-  // The newest messages were fetched; the chat reads oldest first.
+  const rows: Row[] = []
+  const maximum = limit ?? order?.limit ?? Infinity
+  for (let offset = 0; offset < maximum; offset += QUERY_PAGE) {
+    let query = supabase().from(table).select('*')
+    if (spaceId) query = query.eq(table === 'moments' ? 'owner_id' : 'space_id', spaceId)
+    if (order) query = query.order(order.column, { ascending: order.ascending })
+    for (const key of KEYS[table]) if (key !== order?.column) query = query.order(key, { ascending: order?.ascending ?? true })
+    const count = Math.min(QUERY_PAGE, maximum - offset)
+    const { data, error } = await query.range(offset, offset + count - 1)
+    if (error) throw error
+    const batch = (data ?? []) as Row[]
+    rows.push(...batch)
+    if (batch.length < count) break
+  }
   return table === 'messages' ? rows.reverse() : rows
 }
 
-async function fetchAll(): Promise<Db> {
-  const results = await Promise.all(TABLES.map(fetchTable))
-  const rows = Object.fromEntries(TABLES.map((table, index) => [table, results[index]])) as Rows
+let rowCache: Rows | null = null
+let sessionGeneration = 0
+const messageWindows = new Map<string, number>()
+const olderMessages = new Map<string, boolean>()
+export function hasOlderMessages(spaceId: string): boolean { return olderMessages.get(spaceId) ?? false }
+export async function loadOlderMessages(spaceId: string): Promise<void> {
+  if (!await waitForSaves()) return
+  const actor = getUserId()
+  const generation = writeGeneration
+  messageWindows.set(spaceId, (messageWindows.get(spaceId) ?? MESSAGE_PAGE) + MESSAGE_PAGE)
+  const fresh = await fetchAll(['messages'], new Set([spaceId]))
+  if (getUserId() !== actor) return
+  if (pendingWrites === 0 && generation === writeGeneration) receive(fresh)
+  else scheduleReload(0, ['messages'], spaceId)
+}
+
+async function fetchAll(tables: readonly Table[] = TABLES, messageSpaces?: Set<string>): Promise<Db> {
+  const account = getUserId()
+  const session = sessionGeneration
+  const wanted = new Set(rowCache ? tables : TABLES)
+  const rows = { ...(rowCache ?? Object.fromEntries(TABLES.map((table) => [table, []]))) } as Rows
+  const reads = [...wanted].filter((table) => table !== 'messages')
+  await Promise.all(reads.map(async (table) => { rows[table] = await fetchTable(table) }))
+  if (wanted.has('moments') && account) {
+    const own = await fetchTable('moments', account, Infinity)
+    rows.moments = [...new Map([...rows.moments, ...own].map((moment) => [moment.id, moment])).values()]
+  }
+  if (wanted.has('messages') || wanted.has('space_members') || wanted.has('spaces')) {
+    const memberSpaces = rows.space_members.filter((member) => member.user_id === account && member.status === 'member').map((member) => String(member.space_id))
+    const selected = messageSpaces && rowCache && !wanted.has('spaces') && !wanted.has('space_members') ? memberSpaces.filter((id) => messageSpaces.has(id)) : memberSpaces
+    const loaded = await Promise.all(selected.map(async (spaceId) => {
+      const count = messageWindows.get(spaceId) ?? MESSAGE_PAGE
+      const messages = await fetchTable('messages', spaceId, count + 1)
+      if (session === sessionGeneration) olderMessages.set(spaceId, messages.length > count)
+      return messages.slice(-count)
+    }))
+    rows.messages = [...rows.messages.filter((message) => memberSpaces.includes(String(message.space_id)) && !selected.includes(String(message.space_id))), ...loaded.flat()]
+  }
+  // Discovery has a bounded newest window; saved, connected and attached moments remain available.
+  const referenced = new Set([
+    ...rows.saves.map((r) => r.moment_id), ...rows.space_nodes.map((r) => r.moment_id),
+    ...rows.connections.flatMap((r) => [r.from_moment, r.to_moment]),
+    ...rows.space_links.flatMap((r) => [r.a, r.b]), ...rows.messages.map((r) => r.moment_id), ...rows.plan_stops.map((r) => r.moment_id),
+  ].filter((id): id is string => typeof id === 'string'))
+  const present = new Set(rows.moments.map((moment) => moment.id))
+  const missing = [...referenced].filter((id) => !present.has(id))
+  for (let offset = 0; offset < missing.length; offset += 100) {
+    const { data, error } = await supabase().from('moments').select('*').in('id', missing.slice(offset, offset + 100))
+    if (error) throw error
+    rows.moments = [...rows.moments, ...(data ?? []) as Row[]]
+  }
   const parsed = dbSchema.safeParse(rowsToDb(rows))
   if (!parsed.success) throw new Error('The server sent data this version of the app cannot read. Try reloading the page.')
+  if (session !== sessionGeneration || account !== getUserId()) throw new Error('The account changed while loading.')
+  rowCache = rows
   return parsed.data
 }
 
 /* ── Saving ─────────────────────────────────────────────────────────────────────────────────────── */
 
-async function run(op: Op): Promise<void> {
-  const table = supabase().from(op.table)
-  if (op.kind === 'insert') {
-    // Two people can start the same interest at once; the second one simply uses the first.
-    const { error } = op.table === 'interests' ? await table.upsert(op.row, { onConflict: 'id', ignoreDuplicates: true }) : await table.insert(op.row)
+async function write(prev: Db, next: Db, action: Action, requestId: string): Promise<void> {
+  if (action.type === 'leaveGroup') {
+    const { error } = await supabase().rpc('leave_group', { p_space: action.spaceId, p_successor: action.successorId, p_request: requestId })
     if (error) throw error
     return
   }
-  const { error } = op.kind === 'update' ? await table.update(op.changes).match(op.key) : await table.delete().match(op.key)
-  if (error) throw error
-}
-
-async function write(prev: Db, next: Db, action: Action): Promise<void> {
   if (action.type === 'respondConnection' && action.accept) {
     // Accepting creates rows that belong to both people, so the server does it in one step.
     const space = next.spaces.find((item) => item.id === action.spaceId)
@@ -84,34 +136,52 @@ async function write(prev: Db, next: Db, action: Action): Promise<void> {
     if (error) throw error
     return
   }
-  for (const op of diffRows(dbToRows(prev), dbToRows(next))) await run(op)
+  // Event triggers produce authoritative system messages in the same transaction as the change.
+  const ops = diffRows(dbToRows(prev), dbToRows(next)).filter((op) => !(op.table === 'messages' && op.kind === 'insert' && op.row.system))
+  const plans = prev.plans.filter((plan) => next.plans.some((changed) => changed.id === plan.id && (changed.revision ?? 0) !== (plan.revision ?? 0))).map((plan) => ({ id: plan.id, revision: plan.revision ?? 0 }))
+  if (ops.length === 0 && plans.length === 0) return
+  const { error } = await supabase().rpc('apply_changes', { p_id: requestId, p_ops: ops, p_plans: plans })
+  if (error) throw error
 }
 
-let chain: Promise<void> = Promise.resolve()
 let pendingWrites = 0
 /** Bumped by every local change, so a reload that started before it cannot overwrite it. */
 let writeGeneration = 0
+const queue = new WriteQueue((error) => {
+  setSyncProblem(`${describeError(error)} This save could not be confirmed.`, () => {
+    setSyncProblem(null)
+    queue.retry()
+  }, () => {
+    setSyncProblem(null)
+    setStatus('loading')
+    queue.discard()
+    void waitForSaves().then(() => loadEverything())
+  })
+})
 
 const backend: Backend = {
   mode: 'live',
   latest: () => null,
   persist: (prev, next, action) => {
     if (action.type === 'reset') return false
+    const actor = getUserId()
+    const requestId = newId('save')
     pendingWrites += 1
     writeGeneration += 1
-    chain = chain
-      .then(() => write(prev, next, action))
-      .catch((error: unknown) => {
-        toast.error(describeError(error))
-        reloadWanted = true
-      })
-      .finally(() => {
+    const touched = new Set(diffRows(dbToRows(prev), dbToRows(next)).map((op) => op.table))
+    if (prev.plans !== next.plans) touched.add('plans')
+    if (['createGroup', 'respondInvite', 'respondJoin', 'leaveGroup', 'removeMember', 'proposePlan', 'reopenPlan', 'cancelPlan', 'archivePlan', 'setRsvp', 'updatePlan', 'updateStop', 'addStop', 'removeStop', 'reorderStops'].includes(action.type)) touched.add('messages')
+    scheduleReload(RELOAD_DEBOUNCE_MS, action.type === 'deleteMoment' ? TABLES : [...touched])
+    return queue.enqueue(async () => {
+      if (actor !== getUserId()) throw new Error('Your account changed. Discard these changes and try again.')
+      await write(prev, next, action, requestId)
+    }).then((saved) => {
+      if (saved && pendingWrites === 1) updateReadiness()
+      return saved
+    }).finally(() => {
         pendingWrites -= 1
-        if (pendingWrites === 0 && reloadWanted) scheduleReload(0)
-        updateReadiness()
+        if (pendingWrites === 0) scheduleReload(0, [])
       })
-    updateReadiness()
-    return true
   },
 }
 
@@ -120,9 +190,17 @@ const backend: Backend = {
 let reloadWanted = false
 let reloading = false
 let reloadTimer: number | undefined
+const dirtyTables = new Set<Table>()
+const dirtySpaces = new Set<string>()
+let allMessageSpaces = false
 
-function scheduleReload(delay = RELOAD_DEBOUNCE_MS): void {
+function scheduleReload(delay = RELOAD_DEBOUNCE_MS, tables: readonly Table[] = TABLES, spaceId?: string): void {
   if (!getUserId()) return
+  tables.forEach((table) => dirtyTables.add(table))
+  if (tables.includes('messages')) {
+    if (spaceId) dirtySpaces.add(spaceId)
+    else allMessageSpaces = true
+  }
   reloadWanted = true
   window.clearTimeout(reloadTimer)
   reloadTimer = window.setTimeout(() => void reload(), delay)
@@ -134,15 +212,20 @@ async function reload(): Promise<void> {
   reloadWanted = false
   reloading = true
   const generation = writeGeneration
+  const session = sessionGeneration
+  const tables = [...dirtyTables]
+  const spaces = allMessageSpaces ? undefined : new Set(dirtySpaces)
+  dirtyTables.clear(); dirtySpaces.clear(); allMessageSpaces = false
   try {
-    const fresh = await fetchAll()
+    const fresh = await fetchAll(tables, spaces)
+    if (session !== sessionGeneration) return
     if (pendingWrites === 0 && generation === writeGeneration) receive(fresh)
-    else reloadWanted = true
+    else scheduleReload()
   } catch {
-    // Keep showing what we have; the next reload will try again.
+    // Keep the last snapshot and retry on the next focus or safety refresh.
   } finally {
     reloading = false
-    if (reloadWanted) scheduleReload()
+    if (reloadWanted) scheduleReload(RELOAD_DEBOUNCE_MS, [])
     updateReadiness()
   }
 }
@@ -160,15 +243,22 @@ let channel: RealtimeChannel | null = null
 function startRealtime(): void {
   stopRealtime()
   let next = supabase().channel('database-changes')
-  for (const table of TABLES) next = next.on('postgres_changes', { event: '*', schema: 'public', table }, () => scheduleReload())
+  for (const table of TABLES) next = next.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+    const row = (payload.new ?? {}) as Row
+    scheduleReload(RELOAD_DEBOUNCE_MS, [table], typeof row.space_id === 'string' ? row.space_id : undefined)
+  })
   channel = next.subscribe((state) => {
-    if (state === 'SUBSCRIBED') scheduleReload()
+    if (channel !== next) return
+    if (state === 'SUBSCRIBED') { setConnectionState('connected'); scheduleReload() }
+    else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') setConnectionState('reconnecting')
   })
 }
 
 function stopRealtime(): void {
-  if (channel) void supabase().removeChannel(channel)
+  const previous = channel
   channel = null
+  if (previous) void supabase().removeChannel(previous)
+  setConnectionState('connecting')
 }
 
 /* ── Signing in and out ─────────────────────────────────────────────────────────────────────────── */
@@ -181,14 +271,16 @@ export function accountEmail(): string {
 }
 
 export async function loadEverything(): Promise<void> {
+  const session = sessionGeneration
   setStatus('loading')
   try {
     const fresh = await fetchAll()
+    if (session !== sessionGeneration) return
     receive(fresh)
     startRealtime()
-    setStatus(fresh.profiles.some((profile) => profile.id === getUserId()) ? 'ready' : 'needsProfile')
+    if (getStatus().status !== 'recovering') setStatus(fresh.profiles.some((profile) => profile.id === getUserId()) ? 'ready' : 'needsProfile')
   } catch (error: unknown) {
-    setStatus('error', describeError(error))
+    if (session === sessionGeneration) setStatus('error', describeLoadError(error))
   }
 }
 
@@ -196,6 +288,10 @@ async function applySession(session: Session | null): Promise<void> {
   const id = session?.user.id ?? ''
   sessionEmail = session?.user.email ?? ''
   if (!id) {
+    sessionGeneration += 1
+    queue.discard()
+    setSyncProblem(null)
+    rowCache = null; messageWindows.clear(); olderMessages.clear()
     sessionUserId = ''
     stopRealtime()
     receive(EMPTY_DB)
@@ -204,6 +300,10 @@ async function applySession(session: Session | null): Promise<void> {
     return
   }
   if (id === sessionUserId) return
+  sessionGeneration += 1
+  queue.discard()
+  setSyncProblem(null)
+  rowCache = null; messageWindows.clear(); olderMessages.clear()
   sessionUserId = id
   setUserId(id)
   await loadEverything()
@@ -216,9 +316,25 @@ export function startLive(): void {
   supabase().auth.onAuthStateChange((event, session) => {
     if (event === 'TOKEN_REFRESHED') return
     // Supabase asks that its own calls not be awaited inside this callback.
-    window.setTimeout(() => void applySession(session), 0)
+    window.setTimeout(() => {
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        if (sessionUserId !== session.user.id) {
+          sessionGeneration += 1
+          queue.discard()
+          setSyncProblem(null)
+          rowCache = null; messageWindows.clear(); olderMessages.clear()
+          receive(EMPTY_DB)
+        }
+        sessionUserId = session.user.id
+        sessionEmail = session.user.email ?? ''
+        setUserId(session.user.id)
+        setStatus('recovering')
+      } else void applySession(session)
+    }, 0)
   })
   window.addEventListener('focus', () => scheduleReload())
+  window.addEventListener('online', () => scheduleReload())
+  window.addEventListener('offline', () => setConnectionState('reconnecting'))
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') scheduleReload()
   })
@@ -236,14 +352,23 @@ export async function signIn(email: string, password: string): Promise<string | 
 
 /** Returns an error, or whether the person must confirm their email before signing in. */
 export async function signUp(email: string, password: string): Promise<{ error: string | null; confirmEmail: boolean }> {
-  const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
+  const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}${window.location.search}` } })
   if (error) return { error: /registered/i.test(error.message) ? 'There is already an account with that email. Sign in instead.' : error.message, confirmEmail: false }
   return { error: null, confirmEmail: !data.session }
 }
 
 export async function sendPasswordReset(email: string): Promise<string | null> {
-  const { error } = await supabase().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/` })
+  const { error } = await supabase().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
   return error ? error.message : null
+}
+
+export async function completePasswordRecovery(password: string): Promise<string | null> {
+  try {
+    const { error } = await supabase().auth.updateUser({ password })
+    if (error) return error.message
+    await loadEverything()
+    return null
+  } catch (error) { return describeError(error) }
 }
 
 export async function signOut(): Promise<void> {

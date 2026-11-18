@@ -62,17 +62,11 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
         )}
       </header>
       <button type="button" className="block w-full" onClick={() => sheet.open(moment.id)} aria-label={`Open ${owner.name}'s moment at ${moment.place}`}>
-        <Photo photo={moment.photo} alt={`${moment.place}: ${moment.caption}`} width={480} eager={eager} />
+        <Photo photo={moment.photo} alt={`${moment.place}: ${moment.caption}`} width={480} ratio={4 / 3} eager={eager} />
       </button>
       <div className="flex flex-1 flex-col gap-3 p-3.5">
         <p>{moment.caption}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {moment.interestIds.map((id) => (
-            <InterestTag key={id} id={id} />
-          ))}
-        </div>
         {owner.id !== me.id && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
-        <p className="text-sm text-ink-muted">{timeAgo(moment.createdAt, now)}</p>
         <div className="mt-auto flex items-center gap-2 pt-1">
           {cta?.to ? (
             <Link to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
@@ -86,6 +80,10 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
             <Network size={20} strokeWidth={1.9} aria-hidden />
           </Link>
         </div>
+        <div className="flex flex-wrap gap-1.5">
+          {moment.interestIds.map((id) => <InterestTag key={id} id={id} />)}
+        </div>
+        <p className="text-sm text-ink-muted">{timeAgo(moment.createdAt, now)}</p>
       </div>
     </article>
   )

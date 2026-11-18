@@ -8,7 +8,7 @@ import type { Db, Plan, Rsvp, Space } from '../../data/types'
  */
 export const TABLES = [
   'profiles', 'profile_bios', 'interests', 'moments', 'saves', 'spaces', 'space_members', 'connections',
-  'space_nodes', 'space_links', 'messages', 'plans', 'plan_rsvps', 'plan_stops',
+  'space_nodes', 'space_links', 'messages', 'plans', 'plan_rsvps', 'plan_stops', 'space_reads', 'blocks', 'reports',
 ] as const
 export type Table = (typeof TABLES)[number]
 
@@ -20,6 +20,8 @@ export const KEYS: Record<Table, string[]> = {
   profiles: ['id'], profile_bios: ['id'], interests: ['id'], moments: ['id'], saves: ['user_id', 'moment_id'], spaces: ['id'], space_members: ['space_id', 'user_id'],
   connections: ['id'], space_nodes: ['space_id', 'moment_id'], space_links: ['id'], messages: ['id'], plans: ['id'],
   plan_rsvps: ['plan_id', 'user_id'], plan_stops: ['id'],
+  space_reads: ['space_id', 'user_id'],
+  blocks: ['blocker_id', 'blocked_id'], reports: ['id'],
 }
 
 const iso = (ms: number): string => new Date(ms).toISOString()
@@ -52,9 +54,12 @@ export function dbToRows(db: Db): Rows {
     space_nodes: db.spaceNodes.map((n) => ({ space_id: n.spaceId, moment_id: n.momentId, x: n.x, y: n.y, added_by: n.addedBy })),
     space_links: db.spaceLinks.map((l) => ({ id: l.id, space_id: l.spaceId, a: l.a, b: l.b, created_by: l.createdBy, reason_ids: l.reasonIds })),
     messages: db.messages.map((m) => ({ id: m.id, space_id: m.spaceId, author_id: m.authorId, body: m.body, moment_id: m.momentId, system: m.system, created_at: iso(m.createdAt) })),
-    plans: db.plans.map((p) => ({ id: p.id, space_id: p.spaceId, title: p.title, date: p.date, status: p.status, proposed_by: p.proposedBy })),
+    plans: db.plans.map((p) => ({ id: p.id, space_id: p.spaceId, title: p.title, date: p.date, status: p.status, proposed_by: p.proposedBy, ...(p.revision === undefined ? {} : { revision: p.revision }) })),
     plan_rsvps: db.plans.flatMap((p) => Object.entries(p.rsvps).map(([user_id, rsvp]) => ({ plan_id: p.id, user_id, rsvp }))),
     plan_stops: db.planStops.map((s) => ({ id: s.id, plan_id: s.planId, moment_id: s.momentId, title: s.title, place: s.place, time: s.time, duration_min: s.durationMin })),
+    space_reads: db.readMarkers.map((r) => ({ space_id: r.spaceId, user_id: r.userId, last_read_at: iso(r.lastReadAt) })),
+    blocks: db.blocks.map((b) => ({ blocker_id: b.blockerId, blocked_id: b.blockedId })),
+    reports: db.reports.map((r) => ({ id: r.id, reporter_id: r.reporterId, subject_id: r.subjectId, reason: r.reason, created_at: iso(r.createdAt) })),
   }
 }
 
@@ -90,16 +95,19 @@ export function rowsToDb(rows: Rows): Db {
     spaceLinks: rows.space_links.map((l) => ({ id: str(l.id), spaceId: str(l.space_id), a: str(l.a), b: str(l.b), createdBy: str(l.created_by), reasonIds: strs(l.reason_ids) })),
     messages: rows.messages.map((m) => ({ id: str(m.id), spaceId: str(m.space_id), authorId: str(m.author_id), body: str(m.body), momentId: nullable(m.moment_id), system: Boolean(m.system), createdAt: ms(m.created_at) })),
     plans: rows.plans.map((p) => ({
-      id: str(p.id), spaceId: str(p.space_id), title: str(p.title), date: str(p.date), status: p.status === 'proposed' ? 'proposed' : 'draft',
-      proposedBy: nullable(p.proposed_by), rsvps: rsvpsOf(str(p.id)),
+      id: str(p.id), spaceId: str(p.space_id), title: str(p.title), date: str(p.date), status: str(p.status) as Plan['status'],
+      proposedBy: nullable(p.proposed_by), rsvps: rsvpsOf(str(p.id)), ...(p.revision === undefined ? {} : { revision: Number(p.revision) }),
     })),
     planStops: rows.plan_stops.map((s) => ({ id: str(s.id), planId: str(s.plan_id), momentId: nullable(s.moment_id), title: str(s.title), place: str(s.place), time: str(s.time), durationMin: Number(s.duration_min) })),
+    readMarkers: rows.space_reads.map((r) => ({ spaceId: str(r.space_id), userId: str(r.user_id), lastReadAt: ms(r.last_read_at) })),
+    blocks: rows.blocks.map((b) => ({ blockerId: str(b.blocker_id), blockedId: str(b.blocked_id) })),
+    reports: rows.reports.map((r) => ({ id: str(r.id), reporterId: str(r.reporter_id), subjectId: str(r.subject_id), reason: str(r.reason), createdAt: ms(r.created_at) })),
   }
 }
 
 export type Op =
   | { kind: 'insert'; table: Table; row: Row }
-  | { kind: 'update'; table: Table; key: Row; changes: Row }
+  | { kind: 'update'; table: Table; key: Row; changes: Row; expected?: Row }
   | { kind: 'delete'; table: Table; key: Row }
 
 const keyOf = (table: Table, row: Row): Row => Object.fromEntries(KEYS[table].map((column) => [column, row[column]]))
@@ -135,8 +143,10 @@ export function diffRows(prev: Rows, next: Rows): Op[] {
         inserts.push({ kind: 'insert', table, row })
         continue
       }
-      const changes = Object.fromEntries(Object.entries(row).filter(([column, value]) => !same(old[column], value)))
-      if (Object.keys(changes).length > 0 && !isDatabaseCascade(table, changes)) updates.push({ kind: 'update', table, key: keyOf(table, row), changes })
+      const changes = Object.fromEntries(Object.entries(row).filter(([column, value]) => !(table === 'plans' && column === 'revision') && !same(old[column], value)))
+      if (Object.keys(changes).length > 0 && !isDatabaseCascade(table, changes)) updates.push({ kind: 'update', table, key: keyOf(table, row), changes,
+        expected: Object.fromEntries(Object.keys(changes).map((column) => [column, old[column]])),
+      })
     }
     for (const [key, row] of before) if (!after.has(key)) deletes.unshift({ kind: 'delete', table, key: keyOf(table, row) })
     writes.push(...updates, ...inserts)

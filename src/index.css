@@ -265,6 +265,11 @@ textarea {
   border-radius: 9999px;
 }
 
+/* The graph may pan beyond its viewport, but never underneath its fixed controls or dock. */
+.react-flow__renderer {
+  clip-path: inset(var(--canvas-clip-top, 64px) var(--canvas-clip-right, 68px) var(--canvas-clip-bottom, 44px) var(--canvas-clip-left, 36px));
+}
+
 .react-flow__node.dragging {
   cursor: grabbing;
 }

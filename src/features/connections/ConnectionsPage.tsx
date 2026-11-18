@@ -1,5 +1,5 @@
 import { CalendarCheck, Clock, Compass, HandHeart, MessageCircle, Users } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar, AvatarStack } from '../../components/ui/Avatar'
@@ -8,11 +8,11 @@ import { InterestTag } from '../../components/ui/Chip'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { toast } from '../../components/ui/Toast'
 import type { Connection, Moment, Profile, Space } from '../../data/types'
-import { act } from '../../lib/act'
+import { act, actConfirmed } from '../../lib/act'
 import { useNow } from '../../lib/hooks'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
-import { getMoment, getProfile, groupInvites, incomingRequests, joinRequests, outgoingRequests, planFor, planIsSet, spaceMessages, spacesFor, spaceTitle } from '../../lib/selectors'
+import { getMoment, getProfile, groupInvites, incomingRequests, joinRequests, outgoingRequests, planFor, planIsSet, spaceMessages, spacesFor, spaceTitle, unreadMessages } from '../../lib/selectors'
 import { newId, useDb, useMe } from '../../lib/store'
 import { timeAgo } from '../../lib/time'
 import type { ConnectedState } from '../space/ConnectedMoment'
@@ -45,11 +45,16 @@ function PairPreview({ left, right, pending }: { left: Moment; right: Moment; pe
 function RequestCard({ request, from, theirs, mine }: { request: Connection; from: Profile; theirs: Moment; mine: Moment }) {
   const navigate = useNavigate()
   const now = useNow()
-  const accept = () => {
+  const [accepting, setAccepting] = useState(false)
+  const accept = async () => {
+    if (accepting) return
+    setAccepting(true)
     const spaceId = newId('s')
-    if (!act({ type: 'respondConnection', connectionId: request.id, accept: true, spaceId, at: Date.now() })) return
+    try {
+    if (!await actConfirmed({ type: 'respondConnection', connectionId: request.id, accept: true, spaceId, at: Date.now() })) return
     // The new space opens with the connection moment (it also announces the connection).
     navigate(`/space/${spaceId}`, { state: { connected: request.id } satisfies ConnectedState })
+    } finally { setAccepting(false) }
   }
   return (
     <article className="rounded-card border border-line bg-surface p-4 shadow-soft">
@@ -71,11 +76,11 @@ function RequestCard({ request, from, theirs, mine }: { request: Connection; fro
       <p className="mt-3 font-medium text-lavender-ink">You both like {formatInterests(request.sharedInterestIds, 2)}</p>
       {request.note && <p className="mt-1 rounded-xl bg-canvas px-3 py-2">“{request.note}”</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="star" icon={HandHeart} onClick={accept}>
-          Accept
+        <Button variant="star" icon={HandHeart} disabled={accepting} onClick={() => void accept()}>
+          {accepting ? 'Accepting…' : 'Accept'}
         </Button>
         <Button variant="secondary" onClick={() => act({ type: 'respondConnection', connectionId: request.id, accept: false, spaceId: '', at: Date.now() }) && toast.info(`Passed on ${from.name}'s request`)}>
-          Not now
+          Decline
         </Button>
       </div>
     </article>
@@ -90,13 +95,15 @@ function SpaceRow({ space }: { space: Space }) {
   const messages = spaceMessages(db, space.id)
   const last = messages[messages.length - 1]
   const plan = planFor(db, space.id)
-  const planLabel = plan ? (planIsSet(plan, space) ? 'Plan set' : plan.status === 'proposed' ? 'Plan proposed' : 'Plan in draft') : null
+  const unread = unreadMessages(db, space.id, me.id)
+  const planLabel = plan ? (planIsSet(plan, space) ? 'Plan set' : plan.status === 'proposed' ? 'Plan proposed' : plan.status === 'cancelled' ? 'Plan cancelled' : 'Plan in draft') : null
   return (
     <Link to={`/space/${space.id}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-soft hover:border-ink/25">
       {space.kind === 'pair' && others[0] ? <Avatar profile={others[0]} size={52} /> : <AvatarStack profiles={others} size={36} max={3} />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate font-semibold">{spaceTitle(db, space, me.id)}</span>
+          {unread > 0 && <span className="shrink-0 rounded-full bg-lavender-soft px-2 text-sm font-semibold text-lavender-ink">{unread} unread</span>}
           {space.kind === 'group' && <span className="shrink-0 rounded-full bg-canvas px-2 text-[13px] font-semibold text-ink-muted">{space.memberIds.length} people</span>}
         </span>
         <span className="block truncate text-sm text-lavender-ink">{formatInterests(space.interestIds, 2)}</span>
@@ -173,7 +180,7 @@ export default function ConnectionsPage() {
                         Join group
                       </Button>
                       <Button variant="secondary" onClick={() => act({ type: 'respondInvite', spaceId: space.id, userId: me.id, accept: false, at: Date.now() }) && toast.info('Invitation declined')}>
-                        Not now
+                        Decline
                       </Button>
                     </div>
                   </article>

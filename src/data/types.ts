@@ -88,7 +88,8 @@ export const planSchema = z.object({
   spaceId: id,
   title: z.string(),
   date: z.string(),
-  status: z.enum(['draft', 'proposed']),
+  status: z.enum(['draft', 'proposed', 'cancelled', 'archived']),
+  revision: z.number().int().nonnegative().optional(),
   proposedBy: id.nullable(),
   rsvps: z.record(z.string(), rsvpSchema),
 })
@@ -116,6 +117,9 @@ export const dbSchema = z.object({
   messages: z.array(messageSchema),
   plans: z.array(planSchema),
   planStops: z.array(planStopSchema),
+  readMarkers: z.array(z.object({ spaceId: id, userId: id, lastReadAt: z.number() })).default([]),
+  blocks: z.array(z.object({ blockerId: id, blockedId: id })).default([]),
+  reports: z.array(z.object({ id, reporterId: id, subjectId: id, reason: z.string().min(1).max(1000), createdAt: z.number() })).default([]),
 })
 
 export type Id = string
