@@ -97,6 +97,7 @@ export function overlapCount(db: Db, viewerId: Id, selected: readonly Id[]): num
 export const isBlocked = (db: Db, a: Id, b: Id): boolean => db.blocks.some((block) => (block.blockerId === a && block.blockedId === b) || (block.blockerId === b && block.blockedId === a))
 
 export function pairSpace(db: Db, a: Id, b: Id): Space | undefined {
+  if (a === b) return undefined
   return db.spaces.find((space) => space.kind === 'pair' && space.memberIds.includes(a) && space.memberIds.includes(b))
 }
 
