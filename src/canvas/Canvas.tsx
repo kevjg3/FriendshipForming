@@ -4,7 +4,8 @@ import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { IconButton } from '../components/ui/Button'
 import { useElementSize } from '../lib/hooks'
-import { EDGE_TYPES } from './edges'
+import { CanvasLegend } from './CanvasLegend'
+import { EDGE_TYPES, type LinkKind } from './edges'
 import { CanvasContext, NODE_TYPES, type CanvasNode } from './nodes'
 
 export interface CanvasFocus {
@@ -37,6 +38,8 @@ interface CanvasProps {
   inset?: { top?: number; bottom?: number; left?: number }
   /** Reports the zoom level as it changes (for revealing detail when zoomed in). */
   onZoom?: (zoom: number) => void
+  /** Kinds of line on this map, explained by a "Map key" button beside the zoom controls. */
+  legend?: readonly LinkKind[]
   children?: ReactNode
 }
 
@@ -86,7 +89,7 @@ function LabelZoom({ target }: { target: RefObject<HTMLDivElement | null> }) {
   return null
 }
 
-function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, onZoom, children }: CanvasProps) {
+function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, onZoom, legend, children }: CanvasProps) {
   const flow = useReactFlow()
   const wrapper = useRef<HTMLDivElement>(null)
   const size = useElementSize(wrapper)
@@ -173,6 +176,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
             <IconButton icon={ZoomIn} label="Zoom in" onClick={() => void flow.zoomIn({ duration: 200 })} />
             <IconButton icon={ZoomOut} label="Zoom out" onClick={() => void flow.zoomOut({ duration: 200 })} />
             <IconButton icon={Maximize} label="Fit everything on screen" onClick={() => fit(true, true)} />
+            {legend && legend.length > 0 && <CanvasLegend kinds={legend} />}
           </Panel>
           <LabelZoom target={wrapper} />
           {children}

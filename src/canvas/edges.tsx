@@ -16,7 +16,7 @@ export type LinkEdge = Edge<LinkData, 'link'>
 
 const MAX_OVERLAP_WIDTH = 7
 
-const STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean }> = {
+export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean }> = {
   tree: { stroke: 'var(--color-line)', width: 1.5 },
   overlap: { stroke: 'color-mix(in srgb, var(--color-line) 70%, var(--color-ink-muted))', width: 2 },
   mine: { stroke: 'var(--color-line)', width: 1.5 },
@@ -27,13 +27,25 @@ const STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; an
   friend: { stroke: 'var(--color-star)', width: 2 },
 }
 
+/** What each kind of line means, for the map key. */
+export const LINK_MEANING: Record<LinkKind, string> = {
+  tree: 'An interest and its topics',
+  overlap: 'Interests that share moments (the number says how many)',
+  mine: 'Your moments',
+  member: 'Belongs to this group',
+  suggested: 'Something in common',
+  pending: 'Request waiting for a reply',
+  accepted: 'Connected',
+  friend: 'Connected with each other',
+}
+
 /**
  * Every line in every constellation. The style carries meaning and never relies on colour alone:
  * dotted = suggested, moving dashes = waiting for a reply, solid = accepted.
  */
 export function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
   const kind = data?.kind ?? 'tree'
-  const style = STYLE[kind]
+  const style = LINK_STYLE[kind]
   const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
   const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.5 + (data?.weight ?? 1) * 0.9) : style.width
   const label = data?.label

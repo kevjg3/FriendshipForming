@@ -1,4 +1,4 @@
-import { CalendarCheck, Clock, Compass, HandHeart, MessageCircle, Users } from 'lucide-react'
+import { Clock, Compass, HandHeart, MessageCircle, Users } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
@@ -7,12 +7,12 @@ import { Button, buttonClass } from '../../components/ui/Button'
 import { InterestTag } from '../../components/ui/Chip'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { toast } from '../../components/ui/Toast'
-import type { Connection, Moment, Profile, Space } from '../../data/types'
+import type { Connection, Moment, Profile } from '../../data/types'
 import { act, actConfirmed } from '../../lib/act'
 import { useNow } from '../../lib/hooks'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
-import { getMoment, getProfile, groupInvites, incomingRequests, joinRequests, outgoingRequests, planFor, planIsSet, spaceMessages, spacesFor, spaceTitle, unreadMessages } from '../../lib/selectors'
+import { getMoment, getProfile, groupInvites, incomingRequests, joinRequests, outgoingRequests } from '../../lib/selectors'
 import { newId, useDb, useMe } from '../../lib/store'
 import { timeAgo } from '../../lib/time'
 import type { ConnectedState } from '../space/ConnectedMoment'
@@ -87,43 +87,7 @@ function RequestCard({ request, from, theirs, mine }: { request: Connection; fro
   )
 }
 
-function SpaceRow({ space }: { space: Space }) {
-  const db = useDb()
-  const me = useMe()
-  const now = useNow()
-  const others = space.memberIds.filter((id) => id !== me.id).map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
-  const messages = spaceMessages(db, space.id)
-  const last = messages[messages.length - 1]
-  const plan = planFor(db, space.id)
-  const unread = unreadMessages(db, space.id, me.id)
-  const planLabel = plan ? (planIsSet(plan, space) ? 'Plan set' : plan.status === 'proposed' ? 'Plan proposed' : plan.status === 'cancelled' ? 'Plan cancelled' : 'Plan in draft') : null
-  return (
-    <Link to={`/space/${space.id}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-soft hover:border-ink/25">
-      {space.kind === 'pair' && others[0] ? <Avatar profile={others[0]} size={52} /> : <AvatarStack profiles={others} size={36} max={3} />}
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate font-semibold">{spaceTitle(db, space, me.id)}</span>
-          {unread > 0 && <span className="shrink-0 rounded-full bg-lavender-soft px-2 text-sm font-semibold text-lavender-ink">{unread} unread</span>}
-          {space.kind === 'group' && <span className="shrink-0 rounded-full bg-canvas px-2 text-[13px] font-semibold text-ink-muted">{space.memberIds.length} people</span>}
-        </span>
-        <span className="block truncate text-sm text-lavender-ink">{formatInterests(space.interestIds, 2)}</span>
-        {last && (
-          <span className="block truncate text-sm text-ink-muted">
-            {last.system ? '' : `${last.authorId === me.id ? 'You' : (getProfile(db, last.authorId)?.name ?? '')}: `}
-            {last.body || 'Shared a moment'} · {timeAgo(last.createdAt, now)}
-          </span>
-        )}
-      </span>
-      {planLabel && (
-        <span className={`hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold sm:flex ${planLabel === 'Plan set' ? 'bg-star-soft text-star-ink' : 'bg-lavender-soft text-lavender-ink'}`}>
-          <CalendarCheck size={14} aria-hidden /> {planLabel}
-        </span>
-      )}
-    </Link>
-  )
-}
-
-/** Everything between you and other people: requests waiting on you, your shared spaces, and what you sent. */
+/** Requests between you and other people: what is waiting on you, and what you sent. Chats live in /chats. */
 export default function ConnectionsPage() {
   const db = useDb()
   const me = useMe()
@@ -133,12 +97,19 @@ export default function ConnectionsPage() {
   const invites = groupInvites(db, me.id)
   const joins = joinRequests(db, me.id)
   const outgoing = outgoingRequests(db, me.id)
-  const spaces = spacesFor(db, me.id)
   const waiting = incoming.length + invites.length + joins.length
 
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title="Connections" subtitle="Requests, shared spaces and groups" />
+      <PageHeader
+        title="Connections"
+        subtitle="Requests and group invitations"
+        action={
+          <Link to="/chats" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+            <MessageCircle size={16} aria-hidden /> Your chats
+          </Link>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-4 py-6 md:px-6">
           {waiting > 0 && (
@@ -211,24 +182,18 @@ export default function ConnectionsPage() {
             </Section>
           )}
 
-          <Section title="Your shared spaces">
-            {spaces.length === 0 ? (
-              <div className="lg:col-span-2">
-                <EmptyState
-                  icon={MessageCircle}
-                  title="No shared spaces yet"
-                  body="When someone accepts a connection, the two of you get a private space to chat and plan."
-                  action={
-                    <Link to="/" className={buttonClass()}>
-                      <Compass size={18} aria-hidden /> Explore moments
-                    </Link>
-                  }
-                />
-              </div>
-            ) : (
-              spaces.map((space) => <SpaceRow key={space.id} space={space} />)
-            )}
-          </Section>
+          {waiting === 0 && outgoing.length === 0 && (
+            <EmptyState
+              icon={HandHeart}
+              title="Nothing waiting on you"
+              body="Requests and group invitations show up here. Conversations with people you've connected with are in Chats."
+              action={
+                <Link to="/" className={buttonClass()}>
+                  <Compass size={18} aria-hidden /> Explore moments
+                </Link>
+              }
+            />
+          )}
 
           {outgoing.length > 0 && (
             <Section title="Sent, waiting for a reply">

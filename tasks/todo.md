@@ -104,13 +104,13 @@ Phase 2 — core flow
 - [x] Plan copy + title truncation
 - [x] Neutral success toasts (yellow = connection)
 Phase 3 — navigation & layout
-- [ ] Moments nav slot → Chats; Connections keeps requests
-- [ ] Badge split (requests vs unread)
-- [ ] Phone space opens Chat when unread
-- [ ] Compact plan tray when Plan tab open
-- [ ] Explore chrome on phone (auto-dismiss guide, hide chips at Interests level)
-- [ ] Map legend
-- [ ] Faster, skippable "connected" celebration
+- [x] Moments nav slot → Chats; Connections keeps requests
+- [x] Badge split (requests vs unread)
+- [x] Phone space opens Chat when unread
+- [x] Compact plan tray when Plan tab open
+- [x] Explore chrome on phone: guide auto-dismisses once an interest is picked. Chip-row hiding dropped: the chips are the tap path for combining interests and hold "All interests".
+- [x] Map legend
+- [x] Faster, skippable "connected" celebration
 Phase 4 — a11y
 - [ ] Distinct names for plan "Add" buttons
 - [ ] Distinct names for duplicate own-moment nodes

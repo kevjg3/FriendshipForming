@@ -30,7 +30,10 @@ function SpaceView({ space }: { space: Space }) {
   const [params, setParams] = useSearchParams()
   const presence = usePresence(space.id, me.id)
   const requested = params.get('tab') as Tab | null
-  const tab: Tab = requested && TABS.includes(requested) ? requested : isDesktop ? 'chat' : 'graph'
+  // On a phone the space opens on its map, unless messages are waiting: then on the chat. Decided
+  // once on arrival, so reading the messages doesn't move you off the chat.
+  const [arrivedUnread] = useState(() => unreadMessages(db, space.id, me.id) > 0)
+  const tab: Tab = requested && TABS.includes(requested) ? requested : isDesktop || arrivedUnread ? 'chat' : 'graph'
   const side: 'chat' | 'plan' = tab === 'plan' ? 'plan' : 'chat'
   const others = space.memberIds.filter((id) => id !== me.id).map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
   const plan = planFor(db, space.id)
@@ -62,7 +65,7 @@ function SpaceView({ space }: { space: Space }) {
       <PageHeader
         title={spaceTitle(db, space, me.id)}
         subtitle={`${space.kind === 'group' ? `${space.memberIds.length} people · ` : 'Private space · '}You share ${formatInterests(space.interestIds, 3)}`}
-        backTo="/connections"
+        backTo="/chats"
         action={
           <div className="flex items-center gap-2">
             {space.kind === 'group' && <Button size="sm" variant="secondary" onClick={() => setManagingMembers(true)}>Members</Button>}
@@ -92,7 +95,7 @@ function SpaceView({ space }: { space: Space }) {
       {isDesktop ? (
         <div className="flex min-h-0 flex-1">
           <div className="relative min-w-0 flex-1">
-            <SpaceCanvas space={space} presence={presence} onOpenPlan={() => setTab('plan')} />
+            <SpaceCanvas space={space} presence={presence} planOpen={side === 'plan'} onOpenPlan={() => setTab('plan')} />
           </div>
           <aside className="flex w-[420px] shrink-0 flex-col border-l border-line bg-canvas">
             <div className="shrink-0 px-4 pt-3">
@@ -137,9 +140,9 @@ export default function SpacePage() {
   if (!space) {
     return (
       <div className="flex h-full flex-col">
-        <PageHeader title="Space not found" backTo="/connections" />
+        <PageHeader title="Space not found" backTo="/chats" />
         <div className="flex flex-1 items-center p-4">
-          <EmptyState icon={Lock} title="This space is not here" body="It may belong to demo data that was reset." action={<Link to="/connections" className={buttonClass({ variant: 'secondary' })}>Back to connections</Link>} />
+          <EmptyState icon={Lock} title="This space is not here" body="It may belong to demo data that was reset." action={<Link to="/chats" className={buttonClass({ variant: 'secondary' })}>Back to chats</Link>} />
         </div>
       </div>
     )
@@ -152,7 +155,7 @@ export default function SpacePage() {
   const owner = getProfile(db, space.ownerId)
   return (
     <div className="flex h-full flex-col">
-      <PageHeader title={space.kind === 'group' ? space.name : 'Private space'} backTo="/connections" />
+      <PageHeader title={space.kind === 'group' ? space.name : 'Private space'} backTo="/chats" />
       <div className="flex flex-1 items-center p-4">
         {invited ? (
           <EmptyState
@@ -183,7 +186,7 @@ export default function SpacePage() {
             }
           />
         ) : (
-          <EmptyState icon={Lock} title="This space is private" body="Only the people in it can see what is inside." action={<Button variant="secondary" onClick={() => navigate('/connections')}>Your connections</Button>} />
+          <EmptyState icon={Lock} title="This space is private" body="Only the people in it can see what is inside." action={<Button variant="secondary" onClick={() => navigate('/chats')}>Your chats</Button>} />
         )}
       </div>
     </div>

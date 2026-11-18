@@ -12,6 +12,8 @@ interface PlanTrayProps {
   dragging: boolean
   /** The dragged moment is over the tray right now. */
   over: boolean
+  /** The full plan is open beside the map: the tray only needs to be somewhere to drop moments. */
+  planOpen?: boolean
   onOpen: () => void
 }
 
@@ -21,7 +23,7 @@ export const TRAY_HEIGHT = 92
  * The plan tray docked under the shared constellation. Dropping a moment here turns it into a stop
  * on the plan; the tray shows the stops so far and opens the full plan.
  */
-export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanTray({ space, dragging, over, onOpen }, ref) {
+export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanTray({ space, dragging, over, planOpen = false, onOpen }, ref) {
   const db = useDb()
   const plan = planFor(db, space.id)
   const stops = plan ? stopsFor(db, plan.id) : []
@@ -39,6 +41,11 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
       </span>
       {over ? (
         <p className="flex-1 font-semibold text-lavender-ink">Release to add it to the plan</p>
+      ) : planOpen ? (
+        <p className="min-w-0 flex-1">
+          <span className="block font-semibold">{dragging ? 'Drop it here to plan it' : 'Add to the plan'}</span>
+          <span className="block truncate text-sm text-ink-muted">Drag a moment down here to add it as a stop.</span>
+        </p>
       ) : stops.length === 0 ? (
         <p className="min-w-0 flex-1">
           <span className="block font-semibold">{dragging ? 'Drop it here to plan it' : 'Plan tray'}</span>
@@ -64,10 +71,10 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
           })}
         </ol>
       )}
-      <button type="button" onClick={onOpen} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 font-semibold text-lavender-ink hover:bg-lavender-soft">
+      {!planOpen && <button type="button" onClick={onOpen} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full px-3 font-semibold text-lavender-ink hover:bg-lavender-soft">
         {stops.length > 0 ? `Plan · ${stops.length}` : 'Open plan'}
         <ChevronRight size={18} aria-hidden />
-      </button>
+      </button>}
     </div>
   )
 })

@@ -26,6 +26,9 @@ import { useDb, useMe } from '../../lib/store'
 import { filterSummary } from '../../lib/momentCopy'
 import { useExplore, useMomentSheet } from './useExplore'
 
+/* Lines this map draws, for the map key. */
+const LEGEND = ['mine', 'suggested', 'pending', 'accepted'] as const
+
 const ME = 'me'
 const MORE = 'more'
 const CENTER: Point = { x: 0, y: 0 }
@@ -257,6 +260,7 @@ export function MomentsCanvas() {
   return (
     <>
       <Canvas
+        legend={LEGEND}
         label="Your constellation of moments. You are in the middle with your own moments; other people's moments are placed by how much they share with you. Drag one of yours onto one of theirs to connect, or select a moment and use the Connect button."
         nodes={nodes}
         edges={edges}

@@ -33,7 +33,7 @@ export function MembersSheet({ space, open, onClose }: { space: Space; open: boo
         {owner && (successors.length ? <label className="block font-semibold">Next organiser<select value={chosen} disabled={busy} onChange={(event) => setSuccessor(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-line bg-surface px-3">{successors.map((id) => <option key={id} value={id}>{getProfile(db, id)?.name}</option>)}</select></label> : <p className="text-sm text-ink-muted">Another member needs to join before you can hand over the group.</p>)}
         <Button variant="danger" disabled={busy || owner && !chosen} onClick={async () => {
           setBusy(true)
-          try { if (await actConfirmed({ type: 'leaveGroup', spaceId: space.id, userId: me.id, successorId: owner ? chosen : null })) { onClose(); navigate('/connections'); toast.success('You left the group') } }
+          try { if (await actConfirmed({ type: 'leaveGroup', spaceId: space.id, userId: me.id, successorId: owner ? chosen : null })) { onClose(); navigate('/chats'); toast.success('You left the group') } }
           finally { setBusy(false) }
         }}>{busy ? 'Leaving…' : owner ? 'Transfer and leave group' : 'Confirm leave group'}</Button>
       </div>}

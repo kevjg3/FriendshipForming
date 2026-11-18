@@ -9,7 +9,7 @@ const MAPS = [
   ['moments', '/?view=moments'],
   ['moments under Books', '/?view=moments&i=books'],
   ['people', '/?view=people'],
-  ['shared space', '/space/s-maya-nia'],
+  ['shared space', '/space/s-maya-nia?tab=graph'],
   ['connect', '/connect/nia-studio'],
 ] as const
 

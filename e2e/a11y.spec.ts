@@ -14,6 +14,7 @@ const SCREENS = [
   '/?mode=feed&m=alex-corner',
   '/connect/alex-corner?with=maya-reading',
   '/connections',
+  '/chats',
   '/space/s-maya-nia?tab=chat',
   '/space/s-maya-nia?tab=plan',
   '/profile',

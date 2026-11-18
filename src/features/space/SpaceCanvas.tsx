@@ -28,6 +28,8 @@ import { PlanTray, TRAY_HEIGHT } from './PlanTray'
 interface SpaceCanvasProps {
   space: Space
   presence: Presence
+  /** The plan panel is open beside the map (laptop). */
+  planOpen?: boolean
   onOpenPlan: () => void
 }
 
@@ -53,7 +55,7 @@ function pointerOf(event: unknown): Point | null {
  * The private constellation two people (or a group) build together. Drag a moment to arrange it,
  * onto another moment to link the two, or down into the tray to make it a stop on the plan.
  */
-export function SpaceCanvas({ space, presence, onOpenPlan }: SpaceCanvasProps) {
+export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: SpaceCanvasProps) {
   const db = useDb()
   const me = useMe()
   const sheet = useMomentSheet()
@@ -303,7 +305,7 @@ export function SpaceCanvas({ space, presence, onOpenPlan }: SpaceCanvasProps) {
         )}
       </DockCard>
 
-      <PlanTray ref={tray} space={space} dragging={Boolean(drag)} over={Boolean(drag?.overTray)} onOpen={onOpenPlan} />
+      <PlanTray ref={tray} space={space} dragging={Boolean(drag)} over={Boolean(drag?.overTray)} planOpen={planOpen} onOpen={onOpenPlan} />
 
       <AddMomentSheet
         open={adding}

@@ -12,6 +12,7 @@ import './index.css'
 /* Explore loads up front; every other screen is fetched the first time it is opened. */
 const ConnectPage = lazy(() => import('./features/connect/ConnectPage'))
 const ConnectionsPage = lazy(() => import('./features/connections/ConnectionsPage'))
+const ChatsPage = lazy(() => import('./features/chats/ChatsPage'))
 const SpacePage = lazy(() => import('./features/space/SpacePage'))
 const MomentsPage = lazy(() => import('./features/library/MomentsPage'))
 const PostPage = lazy(() => import('./features/post/PostPage'))
@@ -59,6 +60,7 @@ createRoot(root).render(
             <Route index element={<ExplorePage />} />
             <Route path="connect/:momentId" element={<ConnectPage />} />
             <Route path="connections" element={<ConnectionsPage />} />
+            <Route path="chats" element={<ChatsPage />} />
             <Route path="space/:spaceId" element={<SpacePage />} />
             <Route path="moments" element={<MomentsPage />} />
             <Route path="post" element={<PostPage />} />
