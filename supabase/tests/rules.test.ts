@@ -317,3 +317,75 @@ describe('review hardening', () => {
     await as(MAYA, () => rows(`update profiles set name='Maya' where id=$1`, [MAYA]))
   })
 })
+
+describe('ways out', () => {
+  const RAE = '00000000-0000-4000-8000-0000000000e1'
+  const BEN = '00000000-0000-4000-8000-0000000000e2'
+  const CY = '00000000-0000-4000-8000-0000000000e3'
+
+  /** Rae and Ben connect through their moments; returns once their pair space exists. */
+  async function connect(id: string, space: string, from: string, to: string, fromMoment: string, toMoment: string) {
+    await as(from, () => rows(`insert into connections (id, from_user, to_user, from_moment, to_moment, shared_interest_ids) values ($1, $2, $3, $4, $5, '{vinyl}')`, [id, from, to, fromMoment, toMoment]))
+    await as(to, () => rows(`select accept_connection($1, $2, '{vinyl}', 'Connected over Vinyl')`, [id, space]))
+  }
+
+  beforeAll(async () => {
+    for (const [id, name] of [[RAE, 'Rae'], [BEN, 'Ben'], [CY, 'Cy']]) {
+      await pg.query('insert into auth.users (id) values ($1)', [id])
+      await as(id, async () => {
+        await pg.query(`insert into profiles (id, name, neighborhood, interest_ids) values ($1, $2, 'Fishtown', '{vinyl}')`, [id, name])
+        for (const n of [1, 2]) {
+          await pg.query(`insert into moments (id, owner_id, photo, caption, place, neighborhood, date, interest_ids) values ($1, $2, 'p', 'Crates', 'Groove', 'Fishtown', '2026-11-16', '{vinyl}')`, [`w-${name}-${n}`, id])
+        }
+      })
+    }
+  })
+
+  it('lets you delete a moment you connected through, taking it out of the space but keeping the chat', async () => {
+    await connect('w-c1', 'w-s1', RAE, BEN, 'w-Rae-1', 'w-Ben-1')
+    await as(RAE, () => rows(`insert into messages (id, space_id, author_id, body) values ('w-m1', 'w-s1', $1, 'Hi Ben')`, [RAE]))
+    await expect(as(BEN, () => rows(`select delete_moment('w-Rae-1')`))).rejects.toThrow(/only delete your own/)
+    await as(RAE, () => rows(`select delete_moment('w-Rae-1', 'w-del-1')`))
+    await as(RAE, () => rows(`select delete_moment('w-Rae-1', 'w-del-1')`))
+    expect(await count(`select * from moments where id = 'w-Rae-1'`)).toBe(0)
+    expect(await count(`select * from connections where id = 'w-c1'`)).toBe(0)
+    expect(await count(`select * from space_nodes where moment_id = 'w-Rae-1'`)).toBe(0)
+    expect(await as(BEN, () => count(`select * from messages where space_id = 'w-s1'`))).toBeGreaterThan(1)
+    await expect(as(RAE, () => rows(`select delete_moment('w-Rae-2', 'w-del-1')`))).rejects.toThrow(/already used/)
+  })
+
+  it('lets you delete only your own chat messages, never announcements', async () => {
+    await expect(as(BEN, () => rows(`delete from messages where id = 'w-m1' returning id`))).resolves.toEqual([])
+    expect(await count(`select * from messages where id = 'w-m1'`)).toBe(1)
+    await expect(as(RAE, () => rows(`delete from messages where space_id = 'w-s1' and system returning id`))).resolves.toEqual([])
+    await as(RAE, () => rows(`delete from messages where id = 'w-m1'`))
+    expect(await count(`select * from messages where id = 'w-m1'`)).toBe(0)
+  })
+
+  it('lets either person end a one-to-one connection, closing the space for both', async () => {
+    await expect(as(CY, () => rows(`select end_connection('w-s1')`))).rejects.toThrow(/Only the two people/)
+    await as(BEN, () => rows(`select end_connection('w-s1', 'w-end-1')`))
+    expect(await count(`select * from spaces where id = 'w-s1'`)).toBe(0)
+    expect(await count(`select * from messages where space_id = 'w-s1'`)).toBe(0)
+    await as(BEN, () => rows(`select end_connection('w-s1', 'w-end-1')`))
+    // Groups are left through Leave group, not ended.
+    await as(RAE, () => rows(`insert into spaces (id, kind, name, owner_id) values ('w-g1', 'group', 'Crate diggers', $1)`, [RAE]))
+    await expect(as(RAE, () => rows(`select end_connection('w-g1')`))).rejects.toThrow(/Only the two people/)
+  })
+
+  it('deletes an account with everything tied to it, handing groups on and closing its one-to-one spaces', async () => {
+    await as(RAE, () => rows(`insert into space_members (space_id, user_id, status) values ('w-g1', $1, 'member'), ('w-g1', $2, 'invited')`, [RAE, CY]))
+    await as(CY, () => rows(`update space_members set status = 'member' where space_id = 'w-g1' and user_id = $1`, [CY]))
+    await connect('w-c2', 'w-s2', RAE, BEN, 'w-Rae-2', 'w-Ben-2')
+    await expect(as(null, () => rows(`select delete_my_account()`))).rejects.toThrow()
+
+    await as(RAE, () => rows(`select delete_my_account()`))
+    expect(await count('select * from auth.users where id = $1', [RAE])).toBe(0)
+    expect(await count('select * from profiles where id = $1', [RAE])).toBe(0)
+    expect(await count('select * from moments where owner_id = $1', [RAE])).toBe(0)
+    expect(await count('select * from messages where author_id = $1', [RAE])).toBe(0)
+    expect(await count(`select * from spaces where id = 'w-s2'`)).toBe(0)
+    expect((await rows(`select owner_id from spaces where id = 'w-g1'`))[0]).toEqual({ owner_id: CY })
+    expect(await count('select * from profiles where id = $1', [BEN])).toBe(1)
+  })
+})

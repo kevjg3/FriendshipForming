@@ -33,3 +33,19 @@ export async function removeUnusedMomentPhoto(photo: string): Promise<void> {
   const { error } = await supabase().storage.from(BUCKET).remove([path])
   if (error) throw error
 }
+
+/** Remove every photo in the signed-in person's folder (used when deleting the account). Returns how many could not be removed. */
+export async function removeAllMyPhotos(): Promise<number> {
+  const storage = supabase().storage.from(BUCKET)
+  let failed = 0
+  for (const kind of ['moments', 'avatars'] as const) {
+    const folder = `${getUserId()}/${kind}`
+    const { data, error } = await storage.list(folder, { limit: 1000 })
+    if (error || !data) { failed += 1; continue }
+    const paths = data.map((file) => `${folder}/${file.name}`)
+    if (paths.length === 0) continue
+    const removed = await storage.remove(paths)
+    if (removed.error) failed += paths.length
+  }
+  return failed
+}
