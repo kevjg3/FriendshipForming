@@ -9,7 +9,7 @@ const momentOf = (id: string) => seed.moments.find((moment) => moment.id === id)
 it('offers to connect with strangers, and to add to the shared space with friends', () => {
   const stranger = momentOf('ruth-office')
   expect(relationship(seed, 'maya', stranger.ownerId).kind).toBe('none')
-  expect(momentCta(seed, 'maya', stranger)).toMatchObject({ label: 'Connect moment', variant: 'primary' })
+  expect(momentCta(seed, 'maya', stranger)).toMatchObject({ label: 'Connect with Ruth', variant: 'primary' })
 
   const friend = momentOf('nia-studio')
   expect(relationship(seed, 'maya', friend.ownerId).kind).toBe('friends')

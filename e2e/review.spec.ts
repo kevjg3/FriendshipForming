@@ -33,7 +33,7 @@ test('posting a first moment returns to the person you wanted to connect with', 
     localStorage.setItem('moment.db', JSON.stringify(db))
   })
   await page.goto('/connect/alex-corner')
-  await page.getByRole('link', { name: 'Post a moment', exact: true }).click()
+  await page.getByRole('link', { name: 'Post a moment about Indie bookstores', exact: true }).click()
   await expect(page).toHaveURL(/post\?connect=alex-corner/)
   await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
   await page.getByLabel("What's the moment?").fill('The poetry shelf at my local bookshop.')
@@ -69,7 +69,7 @@ test('tablet shared spaces use the full-width tabbed layout', async ({ page }) =
 test('the first feed connection action fits above the phone navigation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?mode=feed')
-  const action = page.getByRole('link', { name: 'Connect moment', exact: true }).first()
+  const action = page.getByRole('link', { name: 'Connect with Alex', exact: true }).first()
   await expect(action).toBeVisible()
   const box = await action.boundingBox(), main = await page.locator('main#main').boundingBox()
   expect(box!.y + box!.height).toBeLessThanOrEqual(main!.y + main!.height)

@@ -57,6 +57,7 @@ export interface MomentData extends NodeState {
   tag?: string
   /** Hide the label under the node (used where nodes sit close together). */
   quiet?: boolean
+  labelAbove?: boolean
   /** Keep the second label line even when zoomed out (when it is the reason to pick this node). */
   keepSubtitle?: boolean
   /** Widest the label may be on screen, in flow units: the space to the next node in a row. */
@@ -226,7 +227,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         </span>
       )}
       {!data.quiet && (
-        <span className={LABEL} style={data.labelWidth ? { maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
+        <span className={data.labelAbove ? LABEL_ABOVE : LABEL} style={data.labelWidth ? { maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
           <span className="block truncate text-sm font-semibold">{data.title}</span>
           {data.subtitle && <span className={`${data.keepSubtitle ? '' : 'node-sub'} block truncate text-sm text-ink-muted`}>{data.subtitle}</span>}
         </span>

@@ -294,7 +294,7 @@ export function PeopleCanvas() {
           ) : (
             cta?.to && (
               <Link to={cta.to} className={buttonClass({ variant: cta.variant })}>
-                <cta.icon size={18} aria-hidden /> {cta.label === 'Connect moment' ? 'Connect through a moment' : cta.label}
+                <cta.icon size={18} aria-hidden /> {cta.label}
               </Link>
             )
           )}

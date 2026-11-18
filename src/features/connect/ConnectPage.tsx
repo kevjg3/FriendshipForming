@@ -268,11 +268,11 @@ function Composer() {
     )
   }
 
-  if (allMine.length === 0) {
+  if (allMine.length === 0 || (relation.kind === 'none' && !allMine.some((mine) => connectVerdict(db, me.id, mine.id, target.id).ok))) {
     return (
       <Shell title="Bring two moments together" subtitle={`Yours and ${owner.name}'s`}>
         <div className="flex h-full items-center p-4">
-          <EmptyState icon={Plus} title="Post a moment first" body={`Share a moment about ${formatInterests(target.interestIds, 2)}. Then come straight back to connect with ${owner.name}.`} action={<Link to={`/post?connect=${encodeURIComponent(target.id)}`} className={buttonClass()}>Post a moment</Link>} />
+          <EmptyState icon={Plus} title={`Connect with ${owner.name}`} body={`Share a moment about ${formatInterests(target.interestIds, 2)}. After you post, you’ll return here to send your request to ${owner.name}.`} action={<Link to={`/post?connect=${encodeURIComponent(target.id)}`} className={buttonClass()}>Post a moment about {formatInterests(target.interestIds.slice(0, 1))}</Link>} />
         </div>
       </Shell>
     )
@@ -372,7 +372,7 @@ function Composer() {
             </p>
             <h2 className="font-display text-2xl">Waiting for {owner.name}</h2>
             <p className="mt-1 text-ink-muted">
-              {owner.name} sees your moment beside theirs, with what you share: {formatInterests(pending.sharedInterestIds, 2)}. Your shared space opens when they accept.
+              Your request is with {owner.name}. If they accept, you’ll have a shared space to chat about {formatInterests(pending.sharedInterestIds, 2)}.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {/* Sending is not the end: carry on browsing what brought you here. */}
