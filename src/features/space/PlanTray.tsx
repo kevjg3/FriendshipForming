@@ -2,7 +2,7 @@ import { CalendarPlus, ChevronRight } from 'lucide-react'
 import { forwardRef } from 'react'
 import type { Space } from '../../data/types'
 import { photoUrl } from '../../lib/photo'
-import { getMoment, planFor, planIsSet, stopsFor } from '../../lib/selectors'
+import { getMoment, planFor, planIsLocked, planIsSet, stopsFor } from '../../lib/selectors'
 import { useDb } from '../../lib/store'
 import { formatTime } from '../../lib/time'
 
@@ -28,6 +28,7 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
   const plan = planFor(db, space.id)
   const stops = plan ? stopsFor(db, plan.id) : []
   const set = plan ? planIsSet(plan, space) : false
+  const locked = plan ? planIsLocked(plan) : false
   const border = over ? 'border-lavender-ink bg-lavender-soft' : dragging ? 'border-lavender border-dashed bg-surface' : 'border-line bg-surface'
 
   return (
@@ -43,8 +44,8 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
         <p className="flex-1 font-semibold text-lavender-ink">Release to add it to the plan</p>
       ) : planOpen ? (
         <p className="min-w-0 flex-1">
-          <span className="block font-semibold">{dragging ? 'Drop it here to plan it' : 'Add to the plan'}</span>
-          <span className="block truncate text-sm text-ink-muted">Drag a moment down here to add it as a stop.</span>
+          <span className="block font-semibold">{locked ? (set ? 'Plan is set' : 'Waiting on answers') : dragging ? 'Drop it here to plan it' : 'Add to the plan'}</span>
+          <span className="block truncate text-sm text-ink-muted">{locked ? 'Choose a change in the plan to add stops.' : 'Drag a moment down here to add it as a stop.'}</span>
         </p>
       ) : stops.length === 0 ? (
         <p className="min-w-0 flex-1">

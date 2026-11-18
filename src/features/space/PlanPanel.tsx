@@ -392,18 +392,24 @@ export function PlanPanel({ space }: PlanPanelProps) {
               From your shared moments
             </h3>
             <ul className="mt-2 space-y-2">
-              {unplanned.map((moment) => (
-                <li key={moment.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-2">
-                  <img src={photoUrl(moment.photo, 96, 96)} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{moment.activity || moment.place}</span>
-                    <span className="block truncate text-sm text-ink-muted">{moment.place}</span>
-                  </span>
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => addMomentToPlan(space, moment)}>
-                    Add
-                  </Button>
-                </li>
-              ))}
+              {unplanned.map((moment) => {
+                // Two people can share a moment at the same place: whose it is tells them apart.
+                const ownerName = getProfile(db, moment.ownerId)?.name
+                const whose = moment.ownerId === me.id ? 'Your moment' : ownerName ? `${ownerName}'s moment` : 'Their moment'
+                const what = moment.activity || moment.place
+                return (
+                  <li key={moment.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-2">
+                    <img src={photoUrl(moment.photo, 96, 96)} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{what}</span>
+                      <span className="block truncate text-sm text-ink-muted">{moment.place} · {whose}</span>
+                    </span>
+                    <Button variant="secondary" size="sm" icon={Plus} aria-label={`Add ${what} (${whose.toLowerCase()}) to the plan`} onClick={() => addMomentToPlan(space, moment)}>
+                      Add
+                    </Button>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )}
@@ -423,7 +429,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
                     </span>
                     <span className="block text-sm text-lavender-ink">Because {everyone} like {formatInterests(because, 2)}</span>
                   </span>
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
+                  <Button variant="secondary" size="sm" icon={Plus} aria-label={`Add ${template.title} at ${template.place} to the plan`} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
                     Add
                   </Button>
                 </li>

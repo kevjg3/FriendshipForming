@@ -112,8 +112,10 @@ Phase 3 — navigation & layout
 - [x] Map legend
 - [x] Faster, skippable "connected" celebration
 Phase 4 — a11y
-- [ ] Distinct names for plan "Add" buttons
-- [ ] Distinct names for duplicate own-moment nodes
+- [x] Distinct names for plan "Add" buttons
+- [x] Distinct names for duplicate own-moment nodes
+
+Review: 4 commits on `fix/review-findings`. 138 unit (89% statements) + 129 e2e pass. Two changes went further than planned: shared-moment rows now name whose moment it is (found by the new name-uniqueness test), and the plan tray says when the plan is waiting on answers. One planned item was dropped: hiding the phone chip row (it is the tap path for combining interests). Not done: on the shared-space map, the gold link line can cross a node's place label (seen in the Nia space). It was already there before these changes, and the overlap test does not check lines.
 
 ## Review
 

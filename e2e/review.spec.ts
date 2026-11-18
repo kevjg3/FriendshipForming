@@ -217,3 +217,15 @@ test('the getting-started guide steps aside once an interest is picked', async (
   await page.goto('/')
   await expect(page.getByText('Start with something you love.')).toBeHidden()
 })
+
+test('buttons that do different things have different names for screen readers', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=plan')
+  await expect(page.getByRole('button', { name: 'Propose plan', exact: true })).toBeVisible()
+  const addNames = await page.getByRole('button', { name: /^Add .+ to the plan$/ }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+  expect(addNames.length).toBeGreaterThan(1)
+  expect(new Set(addNames).size).toBe(addNames.length)
+
+  await page.goto('/?view=moments')
+  const mine = await page.getByRole('button', { name: /^Your moment at / }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+  expect(new Set(mine).size).toBe(mine.length)
+})

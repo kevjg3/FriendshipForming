@@ -26,6 +26,13 @@ import { useDb, useMe } from '../../lib/store'
 import { filterSummary } from '../../lib/momentCopy'
 import { useExplore, useMomentSheet } from './useExplore'
 
+/** Enough of a caption to tell two moments at the same place apart when read aloud. */
+const CAPTION_WORDS = 6
+function shortCaption(caption: string): string {
+  const words = caption.trim().split(/\s+/)
+  return words.length > CAPTION_WORDS ? `${words.slice(0, CAPTION_WORDS).join(' ')}…` : words.join(' ')
+}
+
 /* Lines this map draws, for the map key. */
 const LEGEND = ['mine', 'suggested', 'pending', 'accepted'] as const
 
@@ -125,7 +132,7 @@ export function MomentsCanvas() {
         id: moment.id, type: 'moment', position: at(moment.id), width: spec.mine, height: spec.mine, className: '',
         draggable: true, zIndex: drag?.id === moment.id ? 40 : 5,
         data: {
-          photo: moment.photo, title: `Your moment at ${moment.place}`, accent: 'var(--color-ink)', mine: true, quiet: true,
+          photo: moment.photo, title: `Your moment at ${moment.place}: ${shortCaption(moment.caption)}`, accent: 'var(--color-ink)', mine: true, quiet: true,
           active: selectedId === moment.id,
           // When someone else's moment is selected, show which of yours could connect to it.
           drop: !drag && selectedIsOther && selectedMoment && connectVerdict(db, me.id, moment.id, selectedMoment.id).ok ? 'candidate' : undefined,
