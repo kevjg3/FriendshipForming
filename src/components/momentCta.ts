@@ -3,6 +3,10 @@ import type { Db, Id, Moment } from '../data/types'
 import { getProfile, isBlocked, relationship } from '../lib/selectors'
 import type { ButtonVariant } from './ui/Button'
 
+export function requestHref(id: Id): string {
+  return `/connections?${new URLSearchParams({ request: id })}`
+}
+
 export interface MomentCta {
   label: string
   icon: LucideIcon
@@ -22,9 +26,9 @@ export function momentCta(db: Db, meId: Id, moment: Moment): MomentCta | null {
     case 'self':
       return null
     case 'pending-out':
-      return { label: 'Request sent', icon: Clock, to: '/connections', variant: 'secondary' }
+      return { label: 'Request sent', icon: Clock, to: requestHref(relation.connection.id), variant: 'secondary' }
     case 'pending-in':
-      return { label: `Respond to ${ownerName}`, icon: HandHeart, to: '/connections', variant: 'primary' }
+      return { label: `Respond to ${ownerName}`, icon: HandHeart, to: requestHref(relation.connection.id), variant: 'primary' }
     case 'friends':
       // Already connected: their chat is a tap away (the "Connected" link); this adds to the space.
       return { label: 'Add to our space', icon: Link2, to: `/connect/${moment.id}`, variant: 'secondary' }

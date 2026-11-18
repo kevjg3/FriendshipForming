@@ -1,6 +1,6 @@
 import { Clock, Compass, HandHeart, MessageCircle, Users } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar, AvatarStack } from '../../components/ui/Avatar'
 import { Button, buttonClass } from '../../components/ui/Button'
@@ -57,7 +57,7 @@ function RequestCard({ request, from, theirs, mine }: { request: Connection; fro
     } finally { setAccepting(false) }
   }
   return (
-    <article className="rounded-card border border-line bg-surface p-4 shadow-soft">
+    <article id={`request-${request.id}`} tabIndex={-1} aria-label={`Request from ${from.name}`} className="rounded-card border border-line bg-surface p-4 shadow-soft">
       <div className="flex items-center gap-3">
         <Link to={`/profile/${from.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-full">
           <Avatar profile={from} size={40} />
@@ -97,6 +97,12 @@ export default function ConnectionsPage() {
   const invites = groupInvites(db, me.id)
   const joins = joinRequests(db, me.id)
   const outgoing = outgoingRequests(db, me.id)
+  const [params] = useSearchParams()
+  const requestId = params.get('request')
+  const hasRequest = incoming.some((item) => item.id === requestId) || outgoing.some((item) => item.id === requestId)
+  useEffect(() => {
+    if (hasRequest) document.getElementById(`request-${requestId}`)?.focus()
+  }, [requestId, hasRequest])
   const waiting = incoming.length + invites.length + joins.length
 
   return (
@@ -203,7 +209,7 @@ export default function ConnectionsPage() {
                 const theirs = getMoment(db, request.toMomentId)
                 if (!to || !mine || !theirs) return null
                 return (
-                  <article key={request.id} className="rounded-card border border-line bg-surface p-4 shadow-soft">
+                  <article key={request.id} id={`request-${request.id}`} tabIndex={-1} aria-label={`Request to ${to.name}`} className="rounded-card border border-line bg-surface p-4 shadow-soft">
                     <div className="flex items-center gap-4">
                       <PairPreview left={mine} right={theirs} pending />
                       <div className="min-w-0">

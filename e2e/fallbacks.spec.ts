@@ -63,7 +63,7 @@ test.describe('without dragging', () => {
   test('the constellation works from the keyboard alone', async ({ page }) => {
     await page.goto('/')
     await settle(page)
-    const books = page.getByRole('button', { name: /^Books \d+ nearby/ })
+    const books = page.getByRole('button', { name: /^Books \d+ moments?/ })
     await books.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/i=books/)

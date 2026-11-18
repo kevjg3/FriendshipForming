@@ -6,6 +6,8 @@ Our team developed Moment's concept, conducted the user research, and created th
 
 Most of the code in `src/`, the database schema and access rules in `supabase/`, the unit and end-to-end tests (`src/**/__tests__`, `supabase/tests`, `e2e/`), and the project config (`vite.config.ts`, `playwright.config.ts`, `vercel.json`, `index.html`, `public/`). That includes the Hello World and Hello Styles pages, the app screens, the live-sync layer and the later visual polish.
 
+Codex implemented the interest map, directory and posting-flow revisions, request links, and their regression tests on the interest discovery branch.
+
 ## Requests and how I used the results
 
 These are summaries of my requests, rather than verbatim prompts.

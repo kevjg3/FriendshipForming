@@ -1,5 +1,6 @@
 import { Plus, SearchX } from 'lucide-react'
 import { Link } from 'react-router'
+import { postInterestHref } from '../features/explore/useExplore'
 import { matchesAll } from '../lib/interests'
 import { noMomentsCopy } from '../lib/momentCopy'
 import { momentsBy } from '../lib/selectors'
@@ -32,15 +33,14 @@ export function NoMomentsState({ interests, onClear, subject = 'moments', docked
       title={copy.title}
       body={copy.body}
       action={
-        copy.widen ? (
-          <Button variant="secondary" onClick={onClear}>
-            Show everything
-          </Button>
-        ) : (
-          <Link to="/post" className={buttonClass()}>
-            <Plus size={18} aria-hidden /> Post a moment
-          </Link>
-        )
+        <div className="flex flex-wrap justify-center gap-2">
+          {(subject === 'moments' || !copy.widen) && (
+            <Link to={interests.length ? postInterestHref(interests) : '/post'} className={buttonClass()}>
+              <Plus size={18} aria-hidden /> Post a moment
+            </Link>
+          )}
+          {copy.widen && <Button variant="secondary" onClick={onClear}>Show everything</Button>}
+        </div>
       }
     />
   )

@@ -48,6 +48,10 @@ export function exploreHref(patch: ExplorePatch): string {
   return query ? `/?${query}` : '/'
 }
 
+export function postInterestHref(ids: readonly string[]): string {
+  return `/post?${new URLSearchParams({ i: ids.join(',') })}`
+}
+
 /** Where a moment lives in the constellation. */
 export function momentGraphHref(moment: Moment): string {
   return exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_SELECTED), focus: moment.id })
@@ -81,7 +85,15 @@ export function useExplore() {
     [setParams],
   )
 
-  return { ...state, set, toggleInterest }
+  const openBrowser = (scope: 'all' | 'more') => {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('browse', scope)
+      next.delete('q')
+      return next
+    }, { state: { openedInterestBrowser: true } })
+  }
+  return { ...state, set, toggleInterest, openBrowser }
 }
 
 /** Open or close the moment detail sheet, which lives in the URL as `?m=<id>` on any screen. */
