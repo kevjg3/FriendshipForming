@@ -9,7 +9,7 @@ const SCREENS = [
   '/?i=books%2Ccoffee',
   '/?view=moments',
   '/?view=people',
-  '/?mode=feed',
+  '/?mode=constellation',
   '/?mode=stream',
   '/?mode=feed&m=alex-corner',
   '/connect/alex-corner?with=maya-reading',

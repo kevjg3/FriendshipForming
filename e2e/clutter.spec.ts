@@ -3,7 +3,7 @@ import { coveredPairs, settle } from './helpers'
 
 /* The busiest maps in the sample data: nothing on them may sit on top of anything else. */
 const MAPS = [
-  ['interests', '/'],
+  ['interests', '/?mode=constellation'],
   ['one interest selected', '/?i=books'],
   ['two interests combined', '/?i=books,coffee'],
   ['moments', '/?view=moments'],

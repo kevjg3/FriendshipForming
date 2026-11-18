@@ -72,8 +72,8 @@ export default function OnboardingPage() {
       if (await actConfirmed({ type: 'createProfile', profile }, "Couldn't save your profile. Please try again.")) {
         clearDraft()
         if (location.pathname === '/' && !location.search) {
-          const firstInterest = profile.interestIds.find((id) => discoverMoments(getDb(), profile, [id]).length > 0) ?? profile.interestIds[0]
-          navigate(exploreHref({ mode: 'feed', interests: [firstInterest] }), { replace: true })
+          const firstInterest = profile.interestIds.find((id) => discoverMoments(getDb(), profile, [id]).length > 0)
+          navigate(exploreHref({ mode: 'feed', interests: firstInterest ? [firstInterest] : [] }), { replace: true })
         }
       }
     } finally { setSaving(false) }
@@ -121,7 +121,7 @@ export default function OnboardingPage() {
 
         <fieldset>
           <legend className="font-semibold">What are you into?</legend>
-          <p className="mb-2 text-sm text-ink-muted">Pick an interest, then get as specific as you like. You can change these any time.</p>
+          <p className="mb-2 text-sm text-ink-muted">Choose at least one. We’ll use your interests to suggest moments in your Feed. You can change them in Profile.</p>
           <InterestPicker value={interestIds} onChange={setInterestIds} />
         </fieldset>
 

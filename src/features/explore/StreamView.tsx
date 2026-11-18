@@ -61,7 +61,7 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
               </Link>
             )}
             <IconButton icon={Bookmark} label={saved ? 'Remove from saved' : 'Save moment'} active={saved} aria-pressed={saved} onClick={() => toggleSave(me.id, moment, saved)} />
-            <Link to={momentGraphHref(moment)} aria-label="See in the constellation" title="See in the constellation" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:bg-canvas">
+            <Link to={momentGraphHref(moment)} aria-label="See on map" title="See on map" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:bg-canvas">
               <Network size={20} strokeWidth={1.9} aria-hidden />
             </Link>
           </div>

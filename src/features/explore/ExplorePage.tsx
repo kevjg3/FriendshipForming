@@ -5,7 +5,7 @@ import { FeedView } from './FeedView'
 import { StreamView } from './StreamView'
 import { useExplore } from './useExplore'
 
-/** Explore: three ways into the same moments. Constellation is the default. */
+/** Explore: three ways into the same moments. Feed is the starting view. */
 export default function ExplorePage() {
   const { mode } = useExplore()
   return (

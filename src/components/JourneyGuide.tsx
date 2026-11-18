@@ -35,11 +35,11 @@ function copyFor(state: Journey, onPickInterest?: () => void): StepCopy | null {
     case 'interest':
       return {
         title: 'Pick an interest',
-        body: 'Choose one to see moments about it.',
+        body: 'Choose a topic to see what people have posted about it.',
         action: onPickInterest ? { label: 'Browse', onClick: onPickInterest } : undefined,
       }
     case 'connect':
-      return { title: 'Tap Connect on a moment', body: 'Open one you like and send one of yours that shares an interest.' }
+      return { title: 'Open a moment you like', body: 'Tap Connect to introduce yourself through one of your posts with a shared interest.' }
     case 'hello':
       return state.spaceId
         ? { title: 'Say hi', body: 'You’re connected. Start the conversation.', action: { label: 'Open chat', to: `/space/${state.spaceId}?tab=chat` } }
@@ -95,7 +95,6 @@ export function JourneyGuide({ pickedInterest = false, onPickInterest, only, spa
 
   return (
     <section aria-label="Getting started" className="flex items-center gap-2 rounded-xl bg-surface py-1 pr-1 pl-3 text-sm md:items-start md:py-2">
-      {/* Phone: one line, so maps and the first card keep their room. Laptop adds the explanation. */}
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2">
           <span className="flex shrink-0 gap-1" aria-hidden>
@@ -110,9 +109,9 @@ export function JourneyGuide({ pickedInterest = false, onPickInterest, only, spa
             </span>
             {copy.title}
           </span>
-          {copy.action && <span className="md:hidden">{actionEl}</span>}
+          {state.next !== 'interest' && copy.action && <span className="md:hidden">{actionEl}</span>}
         </p>
-        <p className="mt-0.5 hidden text-ink-muted md:block">
+        <p className={`mt-0.5 text-ink-muted ${state.next === 'interest' || state.next === 'connect' ? '' : 'hidden md:block'}`}>
           {copy.body} {actionEl}
         </p>
       </div>

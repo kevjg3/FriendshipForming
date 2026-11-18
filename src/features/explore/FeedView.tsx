@@ -23,7 +23,9 @@ export function FeedView() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-4 pt-4 pb-10 md:px-6">
         <p className="mb-4 text-sm font-medium text-ink-muted" aria-live="polite">
-          {filterSummary(discovered.length, explore.interests, momentsBy(db, me.id).filter((moment) => matchesAll(moment.interestIds, explore.interests)).length)}
+          {discovered.length > 0 && !explore.interests.length
+            ? `${discovered.length} ${discovered.length === 1 ? 'moment' : 'moments'} picked for you · Tap a photo to open it`
+            : filterSummary(discovered.length, explore.interests, momentsBy(db, me.id).filter((moment) => matchesAll(moment.interestIds, explore.interests)).length)}
         </p>
         {moments.length === 0 ? (
           <NoMomentsState interests={explore.interests} onClear={() => explore.set({ interests: [] })} />
