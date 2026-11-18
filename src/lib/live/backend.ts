@@ -3,7 +3,9 @@ import { dbSchema, type Db } from '../../data/types'
 import type { Action } from '../actions'
 import { setPresenceTransport } from '../presence'
 import { EMPTY_DB, getDb, getStatus, getUserId, installBackend, newId, receive, setConnectionState, setStatus, setSyncProblem, setUserId, waitForSaves, type Backend } from '../store'
+import { toast } from '../../components/ui/Toast'
 import { describeError, describeLoadError, supabase } from './client'
+import { conflictNotice, isOutOfDate, SaveConflict } from './conflicts'
 import { liveTransport } from './presence'
 import { dbToRows, diffRows, KEYS, rowsToDb, TABLES, type Row, type Rows, type Table } from './rows'
 import { WriteQueue } from './writeQueue'
@@ -157,6 +159,14 @@ const queue = new WriteQueue((error) => {
     queue.discard()
     void waitForSaves().then(() => loadEverything())
   })
+}, {
+  isSkippable: (error) => error instanceof SaveConflict,
+  onSkip: (error) => {
+    // Show what everyone else now sees; the reload waits for any saves still in the queue.
+    scheduleReload(0, TABLES)
+    const notice = conflictNotice(error)
+    if (notice) toast.info(notice)
+  },
 })
 
 const backend: Backend = {
@@ -174,7 +184,8 @@ const backend: Backend = {
     scheduleReload(RELOAD_DEBOUNCE_MS, action.type === 'deleteMoment' ? TABLES : [...touched])
     return queue.enqueue(async () => {
       if (actor !== getUserId()) throw new Error('Your account changed. Discard these changes and try again.')
-      await write(prev, next, action, requestId)
+      try { await write(prev, next, action, requestId) }
+      catch (error) { throw isOutOfDate(error) ? new SaveConflict(action.type) : error }
     }).then((saved) => {
       if (saved && pendingWrites === 1) updateReadiness()
       return saved
@@ -332,11 +343,12 @@ export function startLive(): void {
       } else void applySession(session)
     }, 0)
   })
-  window.addEventListener('focus', () => scheduleReload())
-  window.addEventListener('online', () => scheduleReload())
+  // Coming back to the app: catch up at once, before the first tap acts on an old screen.
+  window.addEventListener('focus', () => scheduleReload(0))
+  window.addEventListener('online', () => scheduleReload(0))
   window.addEventListener('offline', () => setConnectionState('reconnecting'))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') scheduleReload()
+    if (document.visibilityState === 'visible') scheduleReload(0)
   })
   window.setInterval(() => {
     if (document.visibilityState === 'visible') scheduleReload()

@@ -223,7 +223,7 @@ describe('review hardening', () => {
     await as(MAYA, () => apply('retry-once', ops))
     await as(MAYA, () => apply('retry-once', ops))
     expect((await rows('select name from profiles where id=$1', [MAYA]))[0]).toEqual({ name: 'Maya J' })
-    await expect(as(MAYA, () => apply('stale-edit', ops))).rejects.toThrow(/changed since/)
+    await expect(as(MAYA, () => apply('stale-edit', [{ ...ops[0], changes: { name: 'Maya K' } }]))).rejects.toThrow(/changed since/)
     await expect(as(SAM, () => apply('retry-once', ops))).rejects.toThrow(/save id already used/)
     await as(MAYA, () => rows(`update profiles set name='Maya' where id=$1`, [MAYA]))
   })
@@ -294,11 +294,26 @@ describe('review hardening', () => {
     expect((await rows('select interest_ids from profiles where id=$1', [MAYA]))[0]).toEqual({ interest_ids: ['books', 'coffee'] })
   })
 
-  it('rejects zero-row deletes and retries a confirmed delete without repeating it', async () => {
-    await expect(as(MAYA, () => apply('forbidden-delete', [{ kind: 'delete', table: 'profiles', key: { id: ALEX } }]))).rejects.toThrow(/changed since/)
+  it('refuses deletes that are not allowed and retries a confirmed delete without repeating it', async () => {
+    await expect(as(MAYA, () => apply('forbidden-delete', [{ kind: 'delete', table: 'profiles', key: { id: ALEX } }]))).rejects.toThrow(/not allowed/)
+    expect(await count('select * from profiles where id=$1', [ALEX])).toBe(1)
     const operation = [{ kind: 'delete', table: 'saves', key: { user_id: MAYA, moment_id: 'm-taylor' } }]
     await as(MAYA, () => apply('unsave-once', operation))
     await as(MAYA, () => apply('unsave-once', operation))
     expect(await as(MAYA, () => count('select * from saves'))).toBe(0)
+  })
+
+  it('treats deleting something already gone as done', async () => {
+    await as(MAYA, () => apply('unsave-again', [{ kind: 'delete', table: 'saves', key: { user_id: MAYA, moment_id: 'm-taylor' } }]))
+    await as(MAYA, () => apply('remove-missing-stop', [{ kind: 'delete', table: 'plan_stops', key: { id: 'no-such-stop' } }]))
+  })
+
+  it('treats an edit someone already made as done, but still refuses a different one', async () => {
+    await as(MAYA, () => rows(`update profiles set name='Maya R' where id=$1`, [MAYA]))
+    await as(MAYA, () => apply('same-result', [{ kind: 'update', table: 'profiles', key: { id: MAYA }, changes: { name: 'Maya R' }, expected: { name: 'Maya' } }]))
+    await expect(as(MAYA, () => apply('different-result', [{ kind: 'update', table: 'profiles', key: { id: MAYA }, changes: { name: 'Maya Q' }, expected: { name: 'Maya' } }]))).rejects.toThrow(/changed since/)
+    await expect(as(MAYA, () => apply('missing-row', [{ kind: 'update', table: 'plan_stops', key: { id: 'no-such-stop' }, changes: { title: 'x' } }]))).rejects.toThrow(/changed since/)
+    expect((await rows('select name from profiles where id=$1', [MAYA]))[0]).toEqual({ name: 'Maya R' })
+    await as(MAYA, () => rows(`update profiles set name='Maya' where id=$1`, [MAYA]))
   })
 })

@@ -1,16 +1,16 @@
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, Clock, TriangleAlert, CalendarCheck, CalendarPlus, Check, GripVertical, Lightbulb, MapPin, Pencil, Plus, Send, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clock, TriangleAlert, CalendarCheck, CalendarPlus, Check, Download, GripVertical, Lightbulb, MapPin, Pencil, Plus, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button, IconButton } from '../../components/ui/Button'
+import { Button, buttonClass, IconButton } from '../../components/ui/Button'
 import { PillSelect } from '../../components/ui/PillSelect'
 import { toast } from '../../components/ui/Toast'
 import { PLAN_TEMPLATES } from '../../data/templates'
 import type { Plan, PlanStop, Profile, Rsvp, Space } from '../../data/types'
 import { act, actConfirmed } from '../../lib/act'
-import { downloadCalendar } from '../../lib/calendar'
+import { downloadCalendar, googleCalendarUrl } from '../../lib/calendar'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
 import { planTiming, stopEndLabel } from '../../lib/planTiming'
@@ -136,6 +136,23 @@ const RSVP_CHOICES: Array<{ value: Rsvp; label: string }> = [
 const RSVP_LABEL: Record<Rsvp, string> = { going: 'In', maybe: 'Maybe', no: "Can't" }
 
 
+/** Google Calendar opens in a new tab with the event filled in; .ics covers Apple Calendar and Outlook. */
+function CalendarActions({ plan, stops }: { plan: Plan; stops: PlanStop[] }) {
+  const googleUrl = googleCalendarUrl(plan, stops)
+  if (!googleUrl) return null
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap gap-2">
+        <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+          <CalendarPlus size={16} strokeWidth={2} aria-hidden />Add to Google Calendar
+        </a>
+        <Button variant="ghost" size="sm" icon={Download} onClick={() => downloadCalendar(plan, stops)}>Other calendar (.ics)</Button>
+      </div>
+      <p className="mt-1 text-sm text-ink-muted">Times are Eastern (ET).</p>
+    </div>
+  )
+}
+
 function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space; members: Profile[]; firstTime: string | null }) {
   const db = useDb()
   const me = useMe()
@@ -156,7 +173,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
             ? `Proposed to ${others.map((member) => member.name).join(', ')}`
             : `${proposer?.name ?? 'Someone'} proposed this plan`}
       </p>
-      {set && <><Button variant="secondary" size="sm" icon={CalendarPlus} className="mt-3" onClick={() => downloadCalendar(plan, stopsFor(db, plan.id))}>Add to calendar</Button><p className="mt-1 text-sm text-ink-muted">Calendar times use this device’s time zone.</p></>}
+      {set && <CalendarActions plan={plan} stops={stopsFor(db, plan.id)} />}
       <ul className="mt-2 flex flex-wrap gap-2">
         {members.map((member) => {
           const answer = plan.rsvps[member.id]
