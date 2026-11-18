@@ -24,13 +24,19 @@ export interface InterestData extends NodeState {
   note?: string
 }
 
-/** Long names people give interests get a smaller size so they stay inside the circle. */
-function nameSize(name: string): string {
+/**
+ * Long names people give interests get a smaller size so they stay inside the circle. `cap` is the
+ * most the name may grow (as a share of the circle's width) to stay readable when zoomed out.
+ */
+function nameSize(name: string): { base: string; cap: string } {
   const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length))
-  if (name.length > 18 || longestWord > 9) return 'text-[13px]'
-  if (name.length > 10 || longestWord > 7) return 'text-base'
-  return 'text-xl'
+  if (name.length > 18 || longestWord > 9) return { base: '13px', cap: '12cqw' }
+  if (name.length > 10 || longestWord > 7) return { base: '16px', cap: '15cqw' }
+  return { base: '20px', cap: '22cqw' }
 }
+
+/** CSS variables read by `.map-text`: never below `min`, never wider than `max` allows. */
+const fit = (min: string, max: string): CSSProperties => ({ '--map-text-min': min, '--map-text-max': max }) as CSSProperties
 export interface MergedData extends NodeState {
   a: string
   b: string
@@ -129,12 +135,13 @@ const BUTTON = 'flex size-full cursor-[inherit] flex-col items-center justify-ce
 export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   const style = styleFor(data.interestId)
   const Icon = style.icon
+  const name = nameSize(interestName(data.interestId))
   return (
-    <div className={`${stateClass(data)} size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
+    <div className={`${stateClass(data)} node-fit size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
       <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${data.note ?? `${data.count} nearby`}`} aria-pressed={Boolean(data.active)}>
         <Icon size={22} className={style.text} aria-hidden />
-        <span className={`line-clamp-2 max-w-full px-1 font-display leading-tight break-words ${nameSize(interestName(data.interestId))}`}>{interestName(data.interestId)}</span>{' '}
-        <span className="text-[13px] whitespace-nowrap text-ink-muted">{data.note ?? `${data.count} nearby`}</span>
+        <span className="map-text line-clamp-2 max-w-full px-1 font-display leading-tight break-words" style={fit(name.base, name.cap)}>{interestName(data.interestId)}</span>{' '}
+        <span className="map-text whitespace-nowrap text-ink-muted" style={fit('13px', '17cqw')}>{data.note ?? `${data.count} nearby`}</span>
       </button>
       <Anchors />
     </div>
@@ -149,7 +156,7 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
   const RightIcon = right.icon
   const label = `${interestName(data.a)} + ${interestName(data.b)}`
   return (
-    <div className={`${stateClass(data)} size-full rounded-[70px]`}>
+    <div className={`${stateClass(data)} node-fit size-full rounded-[70px]`}>
       <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} shared: ${label}`}>
         <svg viewBox="0 0 220 140" className="size-full overflow-visible" aria-hidden>
           <circle cx="80" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
@@ -162,10 +169,10 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
         <RightIcon size={22} className={`absolute top-1/2 right-[16%] -translate-y-1/2 ${right.text}`} aria-hidden />
         <span className="absolute inset-0 flex flex-col items-center justify-center text-sky">
           <span className="font-display text-3xl leading-none">{data.count}</span>{' '}
-          <span className="text-[12px] font-semibold">shared</span>
+          <span className="map-text font-semibold" style={fit('12px', '9cqw')}>shared</span>
         </span>
       </button>
-      <span className="pointer-events-none absolute top-full left-1/2 mt-2 w-max -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
+      <span className="map-steady pointer-events-none absolute top-full left-1/2 mt-2 w-max origin-top -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
       <Anchors />
     </div>
   )
@@ -180,10 +187,10 @@ export function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
         type="button"
         onClick={useActivate(id)}
         aria-pressed={Boolean(data.active)}
-        className={`flex min-h-9 cursor-[inherit] items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap shadow-soft outline-offset-4 ${style.border} ${style.text} ${data.active ? style.soft : 'bg-surface'}`}
+        className={`map-steady flex min-h-9 cursor-[inherit] items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap shadow-soft outline-offset-4 ${style.border} ${style.text} ${data.active ? style.soft : 'bg-surface'}`}
       >
         {interestName(data.interestId)}
-        <span className="rounded-full bg-canvas px-1.5 text-[12px] text-ink tabular-nums">{data.count}</span>
+        <span className="rounded-full bg-canvas px-1.5 text-sm text-ink tabular-nums">{data.count}</span>
       </button>
       <Anchors />
     </div>
@@ -209,7 +216,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
       </button>
       {data.tag && (
-        <span className="pointer-events-none absolute -top-1 -right-1 rounded-full bg-ink px-1.5 py-0.5 text-[11px] font-bold text-canvas">{data.tag}</span>
+        <span className="map-steady pointer-events-none absolute -top-1 -right-1 origin-bottom-left rounded-full bg-ink px-1.5 py-0.5 text-sm font-bold text-canvas">{data.tag}</span>
       )}
       {data.inPlan && (
         <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-star text-sky" title="In the plan">
@@ -281,7 +288,7 @@ export function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
             <img key={`${index}-${avatar}`} src={avatarUrl(avatar, 56)} alt="" draggable={false} className={`size-7 rounded-full border-2 border-surface object-cover ${index > 0 ? '-ml-2' : ''}`} />
           ))}
         </span>
-        <span className="text-sm font-semibold tabular-nums">{data.count}</span>
+        <span className="map-text font-semibold tabular-nums" style={fit('14px', '26px')}>{data.count}</span>
       </button>
       <span className={`${data.labelAbove ? LABEL_ABOVE : LABEL} node-label-group text-sm font-semibold`}>{data.name}</span>
       <Anchors />
@@ -298,9 +305,10 @@ export function GhostNode() {
 export function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
   return (
     <div className={`${stateClass(data)} size-full rounded-full`}>
-      <button type="button" onClick={useActivate(id)} className={`${BUTTON} border-2 border-dashed border-ink/40 bg-surface text-sm font-semibold`}>
-        +{data.count}
-        <span className="text-[12px] font-medium text-ink-muted">more</span>
+      <button type="button" onClick={useActivate(id)} aria-label={`${data.count} more not shown`} className={`${BUTTON} node-fit border-2 border-dashed border-ink/40 bg-surface font-semibold`}>
+        <span className="map-text" style={fit('14px', '42cqw')}>+{data.count}</span>
+        {/* Zoomed out there is only room for the number. */}
+        <span className="node-sub map-text font-medium text-ink-muted" style={fit('12px', '24cqw')}>more</span>
       </button>
       <Anchors />
     </div>

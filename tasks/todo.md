@@ -117,6 +117,8 @@ Phase 4 — a11y
 
 Review: 4 commits on `fix/review-findings`. 138 unit (89% statements) + 129 e2e pass. Two changes went further than planned: shared-moment rows now name whose moment it is (found by the new name-uniqueness test), and the plan tray says when the plan is waiting on answers. One planned item was dropped: hiding the phone chip row (it is the tap path for combining interests). Not done: on the shared-space map, the gold link line can cross a node's place label (seen in the Nia space). It was already there before these changes, and the overlap test does not check lines.
 
+Follow-up (same branch): text inside map nodes and on lines now meets 14px on laptop (new test). On phone, text inside small circles grows only as far as the circle allows ("15 nearby" about 11–12px, "shared"/"+11" about 12.8px). Removed the orphaned /moments page (it redirects to the profile); `linkedWith` moved to selectors.
+
 ## Review
 
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.

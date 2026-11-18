@@ -1,6 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import AppShell from './app/AppShell'
 import { boot } from './app/boot'
 import { Gate } from './app/Gate'
@@ -14,7 +14,6 @@ const ConnectPage = lazy(() => import('./features/connect/ConnectPage'))
 const ConnectionsPage = lazy(() => import('./features/connections/ConnectionsPage'))
 const ChatsPage = lazy(() => import('./features/chats/ChatsPage'))
 const SpacePage = lazy(() => import('./features/space/SpacePage'))
-const MomentsPage = lazy(() => import('./features/library/MomentsPage'))
 const PostPage = lazy(() => import('./features/post/PostPage'))
 const ProfilePage = lazy(() => import('./features/profile/ProfilePage'))
 const HelloWorld = lazy(() => import('./routes/HelloWorld'))
@@ -62,7 +61,8 @@ createRoot(root).render(
             <Route path="connections" element={<ConnectionsPage />} />
             <Route path="chats" element={<ChatsPage />} />
             <Route path="space/:spaceId" element={<SpacePage />} />
-            <Route path="moments" element={<MomentsPage />} />
+            {/* The old library page: its tabs now live on your profile. */}
+            <Route path="moments" element={<Navigate to="/profile" replace />} />
             <Route path="post" element={<PostPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="profile/:userId" element={<ProfilePage />} />

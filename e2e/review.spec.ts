@@ -229,3 +229,9 @@ test('buttons that do different things have different names for screen readers',
   const mine = await page.getByRole('button', { name: /^Your moment at / }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
   expect(new Set(mine).size).toBe(mine.length)
 })
+
+test('the old moments library link opens your profile, where those tabs now live', async ({ page }) => {
+  await page.goto('/moments')
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(page.getByRole('heading', { name: 'Maya' })).toBeVisible()
+})

@@ -411,3 +411,19 @@ textarea {
     white-space: nowrap;
   }
 }
+
+/*
+ * Text on maps, kept readable as the map zooms out (Canvas sets --label-scale = 1 / zoom, capped).
+ * .map-steady: floating text (line labels, corner tags, topic pills) keeps its on-screen size.
+ * .map-text:   text inside a node grows towards 14px on screen, but never past --map-text-max
+ *              (a share of the node's width, in cqw), so it always stays inside its node.
+ */
+.map-steady {
+  scale: var(--label-scale, 1);
+}
+.node-fit {
+  container-type: inline-size;
+}
+.map-text {
+  font-size: max(var(--map-text-min, 0px), min(calc(14px * var(--label-scale, 1)), var(--map-text-max, 100cqw)));
+}

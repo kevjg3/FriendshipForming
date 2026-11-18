@@ -78,12 +78,12 @@ export function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: E
                 onClick={data.onLabelClick}
                 title={data.labelHint}
                 aria-label={data.labelHint}
-                className="min-h-7 rounded-full border border-line bg-surface px-2.5 text-[13px] font-bold text-ink tabular-nums shadow-soft hover:border-lavender hover:bg-lavender-soft"
+                className="map-steady min-h-7 rounded-full border border-line bg-surface px-2.5 text-sm font-bold text-ink tabular-nums shadow-soft hover:border-lavender hover:bg-lavender-soft"
               >
                 {label}
               </button>
             ) : (
-              <span className="block max-w-44 truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-[13px] font-semibold text-lavender-ink shadow-soft">
+              <span className="map-steady block max-w-44 truncate rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm font-semibold text-lavender-ink shadow-soft">
                 {label}
               </span>
             )}

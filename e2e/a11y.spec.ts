@@ -19,7 +19,6 @@ const SCREENS = [
   '/space/s-maya-nia?tab=plan',
   '/profile',
   '/profile/alex',
-  '/moments',
   '/post',
 ]
 

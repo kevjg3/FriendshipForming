@@ -46,3 +46,28 @@ for (const [name, path] of MAPS) {
     expect(problems).toEqual([])
   })
 }
+
+/*
+ * On a laptop every piece of map text (inside nodes and on lines) is at least 14px on screen. On a
+ * phone, text inside small circles grows only as far as its circle allows, so this runs on laptop.
+ */
+for (const [name, path] of MAPS) {
+  test(`all text on the ${name} map is readable on a laptop`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'laptop', 'Phone circles cap their inner text to fit')
+    await page.goto(path)
+    await settle(page)
+    const small = await page.evaluate(() => {
+      const out: string[] = []
+      for (const el of document.querySelectorAll('.react-flow__node *, .react-flow__edgelabel-renderer *')) {
+        if (![...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())) continue
+        if (el.closest('.opacity-30')) continue
+        const r = el.getBoundingClientRect()
+        if (!r.width) continue
+        const px = parseFloat(getComputedStyle(el).fontSize) * (r.height / ((el as HTMLElement).offsetHeight || r.height))
+        if (px < 13.5) out.push(`${px.toFixed(1)}px: ${(el.textContent ?? '').trim().slice(0, 30)}`)
+      }
+      return out
+    })
+    expect(small).toEqual([])
+  })
+}
