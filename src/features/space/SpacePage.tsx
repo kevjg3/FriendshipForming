@@ -1,10 +1,10 @@
-import { CalendarDays, HandHeart, Lock, MessageCircle, Network, Users } from 'lucide-react'
+import { CalendarDays, HandHeart, Lock, MessageCircle, Network, UserMinus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { JourneyGuide } from '../../components/JourneyGuide'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button, buttonClass } from '../../components/ui/Button'
+import { Button, buttonClass, IconButton } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Segmented } from '../../components/ui/Segmented'
 import { toast } from '../../components/ui/Toast'
@@ -19,6 +19,7 @@ import { ChatPanel } from './ChatPanel'
 import { ConnectedMoment } from './ConnectedMoment'
 import { PlanPanel } from './PlanPanel'
 import { SpaceCanvas } from './SpaceCanvas'
+import { EndConnectionSheet } from './EndConnectionSheet'
 import { MembersSheet } from './MembersSheet'
 
 type Tab = 'graph' | 'chat' | 'plan'
@@ -45,6 +46,7 @@ function SpaceView({ space }: { space: Space }) {
   /** Bumped by "Say hi" to put the cursor in the message box. */
   const [composerFocus, setComposerFocus] = useState(0)
   const [managingMembers, setManagingMembers] = useState(false)
+  const [ending, setEnding] = useState(false)
 
   const setTab = (next: Tab) =>
     setParams(
@@ -70,6 +72,7 @@ function SpaceView({ space }: { space: Space }) {
         action={
           <div className="flex items-center gap-2">
             {space.kind === 'group' && <Button size="sm" variant="secondary" onClick={() => setManagingMembers(true)}>Members</Button>}
+            {space.kind === 'pair' && <IconButton icon={UserMinus} label={`End connection with ${others[0]?.name ?? 'them'}`} onClick={() => setEnding(true)} />}
             {hereNames.length > 0 && (
               <span className="hidden text-sm font-medium text-star-ink sm:inline" aria-live="polite">
                 {hereNames.join(', ')} {hereNames.length === 1 ? 'is' : 'are'} here now
@@ -130,6 +133,7 @@ function SpaceView({ space }: { space: Space }) {
         }}
       />
       {space.kind === 'group' && <MembersSheet space={space} open={managingMembers} onClose={() => setManagingMembers(false)} />}
+      {space.kind === 'pair' && <EndConnectionSheet space={space} open={ending} onClose={() => setEnding(false)} />}
     </div>
   )
 }
@@ -147,7 +151,7 @@ export default function SpacePage() {
       <div className="flex h-full flex-col">
         <PageHeader title="Space not found" backTo="/chats" />
         <div className="flex flex-1 items-center p-4">
-          <EmptyState icon={Lock} title="This space is not here" body="It may belong to demo data that was reset." action={<Link to="/chats" className={buttonClass({ variant: 'secondary' })}>Back to chats</Link>} />
+          <EmptyState icon={Lock} title="This space is closed" body="It was ended by one of its members, or it belonged to demo data that was reset." action={<Link to="/chats" className={buttonClass({ variant: 'secondary' })}>Back to chats</Link>} />
         </div>
       </div>
     )

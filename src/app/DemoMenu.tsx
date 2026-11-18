@@ -1,4 +1,4 @@
-import { Check, ExternalLink, LogOut, Palette, RotateCcw, UserRound } from 'lucide-react'
+import { Check, ExternalLink, LogOut, Palette, RotateCcw, Trash2, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../components/ui/Avatar'
@@ -7,6 +7,7 @@ import { Sheet } from '../components/ui/Sheet'
 import { toast } from '../components/ui/Toast'
 import { FEATURED_IDS } from '../data/people'
 import { getMode, useDb, useMe } from '../lib/store'
+import { DeleteAccount } from './DeleteAccount'
 import { demoMenu, useDemoMenuOpen } from './ui'
 
 /** Signed in with a real account: who you are, and signing out. */
@@ -14,6 +15,7 @@ function AccountPanel({ close }: { close: () => void }) {
   const me = useMe()
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     // The live module is loaded only when real accounts are in use.
@@ -26,6 +28,8 @@ function AccountPanel({ close }: { close: () => void }) {
     await live.signOut()
     close()
   }
+
+  if (deleting) return <DeleteAccount onCancel={() => setDeleting(false)} />
 
   return (
     <>
@@ -46,6 +50,11 @@ function AccountPanel({ close }: { close: () => void }) {
         <Link to="/styles" onClick={close} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Palette size={16} aria-hidden /> Style guide
         </Link>
+      </div>
+      <div className="mt-5 border-t border-line pt-4">
+        <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setDeleting(true)} className="text-danger">
+          Delete account…
+        </Button>
       </div>
     </>
   )

@@ -40,6 +40,29 @@ function starters(space: Space, othersMoments: Moment[]): string[] {
   return [...fromMoments, ...fromInterests].slice(0, MAX_STARTERS)
 }
 
+/** Your own message can be deleted for everyone, after one confirming tap. */
+function DeleteOwnMessage({ message }: { message: Message }) {
+  const me = useMe()
+  const [confirming, setConfirming] = useState(false)
+  const preview = message.body ? `“${message.body.slice(0, 40)}${message.body.length > 40 ? '…' : ''}”` : 'your shared moment'
+  if (!confirming) {
+    return (
+      <button type="button" className="rounded px-1 text-[13px] font-semibold hover:text-danger focus-visible:text-danger" aria-label={`Delete your message ${preview}`} onClick={() => setConfirming(true)}>
+        Delete
+      </button>
+    )
+  }
+  return (
+    <span role="group" aria-label="Delete this message for everyone?" className="flex items-center gap-1 text-[13px]">
+      <span className="text-ink">Delete for everyone?</span>
+      <button type="button" className="rounded px-1 font-semibold text-danger" onClick={() => void actConfirmed({ type: 'deleteMessage', messageId: message.id, userId: me.id }, "Couldn't delete that message.")}>
+        Delete
+      </button>
+      <button type="button" className="rounded px-1 font-semibold" onClick={() => setConfirming(false)}>Cancel</button>
+    </span>
+  )
+}
+
 function MomentAttachment({ moment, space, mine }: { moment: Moment; space: Space; mine: boolean }) {
   const db = useDb()
   const sheet = useMomentSheet()
@@ -183,9 +206,10 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
                   </p>
                 )}
                 {moment && <MomentAttachment moment={moment} space={space} mine={mine} />}
-                <time className="mt-0.5 text-[12px] text-ink-muted" dateTime={new Date(message.createdAt).toISOString()}>
-                  {clockTime(message.createdAt)}
-                </time>
+                <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-muted">
+                  <time dateTime={new Date(message.createdAt).toISOString()}>{clockTime(message.createdAt)}</time>
+                  {mine && <DeleteOwnMessage message={message} />}
+                </span>
               </div>
             </div>
           )
