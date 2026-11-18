@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+import { settle, storedCount } from './helpers'
+
+/** Every way out says what it will do first, and the small ones can be undone. Laptop and phone. */
+
+test('a moment you connected through can be deleted, after the confirm names the space it leaves', async ({ page }) => {
+  await page.goto('/?m=maya-gallery')
+  const sheet = page.getByRole('dialog')
+  await sheet.getByRole('button', { name: 'Delete this moment' }).click()
+  const confirm = sheet.getByRole('group', { name: 'Delete this moment?' })
+  await expect(confirm).toContainText('your space with Nia')
+  await expect(confirm).toContainText('can’t be undone')
+
+  // Changing your mind leaves everything as it was.
+  await confirm.getByRole('button', { name: 'Keep it' }).click()
+  expect(await storedCount(page, 'moments')).toBeGreaterThan(0)
+  const before = await storedCount(page, 'moments')
+
+  await sheet.getByRole('button', { name: 'Delete this moment' }).click()
+  await sheet.getByRole('button', { name: 'Delete permanently' }).click()
+  await expect(page.getByText('Moment deleted')).toBeVisible()
+  expect(await storedCount(page, 'moments')).toBe(before - 1)
+
+  // The space and its chat stay.
+  await page.goto('/space/s-maya-nia?tab=chat')
+  await expect(page.getByText('Any other galleries I should know?')).toBeVisible()
+})
+
+test('unlinking two moments in a space can be undone', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=graph')
+  await settle(page)
+  const before = await storedCount(page, 'spaceLinks')
+  await page.getByRole('button', { name: /Half Light Gallery/ }).first().click()
+  await page.getByRole('button', { name: /^Unlink from/ }).first().click()
+  expect(await storedCount(page, 'spaceLinks')).toBe(before - 1)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(await storedCount(page, 'spaceLinks')).toBe(before)
+})
+
+test('removing a plan stop can be undone', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=plan')
+  const before = await storedCount(page, 'planStops')
+  await page.getByRole('button', { name: 'Remove Tour the open studios' }).click()
+  expect(await storedCount(page, 'planStops')).toBe(before - 1)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(await storedCount(page, 'planStops')).toBe(before)
+  await expect(page.getByRole('button', { name: 'Remove Tour the open studios' })).toBeVisible()
+})
+
+test('you can delete your own message for everyone, but not anyone else’s', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=chat')
+  const log = page.getByRole('log', { name: 'Messages' })
+  await expect(log.getByRole('button', { name: /Delete your message .*Want to make an evening/ })).toBeVisible()
+  // Nia's messages have no delete control.
+  await expect(log.getByRole('button', { name: /Delete your message .*My studio is open/ })).toHaveCount(0)
+
+  await log.getByRole('button', { name: /Delete your message .*Want to make an evening/ }).click()
+  await log.getByRole('group', { name: 'Delete this message for everyone?' }).getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(log.getByText('Want to make an evening of it?')).toHaveCount(0)
+})
+
+test('ending a connection closes the space for both, and you can connect again later', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=chat')
+  await page.getByRole('button', { name: 'End connection with Nia' }).click()
+  const dialog = page.getByRole('dialog', { name: 'End your connection with Nia?' })
+  await expect(dialog).toContainText('closes for both of you')
+  await dialog.getByRole('button', { name: 'End connection' }).click()
+
+  await expect(page).toHaveURL(/\/chats$/)
+  await expect(page.getByText('Connection with Nia ended')).toBeVisible()
+  await page.goto('/space/s-maya-nia')
+  await expect(page.getByText('This space is closed')).toBeVisible()
+  await page.goto('/?mode=feed&i=art')
+  await expect(page.getByRole('link', { name: 'Connect with Nia' }).first()).toBeVisible()
+})
