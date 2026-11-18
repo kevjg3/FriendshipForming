@@ -141,8 +141,8 @@ Review: unit 146 passed, e2e 157 passed (8 skipped), tsc + lint clean. Walked th
 - [x] Delete your own message (new permission rule)
 - [x] Undo for Unlink and Remove stop
 - [x] Delete account, live only, typed DELETE (`delete_my_account` + photo cleanup)
-- [ ] Apply migration `20261119000000_undo_delete.sql` to the hosted Supabase project BEFORE merging (live app calls the new functions)
-- [ ] Live check with a throwaway account: sign up, post, delete account
+- [x] Applied migrations `20261119000000_undo_delete.sql` and `20261119100000_list_own_photos.sql` to production
+- [x] Live check (2 throwaway accounts): delete account removes the login, data, avatar and moment photos; other users' photos untouched. First run found photos left behind (storage had no list rule); fixed and re-verified
 
 Review: unit + DB rules 154 passed, e2e 167 passed (8 skipped), tsc/lint/build clean. Visual check at 390×844.
 
