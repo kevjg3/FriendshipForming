@@ -45,12 +45,12 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
       ) : planOpen ? (
         <p className="min-w-0 flex-1">
           <span className="block font-semibold">{locked ? (set ? 'Plan is set' : 'Waiting on answers') : dragging ? 'Drop it here to plan it' : 'Add to the plan'}</span>
-          <span className="block truncate text-sm text-ink-muted">{locked ? 'Choose a change in the plan to add stops.' : 'Drag a moment down here to add it as a stop.'}</span>
+          <span className="line-clamp-2 text-sm text-ink-muted">{locked ? 'To add stops, choose a change in the plan.' : 'Drag a moment here to add a stop.'}</span>
         </p>
       ) : stops.length === 0 ? (
         <p className="min-w-0 flex-1">
           <span className="block font-semibold">{dragging ? 'Drop it here to plan it' : 'Plan tray'}</span>
-          <span className="block truncate text-sm text-ink-muted">Drag a moment down here, or select one and choose “Add to plan”.</span>
+          <span className="line-clamp-2 text-sm text-ink-muted">Drag a moment here to plan it.</span>
         </p>
       ) : (
         <ol className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto" aria-label="Stops in the plan">
