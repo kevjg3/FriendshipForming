@@ -4,7 +4,7 @@ import { settle, storedCount } from './helpers'
 /** Every drag gesture has a tap or keyboard path. These run on the laptop and the phone projects. */
 test.describe('without dragging', () => {
   test('two interest chips combine interests the same way a drag does', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/?mode=constellation')
     await page.getByRole('button', { name: 'Books', exact: true }).click()
     await page.getByRole('button', { name: 'Coffee', exact: true }).click()
     await expect(page).toHaveURL(/i=books%2Ccoffee/)
@@ -61,7 +61,7 @@ test.describe('without dragging', () => {
   })
 
   test('the constellation works from the keyboard alone', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/?mode=constellation')
     await settle(page)
     const books = page.getByRole('button', { name: /^Books \d+ moments?/ })
     await books.focus()

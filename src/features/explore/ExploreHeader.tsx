@@ -14,8 +14,8 @@ import { useExplore, type ExploreMode } from './useExplore'
 const MAX_CHIPS = 10
 
 const MODES = [
-  { value: 'constellation', label: 'Constellation', icon: Network },
   { value: 'feed', label: 'Feed', icon: LayoutGrid },
+  { value: 'constellation', label: 'Map', icon: Network },
   { value: 'stream', label: 'Stream', icon: Clapperboard },
 ] as const
 
@@ -74,6 +74,9 @@ export function ExploreHeader() {
           )}
         </button>
       </div>
+      {explore.mode === 'stream' && (
+        <p className="mx-4 mt-1.5 text-sm text-ink-muted md:mx-6">Scroll through moments one photo at a time.</p>
+      )}
       <div className="mx-4 mt-2 empty:hidden md:mx-6">
         <JourneyGuide pickedInterest={explore.interests.length > 0} onPickInterest={() => explore.openBrowser('all')} />
       </div>

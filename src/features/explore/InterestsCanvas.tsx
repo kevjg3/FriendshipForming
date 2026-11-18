@@ -300,7 +300,7 @@ export function InterestsCanvas() {
             ? drag.target?.ok
               ? `Release to combine with ${interestName(drag.target.id)}`
               : 'Drop it on another interest'
-            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to explore it, or drag two together. Lines count moments matching both interests.'}
+            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to find posts and people. Lines show how many posts match both interests.'}
         </CanvasHint>
       )}
 

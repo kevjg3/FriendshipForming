@@ -77,7 +77,7 @@ test('the first feed connection action fits above the phone navigation', async (
 })
 
 test('zooming does not expand every interest into colliding subtopics', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?mode=constellation')
   await settle(page)
   await page.screenshot({ path: test.info().outputPath('interests.png') })
   await page.getByRole('button', { name: 'Zoom in', exact: true }).click()

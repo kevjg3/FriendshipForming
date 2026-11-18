@@ -3,7 +3,7 @@ import { drag, settle, storedCount } from './helpers'
 
 test.describe('constellation gestures', () => {
   test('dragging one interest onto another combines them, and Separate undoes it', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/?mode=constellation')
     await settle(page)
     await drag(page, page.getByRole('button', { name: /^Coffee \d+ moments?/ }), page.getByRole('button', { name: /^Books \d+ moments?/ }))
 
@@ -14,14 +14,14 @@ test.describe('constellation gestures', () => {
     // The pair survives switching to the feed: it is one selection, not two screens.
     await page.getByRole('tab', { name: 'Feed' }).click()
     await expect(page.getByText(/where Books and Coffee overlap/)).toBeVisible()
-    await page.getByRole('tab', { name: 'Constellation' }).click()
+    await page.getByRole('tab', { name: 'Map' }).click()
 
     await page.getByRole('button', { name: 'Separate', exact: true }).click()
     await expect(page).not.toHaveURL(/i=/)
   })
 
   test('dropping an interest on empty space changes nothing', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/?mode=constellation')
     await settle(page)
     const coffee = page.getByRole('button', { name: /^Coffee \d+ moments?/ })
     const box = await coffee.boundingBox()

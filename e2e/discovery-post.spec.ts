@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Db } from '../src/data/types'
 
 test('a sparse map offers one discoverable moment and a separate path to post about Art', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?mode=constellation')
   await page.getByRole('button', { name: 'Browse all interests' }).waitFor()
   await page.evaluate(() => {
     const db: Db = JSON.parse(localStorage.getItem('moment.db')!)
@@ -40,14 +40,14 @@ test('a sparse map offers one discoverable moment and a separate path to post ab
     db.moments = db.moments.filter((moment) => moment.id !== 'discoverable')
     localStorage.setItem('moment.db', JSON.stringify(db))
   })
-  await page.goto('/')
+  await page.goto('/?mode=constellation')
   await expect(page.getByText('Only yours so far', { exact: true })).toBeVisible()
   await expect(page.getByRole('main').getByRole('link', { name: 'Post a moment', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Browse all interests' })).toBeVisible()
 })
 
 test('an overflow list has exactly the active interests missing from the map', async ({ page }, info) => {
-  await page.goto('/')
+  await page.goto('/?mode=constellation')
   await page.getByRole('button', { name: 'Browse all interests' }).waitFor()
   const limit = info.project.name === 'phone' ? 7 : 9
   await page.evaluate((limit) => {
@@ -79,7 +79,7 @@ test('an overflow list has exactly the active interests missing from the map', a
       db.moments = db.moments.slice(0, capacity)
       localStorage.setItem('moment.db', JSON.stringify(db))
     }, limit + extra)
-    await page.goto('/')
+    await page.goto('/?mode=constellation')
     await expect(page.locator('.react-flow__node-interest')).toHaveCount(limit)
     await expect(page.getByRole('button', { name: 'See 1 more interest' })).toHaveCount(extra)
   }
@@ -94,6 +94,6 @@ test('a new topic carries into the composer and an incoming request opens in foc
   await page.getByRole('dialog').getByRole('link', { name: 'Post a moment' }).click()
   await expect(page.getByLabel('Find or start an interest')).toHaveValue('Urban sketching')
   await page.goto('/?m=hana-mood')
-  await page.getByRole('link', { name: 'Respond to Hana' }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Respond to Hana' }).click()
   await expect(page.getByRole('article', { name: 'Request from Hana' })).toBeFocused()
 })

@@ -57,7 +57,7 @@ test('posting about something new starts that interest for everyone, as its own 
   await expect(page.getByText('Your moment is live')).toBeVisible()
 
   // The author can find their own post in the directory. The discovery map shows other people’s posts.
-  await page.goto('/')
+  await page.goto('/?mode=constellation')
   await page.reload()
   await expect(page.getByTestId('rf__node-rock-climbing')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Rock climbing', exact: true }).first()).toBeVisible()
@@ -68,7 +68,7 @@ test('posting about something new starts that interest for everyone, as its own 
   await page.getByRole('button', { name: /Rock climbing › Bouldering/ }).click()
   await expect(page).toHaveURL(/i=bouldering/)
   await expect(page.getByRole('dialog').getByText('First time on the wall at the bouldering gym.', { exact: true })).toBeVisible()
-  await page.goto('/?as=alex')
+  await page.goto('/?mode=constellation&as=alex')
   await expect(page.getByTestId('rf__node-rock-climbing')).toBeVisible()
 })
 

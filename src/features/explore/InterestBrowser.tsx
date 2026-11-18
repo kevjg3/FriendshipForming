@@ -37,6 +37,7 @@ export function InterestBrowser() {
       next.delete('browse')
       next.delete('q')
       if (interest) {
+        next.set('mode', explore.mode)
         next.set('i', interest.id)
         next.delete('focus')
         if (ownMoment) next.set('m', ownMoment)

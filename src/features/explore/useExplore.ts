@@ -24,8 +24,10 @@ interface ExplorePatch extends Partial<ExploreState> {}
 function parse(params: URLSearchParams): ExploreState {
   const mode = params.get('mode') as ExploreMode | null
   const view = params.get('view') as GraphView | null
+  // Older map links used only the interest, level or focused node in their URL.
+  const legacyMap = ['i', 'view', 'focus'].some((key) => params.has(key))
   return {
-    mode: mode && MODES.includes(mode) ? mode : 'constellation',
+    mode: mode && MODES.includes(mode) ? mode : legacyMap ? 'constellation' : 'feed',
     view: view && VIEWS.includes(view) ? view : 'interests',
     interests: (params.get('i') ?? '').split(',').filter((id) => rootOf(id) !== null).slice(0, MAX_SELECTED),
     focus: params.get('focus'),
@@ -35,7 +37,7 @@ function parse(params: URLSearchParams): ExploreState {
 function serialize(state: ExploreState, base?: URLSearchParams): URLSearchParams {
   const params = new URLSearchParams(base)
   const put = (key: string, value: string | null) => (value ? params.set(key, value) : params.delete(key))
-  put('mode', state.mode === 'constellation' ? null : state.mode)
+  put('mode', state.mode)
   put('view', state.view === 'interests' ? null : state.view)
   put('i', state.interests.join(',') || null)
   put('focus', state.focus)
@@ -87,7 +89,7 @@ export function useExplore() {
 
   const openBrowser = (scope: 'all' | 'more') => {
     setParams((current) => {
-      const next = new URLSearchParams(current)
+      const next = serialize(parse(current), current)
       next.set('browse', scope)
       next.delete('q')
       return next

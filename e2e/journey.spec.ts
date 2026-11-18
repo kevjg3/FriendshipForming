@@ -34,10 +34,12 @@ test('the checklist starts at picking an interest and advances as you go', async
   await page.reload()
 
   const guide = page.getByRole('region', { name: 'Getting started' })
+  await expect(page.getByRole('tab', { name: 'Feed', selected: true })).toBeVisible()
+  await expect(guide.getByText('Choose a topic to see what people have posted about it.')).toBeVisible()
   await expect(guide).toContainText('Step 1 of 4')
   await page.getByRole('button', { name: 'Books', exact: true }).click()
   await expect(guide).toContainText('Step 2 of 4')
-  await expect(guide).toContainText('Tap Connect on a moment')
+  await expect(guide).toContainText('Open a moment you like')
 
   await page.goto('/connect/priya-stack')
   await page.getByRole('button', { name: /from a list/ }).first().click()

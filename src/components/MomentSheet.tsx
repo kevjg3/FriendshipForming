@@ -100,7 +100,7 @@ export function MomentSheet() {
         {cta?.hint && <p className="text-sm text-ink-muted">{cta.hint}</p>}
         {!mine && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         <Link replace to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
-          <Network size={16} aria-hidden /> See where this sits in the constellation
+          <Network size={16} aria-hidden /> See where this sits on the map
         </Link>
 
         {related.length > 0 && (
