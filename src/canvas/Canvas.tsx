@@ -1,7 +1,7 @@
 import { Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode, type CSSProperties } from 'react'
 import { IconButton } from '../components/ui/Button'
 import { useElementSize } from '../lib/hooks'
 import { EDGE_TYPES } from './edges'
@@ -109,7 +109,12 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
   }, [focusNodeId, focusLift, focusZoom, flow])
 
   return (
-    <div ref={wrapper} className="sky absolute inset-0">
+    <div ref={wrapper} className="sky absolute inset-0" style={{
+      '--canvas-clip-top': `${EDGE_PADDING.top + (inset?.top ?? 0)}px`,
+      '--canvas-clip-right': `${size.width < NARROW.width ? NARROW.right : EDGE_PADDING.right}px`,
+      '--canvas-clip-bottom': `${EDGE_PADDING.bottom + (inset?.bottom ?? 0)}px`,
+      '--canvas-clip-left': `${(size.width < NARROW.width ? NARROW.left : EDGE_PADDING.left) + (inset?.left ?? 0)}px`,
+    } as CSSProperties}>
       <CanvasContext.Provider value={actions}>
         <ReactFlow
           aria-label={label}

@@ -6,7 +6,6 @@ import { Button, buttonClass } from '../components/ui/Button'
 import { Sheet } from '../components/ui/Sheet'
 import { toast } from '../components/ui/Toast'
 import { FEATURED_IDS } from '../data/people'
-import { resetDemo, switchUser } from '../lib/demo'
 import { getMode, useDb, useMe } from '../lib/store'
 import { demoMenu, useDemoMenuOpen } from './ui'
 
@@ -65,13 +64,15 @@ function DemoPanel({ close }: { close: () => void }) {
   const featured = db.profiles.filter((profile) => (FEATURED_IDS as readonly string[]).includes(profile.id) || profile.id === me.id)
   const people = showAll ? db.profiles : featured
 
-  const become = (userId: string, name: string) => {
+  const become = async (userId: string, name: string) => {
+    const { switchUser } = await import('../lib/demo')
     switchUser(userId)
     toast.info(`Now viewing as ${name}`)
     close()
   }
 
-  const reset = () => {
+  const reset = async () => {
+    const { resetDemo } = await import('../lib/demo')
     if (resetDemo()) toast.success('Demo data reset to the starting point')
     else toast.error("Couldn't reset. Clear this site's storage in the browser and reload.")
     close()

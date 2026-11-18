@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const ME = '00000000-0000-4000-8000-00000000000a'
+const OTHER = '00000000-0000-4000-8000-00000000000b'
+const now = new Date().toISOString()
+const user = { id: ME, aud: 'authenticated', role: 'authenticated', email: 'maya@example.test', created_at: now, app_metadata: {}, user_metadata: {}, identities: [] }
+const jwt = `${Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify({ sub: ME, exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000), aud: 'authenticated', role: 'authenticated' })).toString('base64url')}.test-signature`
+const session = { access_token: jwt, refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: 'bearer', user }
+type Row = Record<string, unknown>
+
+async function backend(page: Page, signedIn = true) {
+  const tables: Record<string, Row[]> = {
+    profiles: [{ id: ME, name: 'Maya', avatar: '', neighborhood: 'Old City', interest_ids: ['books'] }, { id: OTHER, name: 'Alex', avatar: '', neighborhood: 'Old City', interest_ids: ['books'] }],
+    profile_bios: [{ id: ME, bio: '' }], interests: [{ id: 'books', name: 'Books', parent_id: null, created_by: null }],
+    moments: [], saves: [], connections: [], space_nodes: [], space_links: [], plans: [], plan_stops: [], plan_rsvps: [], space_reads: [],
+    spaces: [{ id: 'shared', name: '', kind: 'pair', owner_id: ME, interest_ids: ['books'], is_public: false, created_at: now }],
+    space_members: [{ space_id: 'shared', user_id: ME, status: 'member' }, { space_id: 'shared', user_id: OTHER, status: 'member' }], messages: [],
+  }
+  const requests: string[] = []
+  const attempts: Array<{ p_id: string; p_ops: Array<{ kind: string; table: string; row?: Row; key?: Row; changes?: Row }> }> = []
+  let fail = false
+  let passwordUpdates = 0
+  await page.routeWebSocket('wss://mock.supabase.test/**', () => { /* No real realtime service in these transport tests. */ })
+  await page.route('https://mock.supabase.test/**', async (route) => {
+    const request = route.request(), url = new URL(request.url())
+    requests.push(url.pathname + url.search)
+    const respond = (body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    if (url.pathname === '/auth/v1/user') {
+      if (request.method() === 'PUT') passwordUpdates++
+      return respond(user)
+    }
+    if (url.pathname === '/auth/v1/token') return respond(session)
+    if (url.pathname.startsWith('/auth/')) return respond({})
+    if (url.pathname === '/rest/v1/rpc/apply_changes') {
+      const payload = request.postDataJSON()
+      attempts.push(payload)
+      if (fail) return respond({ message: 'Network unavailable for this test' }, 503)
+      for (const op of payload.p_ops) {
+        if (op.kind === 'insert') {
+          const existing = tables[op.table].some((row) => row.id && row.id === op.row.id)
+          if (!existing) tables[op.table].push({ created_at: now, revision: 0, ...op.row })
+        } else {
+          const matches = (row: Row) => Object.entries(op.key).every(([key, value]) => row[key] === value)
+          if (op.kind === 'delete') tables[op.table] = tables[op.table].filter((row) => !matches(row))
+          else Object.assign(tables[op.table].find(matches)!, op.changes)
+        }
+      }
+      return route.fulfill({ status: 204, body: '' })
+    }
+    if (url.pathname.startsWith('/rest/v1/')) {
+      const table = url.pathname.split('/').at(-1)!
+      let rows = [...(tables[table] ?? [])]
+      for (const [column, value] of url.searchParams) {
+        if (value.startsWith('eq.')) rows = rows.filter((row) => String(row[column]) === value.slice(3))
+        if (value.startsWith('in.(')) { const ids = value.slice(4, -1).split(',').map((id) => id.replaceAll('"', '')); rows = rows.filter((row) => ids.includes(String(row[column]))) }
+      }
+      const orders = (url.searchParams.get('order') ?? '').split(',').filter(Boolean)
+      rows.sort((a, b) => {
+        for (const order of orders) { const [key, direction] = order.split('.'); const comparison = String(a[key] ?? '').localeCompare(String(b[key] ?? '')); if (comparison) return direction === 'desc' ? -comparison : comparison }
+        return 0
+      })
+      const offset = Number(url.searchParams.get('offset') ?? 0), count = Number(url.searchParams.get('limit') ?? rows.length)
+      return respond(rows.slice(offset, offset + count))
+    }
+    return respond({})
+  })
+  if (signedIn) await page.addInitScript((value) => localStorage.setItem('sb-mock-auth-token', JSON.stringify(value)), session)
+  return { tables, requests, attempts, fail: (value: boolean) => { fail = value }, passwordUpdates: () => passwordUpdates }
+}
+
+test('a missing migration explains setup and retry opens the app after the schema is updated', async ({ page }) => {
+  await backend(page)
+  let unavailable = true
+  await page.route(/\/rest\/v1\/reports(?:\?|$)/, async (route) => {
+    if (!unavailable) return route.fallback()
+    return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST205', message: "Could not find the table 'public.reports' in the schema cache" }) })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toHaveText('This app needs a database update before it can open. Ask the project owner to finish setup, then try again.')
+  await expect(page.getByText(/Couldn't save that/)).toHaveCount(0)
+  unavailable = false
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Explore', exact: true })).toBeVisible()
+})
+
+test('failed chat remains a draft until the same request is retried successfully', async ({ page }) => {
+  const api = await backend(page)
+  await page.goto('/space/shared?tab=chat')
+  await page.getByPlaceholder('Write a message').fill('Can we meet on Saturday?')
+  api.fail(true)
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Retry saving' })).toBeVisible()
+  await expect(page.getByPlaceholder('Write a message')).toHaveValue('Can we meet on Saturday?')
+  expect(api.tables.messages).toHaveLength(0)
+  const firstId = api.attempts[0].p_id
+  api.fail(false)
+  await page.getByRole('button', { name: 'Retry saving' }).click()
+  await expect(page.getByPlaceholder('Write a message')).toHaveValue('')
+  expect(api.attempts[1].p_id).toBe(firstId)
+  expect(api.tables.messages.filter((message) => message.body === 'Can we meet on Saturday?')).toHaveLength(1)
+})
+
+test('discarding a failed chat restores server state and keeps the composer draft', async ({ page }) => {
+  const api = await backend(page)
+  await page.goto('/space/shared?tab=chat')
+  api.fail(true)
+  await page.getByPlaceholder('Write a message').fill('Keep this draft for later')
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await page.getByRole('button', { name: 'Reload server state' }).click()
+  await expect(page.getByPlaceholder('Write a message')).toHaveValue('Keep this draft for later')
+  await expect(page.getByRole('log').getByText('Keep this draft for later')).toHaveCount(0)
+})
+
+test('recovery links open the new-password form and complete the auth update', async ({ page }) => {
+  const api = await backend(page, false)
+  await page.goto(`/reset-password#access_token=${jwt}&refresh_token=test-refresh&expires_in=3600&token_type=bearer&type=recovery`)
+  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible()
+  await page.getByLabel('New password', { exact: true }).fill('temporary-test-password')
+  await page.getByLabel('Confirm new password').fill('different-test-password')
+  await page.getByRole('button', { name: 'Save new password' }).click()
+  await expect(page.getByRole('alert')).toHaveText('The passwords do not match.')
+  expect(api.passwordUpdates()).toBe(0)
+  await page.getByLabel('Confirm new password').fill('temporary-test-password')
+  await page.getByRole('button', { name: 'Save new password' }).click()
+  await expect(page.getByRole('heading', { name: 'Explore', exact: true })).toBeVisible()
+  expect(api.passwordUpdates()).toBe(1)
+})
+
+test('each space loads its own history and saved old moments survive the discovery window', async ({ page }) => {
+  const api = await backend(page)
+  for (let index = 0; index < 150; index++) api.tables.messages.push({ id: `message-${index}`, space_id: 'shared', author_id: OTHER, body: `History message ${index}`, moment_id: null, system: false, created_at: new Date(Date.now() - (150 - index) * 60_000).toISOString() })
+  for (let index = 0; index < 1000; index++) api.tables.moments.push({ id: `recent-${index}`, owner_id: OTHER, photo: 'test-photo', caption: 'Recent', place: 'Bookshop', neighborhood: 'Old City', date: '2026-11-17', interest_ids: ['books'], activity: '', created_at: now })
+  api.tables.moments.push({ id: 'old-saved', owner_id: OTHER, photo: 'test-photo', caption: 'An older saved moment', place: 'Old Bookshop', neighborhood: 'Old City', date: '2025-01-01', interest_ids: ['books'], activity: '', created_at: '2025-01-01T12:00:00Z' })
+  api.tables.saves.push({ user_id: ME, moment_id: 'old-saved' })
+  await page.goto('/space/shared?tab=chat')
+  await expect(page.getByText('History message 149', { exact: true })).toBeVisible()
+  await expect(page.getByText('History message 0', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Load older messages' }).click()
+  await expect(page.getByText('History message 0', { exact: true })).toHaveCount(1)
+  await page.goto('/moments?tab=saved')
+  await expect(page.getByRole('button', { name: /Old Bookshop/ }).first()).toBeVisible()
+  expect(api.requests.some((path) => path.includes('moments?') && path.includes('in.'))).toBe(true)
+})

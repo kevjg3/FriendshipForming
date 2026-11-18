@@ -4,12 +4,13 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { MomentSheet } from '../components/MomentSheet'
 import { Avatar } from '../components/ui/Avatar'
 import { Toaster } from '../components/ui/Toast'
-import { inboxCount } from '../lib/selectors'
+import { inboxCount, unreadTotal } from '../lib/selectors'
 import { getMode, useDb, useMe } from '../lib/store'
 import { DemoMenu } from './DemoMenu'
 import { Logo } from './Logo'
 import { demoMenu } from './ui'
 import { useLiveNotices } from './useLiveNotices'
+import { SyncNotice } from './SyncNotice'
 
 interface NavItem {
   to: string
@@ -48,7 +49,7 @@ export default function AppShell() {
   const db = useDb()
   const me = useMe()
   const { pathname } = useLocation()
-  const inbox = inboxCount(db, me.id)
+  const inbox = inboxCount(db, me.id) + unreadTotal(db, me.id)
   const focused = FOCUSED_ROUTE.test(pathname)
   useLiveNotices()
 
@@ -87,7 +88,9 @@ export default function AppShell() {
   )
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-canvas text-ink md:flex-row">
+    <div className="fixed inset-0 flex flex-col bg-canvas text-ink">
+      <SyncNotice />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
       <a href="#main" className="sr-only z-[70] rounded-full bg-ink px-4 py-2 text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
         Skip to content
       </a>
@@ -165,6 +168,7 @@ export default function AppShell() {
       <MomentSheet />
       <DemoMenu />
       <Toaster />
+      </div>
     </div>
   )
 }

@@ -1,5 +1,9 @@
 # Moment Constellation — Stack, Hello World/Styles, Tech Requirements, Innovation Plan
 
+Review implementation update (11/17): expanding all interests on deep zoom caused overlaps, so
+subtopics now expand only for the selected interest; pan/zoom remains available. The local review
+fixes, test coverage and required hosted migration are recorded in [REVIEW_IMPLEMENTATION.md](REVIEW_IMPLEMENTATION.md).
+
 ## Context
 CIS 4120 A5. Empty repo `/Users/kevinjiang/stuff/CIS4120A5` (Node 22.17, npm 11). Needed now: stack choice, the two required "Hello" technical requirements + project-specific requirements list for mentor Meeting II (11/11–11/15), and a feasible path to an innovative, polished build for the 12/3 TA demo. Builds on earlier plan `here-is-the-md-splendid-nygaard.md`; Hi-fi prototype now known via team's inspection brief (11/8) — see **Hi-fi reconciliation**; brief marks prototype as draft, not pixel contract.
 

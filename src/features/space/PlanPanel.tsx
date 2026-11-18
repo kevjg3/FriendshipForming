@@ -9,11 +9,12 @@ import { PillSelect } from '../../components/ui/PillSelect'
 import { toast } from '../../components/ui/Toast'
 import { PLAN_TEMPLATES } from '../../data/templates'
 import type { Plan, PlanStop, Profile, Rsvp, Space } from '../../data/types'
-import { act } from '../../lib/act'
+import { act, actConfirmed } from '../../lib/act'
+import { downloadCalendar } from '../../lib/calendar'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
 import { planTiming, stopEndLabel } from '../../lib/planTiming'
-import { getMoment, getProfile, planFor, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
+import { getMoment, getProfile, planFor, planHistory, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { suggestStops } from '../../lib/suggest'
 import { dateOptions, DURATION_OPTIONS, formatDate, formatDuration, formatTime, TIME_OPTIONS } from '../../lib/time'
@@ -109,7 +110,7 @@ function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
         )}
         <div className="min-w-0 flex-1">
           <EditableText value={stop.title} label="Activity" className="font-semibold" onCommit={(title) => update({ title })} />
-          <EditableText value={stop.place} label="Place" placeholder="Add a place" allowEmpty className="text-sm text-ink-muted" onCommit={(place) => update({ place })} />
+          <EditableText value={stop.place} label="Place" placeholder="Add a place" allowEmpty className="text-base text-ink-muted" onCommit={(place) => update({ place })} />
         </div>
         <IconButton icon={X} label={`Remove ${stop.title}`} tone="plain" onClick={() => changePlan(space, { type: 'removeStop', stopId: stop.id }) && toast.info('Stop removed')} />
       </div>
@@ -122,6 +123,7 @@ function StopRow({ space, stop, index, count, onMove }: StopRowProps) {
         </span>
       </div>
       <p className="mt-1 px-2 text-xs text-ink-muted">Ends at {stopEndLabel(stop)}</p>
+      {stop.place && <a className="mt-1 inline-flex min-h-9 items-center gap-1 px-2 text-sm font-semibold text-lavender-ink underline" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${stop.place}, ${moment?.neighborhood ?? ''}, Philadelphia`)}`} target="_blank" rel="noopener noreferrer">Directions <MapPin size={14} aria-hidden /></a>}
     </li>
   )
 }
@@ -135,6 +137,7 @@ const RSVP_LABEL: Record<Rsvp, string> = { going: 'In', maybe: 'Maybe', no: "Can
 
 
 function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space; members: Profile[]; firstTime: string | null }) {
+  const db = useDb()
   const me = useMe()
   const set = planIsSet(plan, space)
   const proposer = members.find((member) => member.id === plan.proposedBy)
@@ -142,6 +145,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
   const others = members.filter((member) => member.id !== plan.proposedBy)
 
   if (plan.status === 'draft') return null
+  if (plan.status === 'cancelled') return <div className="rounded-card border border-line bg-surface p-3" role="status"><p className="font-semibold">Plan cancelled</p><p className="mt-1 text-sm text-ink-muted">This plan is no longer going ahead. You can reschedule or keep it in your history.</p><Button variant="secondary" size="sm" className="mt-3" onClick={() => act({ type: 'reopenPlan', planId: plan.id })}>Reschedule</Button></div>
   return (
     <div className={`rounded-card border p-3 ${set ? 'border-star bg-star-soft' : 'border-lavender bg-lavender-soft'}`} aria-live="polite">
       <p className={`flex items-center gap-2 font-semibold ${set ? 'text-star-ink' : 'text-lavender-ink'}`}>
@@ -152,6 +156,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
             ? `Proposed to ${others.map((member) => member.name).join(', ')}`
             : `${proposer?.name ?? 'Someone'} proposed this plan`}
       </p>
+      {set && <><Button variant="secondary" size="sm" icon={CalendarPlus} className="mt-3" onClick={() => downloadCalendar(plan, stopsFor(db, plan.id))}>Add to calendar</Button><p className="mt-1 text-sm text-ink-muted">Calendar times use this device’s time zone.</p></>}
       <ul className="mt-2 flex flex-wrap gap-2">
         {members.map((member) => {
           const answer = plan.rsvps[member.id]
@@ -198,6 +203,9 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
       >
         {iProposed ? 'Edit the plan' : 'Suggest a change'}
       </Button>
+      <Button variant="ghost" size="sm" className="mt-2" onClick={() => {
+        if (act({ type: 'cancelPlan', planId: plan.id })) announce(space, `${me.name} cancelled “${plan.title}”`)
+      }}>Cancel plan</Button>
     </div>
   )
 }
@@ -210,6 +218,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
   const db = useDb()
   const me = useMe()
   const plan = planFor(db, space.id)
+  const history = planHistory(db, space.id)
   const stops = plan ? stopsFor(db, plan.id) : []
   const members = space.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
   const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES)
@@ -282,13 +291,16 @@ export function PlanPanel({ space }: PlanPanelProps) {
             )}
 
             <Status plan={plan} space={space} members={members} firstTime={stops[0]?.time ?? null} />
+            {(planIsSet(plan, space) || plan.status === 'cancelled') && <Button variant="secondary" full onClick={async () => {
+              if (await actConfirmed({ type: 'archivePlan', planId: plan.id })) toast.success('Plan saved in your history. Start another whenever you’re ready.')
+            }}>Archive and make another plan</Button>}
 
             {stops.length === 0 ? (
               <p className="rounded-card border-2 border-dashed border-line p-5 text-center text-ink-muted">
                 No stops yet. Drag a moment into the plan tray, or add one below.
               </p>
             ) : (
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <><p className="text-sm text-ink-muted">Reorder activities between the existing time slots. Start times stay in order.</p><DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
                 <SortableContext items={stops.map((stop) => stop.id)} strategy={verticalListSortingStrategy}>
                   <ol className="space-y-2" aria-label="Stops, in order">
                     {stops.map((stop, index) => (
@@ -296,7 +308,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
                     ))}
                   </ol>
                 </SortableContext>
-              </DndContext>
+              </DndContext></>
             )}
 
             {plan.status === 'draft' && (
@@ -370,6 +382,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
         <Button variant="ghost" icon={Plus} onClick={() => addBlankStop(space)}>
           Add your own stop
         </Button>
+        {history.length > 0 && <section className="border-t border-line pt-4" aria-label="Past plans"><h3 className="font-display text-xl">Past plans</h3><ul className="mt-3 space-y-2">{history.map((past) => <li key={past.id} className="rounded-card border border-line bg-surface p-3"><p className="font-semibold">{past.title}</p><p className="text-sm text-ink-muted">{formatDate(past.date)} · {stopsFor(db, past.id).length} stops</p><Button variant="ghost" size="sm" className="mt-1" onClick={() => downloadCalendar(past, stopsFor(db, past.id))}>Export itinerary</Button></li>)}</ul></section>}
       </div>
     </div>
   )

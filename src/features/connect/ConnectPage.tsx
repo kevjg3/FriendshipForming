@@ -15,14 +15,15 @@ import { Photo } from '../../components/ui/Photo'
 import { Sheet } from '../../components/ui/Sheet'
 import { toast } from '../../components/ui/Toast'
 import type { Id, Moment } from '../../data/types'
-import { act } from '../../lib/act'
+import { act, actConfirmed } from '../../lib/act'
+import { useSessionDraft } from '../../lib/drafts'
+import { z } from 'zod'
 import { useIsDesktop, useNow } from '../../lib/hooks'
 import { formatInterests } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { connectVerdict, SNAP_RADIUS } from '../../lib/rules'
 import { overlapScore } from '../../lib/score'
-import { getMoment, getProfile, momentsBy, relationship } from '../../lib/selectors'
-import { switchUser } from '../../lib/demo'
+import { getMoment, getProfile, isBlocked, momentsBy, relationship } from '../../lib/selectors'
 import { getMode, newId, useDb, useMe } from '../../lib/store'
 import { timeAgo } from '../../lib/time'
 import { useMomentSheet } from '../explore/useExplore'
@@ -78,7 +79,9 @@ function Composer() {
   const spec = isDesktop ? DESKTOP : PHONE
   const [drag, setDrag] = useState<DragState | null>(null)
   const [armedId, setArmedId] = useState<Id | null>(null)
-  const [note, setNote] = useState('')
+  const [note, setNote, clearNote] = useSessionDraft(`moment.connection-draft.${me.id}.${momentId}`, z.string().max(NOTE_LIMIT), '')
+  const [sending, setSending] = useState(false)
+  const [cardHeight, setCardHeight] = useState(0)
   const [listOpen, setListOpen] = useState(false)
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
@@ -242,6 +245,8 @@ function Composer() {
     )
   }
 
+  if (isBlocked(db, me.id, owner.id)) return <Shell title="Connection unavailable" subtitle="You can manage blocking from their profile"><div className="flex h-full items-center p-4"><EmptyState icon={UserRoundSearch} title="You cannot connect right now" body="Connections and one-to-one messages stop while either person has blocked the other." action={<Link to={`/profile/${owner.id}`} className={buttonClass({ variant: 'secondary' })}>View profile</Link>} /></div></Shell>
+
   if (relation.kind === 'pending-in') {
     return (
       <Shell title={`${owner.name} got there first`} subtitle="They already asked to connect with you">
@@ -256,23 +261,26 @@ function Composer() {
     return (
       <Shell title="Bring two moments together" subtitle={`Yours and ${owner.name}'s`}>
         <div className="flex h-full items-center p-4">
-          <EmptyState icon={Plus} title="Post a moment first" body={`You reply to ${owner.name} with a moment of your own, so you need at least one.`} action={<Link to="/post" className={buttonClass()}>Post a moment</Link>} />
+          <EmptyState icon={Plus} title="Post a moment first" body={`Share a moment about ${formatInterests(target.interestIds, 2)}. Then come straight back to connect with ${owner.name}.`} action={<Link to={`/post?connect=${encodeURIComponent(target.id)}`} className={buttonClass()}>Post a moment</Link>} />
         </div>
       </Shell>
     )
   }
 
-  const send = () => {
-    if (!chosen || !chosenVerdict?.ok) return
+  const send = async () => {
+    if (sending || !chosen || !chosenVerdict?.ok) return
+    setSending(true)
+    try {
     if (chosenVerdict.mode === 'direct' && chosenVerdict.spaceId) {
       const spaceId = chosenVerdict.spaceId
-      if (!act({ type: 'linkMoments', linkId: newId('link'), spaceId, a: chosen.id, b: target.id, createdBy: me.id, reasonIds: chosenVerdict.shared })) return
-      if (note.trim()) act({ type: 'sendMessage', message: { id: newId('msg'), spaceId, authorId: me.id, body: note.trim(), momentId: chosen.id, system: false, createdAt: Date.now() } })
+      if (!await actConfirmed({ type: 'linkMoments', linkId: newId('link'), spaceId, a: chosen.id, b: target.id, createdBy: me.id, reasonIds: chosenVerdict.shared })) return
+      if (note.trim() && !await actConfirmed({ type: 'sendMessage', message: { id: newId('msg'), spaceId, authorId: me.id, body: note.trim(), momentId: chosen.id, system: false, createdAt: Date.now() } })) return
+      clearNote()
       toast.success(`Added to your space with ${owner.name}`)
       navigate(`/space/${spaceId}`, { replace: true })
       return
     }
-    const sent = act({
+    const sent = await actConfirmed({
       type: 'sendConnection',
       connection: {
         id: newId('c'), fromUserId: me.id, toUserId: owner.id, fromMomentId: chosen.id, toMomentId: target.id,
@@ -280,9 +288,10 @@ function Composer() {
       },
     })
     if (!sent) return
-    setNote('')
+    clearNote()
     choose(null)
     toast.success(`Sent to ${owner.name}`)
+    } finally { setSending(false) }
   }
 
   const armed = armedId ? allMine.find((moment) => moment.id === armedId) : undefined
@@ -298,15 +307,15 @@ function Composer() {
 
   return (
     <Shell
-      title="Bring two moments together"
+      title={isDesktop ? 'Bring two moments together' : `Connect with ${owner.name}`}
       subtitle={friends ? `You and ${owner.name} are connected: this adds to your shared space` : `Reply to ${owner.name} with a moment of your own`}
       action={
         stage !== 'pending' && (
           <>
-            <Button variant="secondary" size="sm" icon={List} className="hidden sm:inline-flex" onClick={() => setListOpen(true)}>
+            <span className="hidden sm:block"><Button variant="secondary" size="sm" icon={List} onClick={() => setListOpen(true)}>
               Choose from a list
-            </Button>
-            <IconButton icon={List} label="Choose one of your moments from a list" className="sm:hidden" onClick={() => setListOpen(true)} />
+            </Button></span>
+            <span className="sm:hidden"><IconButton icon={List} label="Choose one of your moments from a list" onClick={() => setListOpen(true)} /></span>
           </>
         )
       }
@@ -322,7 +331,7 @@ function Composer() {
         onNodeDragStop={onNodeDragStop}
         onBackgroundClick={() => setArmedId(null)}
         fitKey={`${isDesktop}|${stage}|${shown.length}|${target.id}`}
-        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: stage === 'preview' ? 290 : 210 }) : { bottom: 50 }}
+        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: Math.max(cardHeight, 160) }) : { bottom: 50 }}
       />
 
       {!cardKey && (
@@ -339,7 +348,7 @@ function Composer() {
         </CanvasHint>
       )}
 
-      <DockCard cardKey={cardKey} onClose={stage === 'pending' ? undefined : () => (stage === 'preview' ? choose(null) : setArmedId(null))}>
+      <DockCard cardKey={cardKey} onHeight={setCardHeight} onClose={stage === 'pending' ? undefined : () => (stage === 'preview' ? choose(null) : setArmedId(null))}>
         {stage === 'pending' && pending ? (
           <>
             <p className="flex items-center gap-1.5 text-sm font-semibold text-lavender-ink">
@@ -354,7 +363,8 @@ function Composer() {
                 <Button
                   variant="secondary"
                   icon={UserRoundSearch}
-                  onClick={() => {
+                  onClick={async () => {
+                    const { switchUser } = await import('../../lib/demo')
                     switchUser(owner.id)
                     toast.info(`Now viewing as ${owner.name}`)
                     navigate('/connections')
@@ -377,12 +387,13 @@ function Composer() {
             <p className="mt-1 text-ink-muted">
               {friends
                 ? `Both moments join the space you share with ${owner.name}.`
-                : `${owner.name} will see your moment beside theirs with this reason, and can accept or pass. Nothing else about you is shared.`}
+                : `${owner.name} sees these moments, what you share, and your note. Your profile and posts are public; your about-you line and this chat open after you connect.`}
             </p>
             <label className="mt-3 block">
               <span className="text-sm font-semibold">Add a note (optional)</span>
               <input
                 value={note}
+                disabled={sending}
                 maxLength={NOTE_LIMIT}
                 onChange={(event) => setNote(event.target.value)}
                 placeholder={`Say hi to ${owner.name}`}
@@ -390,10 +401,10 @@ function Composer() {
               />
             </label>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button icon={friends ? Link2 : Send} onClick={send}>
-                {friends ? 'Add to our space' : 'Send connection'}
+              <Button icon={friends ? Link2 : Send} disabled={sending} onClick={() => void send()}>
+                {sending ? 'Sending…' : friends ? 'Add to our space' : 'Send connection'}
               </Button>
-              <Button variant="secondary" onClick={() => choose(null)}>
+              <Button variant="secondary" disabled={sending} onClick={() => choose(null)}>
                 Cancel
               </Button>
             </div>

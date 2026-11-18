@@ -23,7 +23,9 @@ export async function drag(page: Page, from: Locator, to: Locator): Promise<void
   await page.mouse.up()
 }
 
-export function storedCount(page: Page, table: 'connections' | 'spaceLinks' | 'planStops' | 'moments'): Promise<number> {
+export async function storedCount(page: Page, table: 'connections' | 'spaceLinks' | 'planStops' | 'moments'): Promise<number> {
+  // Demo data now loads in its own chunk; navigation can finish before the store is installed.
+  await page.locator('main#main').waitFor({ state: 'visible' })
   return page.evaluate((name) => JSON.parse(localStorage.getItem('moment.db') ?? '{}')[name]?.length ?? 0, table)
 }
 
@@ -37,10 +39,19 @@ export function coveredPairs(page: Page): Promise<string[]> {
     const flow = document.querySelector('.react-flow')
     if (!flow) return ['no map on this page']
     const bounds = flow.getBoundingClientRect()
+    const renderer = flow.querySelector('.react-flow__renderer')
+    const clip = renderer ? getComputedStyle(renderer).clipPath.match(/inset\(([^)]+)\)/)?.[1].split(' ').map(parseFloat) : undefined
+    const renderBounds = renderer?.getBoundingClientRect() ?? bounds
     type Item = { kind: string; name: string; r: DOMRect }
     const items: Item[] = []
     const add = (kind: string, element: Element, name?: string) => {
-      const r = element.getBoundingClientRect()
+      let r = element.getBoundingClientRect()
+      // A zoomed node outside the renderer's clipped viewport is not visibly under an overlay.
+      if (kind !== 'overlay' && clip?.length === 4) {
+        const left = Math.max(r.left, renderBounds.left + clip[3]), top = Math.max(r.top, renderBounds.top + clip[0])
+        const right = Math.min(r.right, renderBounds.right - clip[1]), bottom = Math.min(r.bottom, renderBounds.bottom - clip[2])
+        r = new DOMRect(left, top, Math.max(0, right - left), Math.max(0, bottom - top))
+      }
       const onScreen = r.width > 0 && r.height > 0 && r.right > bounds.left && r.left < bounds.right && r.bottom > bounds.top && r.top < bounds.bottom
       if (onScreen) items.push({ kind, name: (name ?? element.textContent ?? '').trim().slice(0, 30), r })
     }

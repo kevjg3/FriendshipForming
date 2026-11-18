@@ -23,7 +23,7 @@ import { expand, formatInterests, matchesAll, sharedInterests } from '../../lib/
 import { photoUrl } from '../../lib/photo'
 import { connectVerdict } from '../../lib/rules'
 import { overlapScore, personScore } from '../../lib/score'
-import { friendIds, getProfile, momentsBy, relationship } from '../../lib/selectors'
+import { friendIds, getProfile, isBlocked, momentsBy, relationship } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { GroupSheet } from './GroupSheet'
 import { useExplore, useMomentSheet } from './useExplore'
@@ -110,7 +110,7 @@ export function PeopleCanvas() {
 
   const { people, hiddenCount, groups } = useMemo(() => {
     const matching = db.profiles
-      .filter((profile) => profile.id !== me.id)
+      .filter((profile) => profile.id !== me.id && !isBlocked(db, me.id, profile.id))
       .filter((profile) => explore.interests.every((id) => expand(profile.interestIds).has(id)))
       .filter((profile) => scope === 'everyone' || network.has(profile.id))
       .sort((a, b) => Number(friends.has(b.id)) - Number(friends.has(a.id)) || personScore(me, b) - personScore(me, a))

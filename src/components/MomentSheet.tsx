@@ -1,7 +1,8 @@
 import { Bookmark, CalendarDays, MapPin, Network } from 'lucide-react'
 import { Link } from 'react-router'
 import { momentGraphHref, useMomentSheet } from '../features/explore/useExplore'
-import { act } from '../lib/act'
+import { actConfirmed } from '../lib/act'
+import { cleanupMomentPhoto } from '../lib/upload'
 import { canDeleteMoment, discoverMoments, getMoment, getProfile, isSaved } from '../lib/selectors'
 import { overlapScore } from '../lib/score'
 import { useDb, useMe } from '../lib/store'
@@ -44,10 +45,11 @@ export function MomentSheet() {
 
   // The reducer refuses to delete a moment that a connection or shared space depends on; the button says so up front.
   const inUse = !canDeleteMoment(db, moment.id)
-  const remove = () => {
-    if (inUse || !act({ type: 'deleteMoment', momentId: moment.id })) return
+  const remove = async () => {
+    if (inUse || !await actConfirmed({ type: 'deleteMoment', momentId: moment.id })) return
     sheet.close()
     toast.info('Moment deleted')
+    void cleanupMomentPhoto(moment.photo)
   }
 
   return (
@@ -129,7 +131,7 @@ export function MomentSheet() {
 
         {mine && (
           <div className="border-t border-line pt-4">
-            <Button variant="danger" size="sm" disabled={inUse} onClick={remove}>
+            <Button variant="danger" size="sm" disabled={inUse} onClick={() => void remove()}>
               Delete this moment
             </Button>
             {inUse && <p className="mt-2 text-sm text-ink-muted">This moment is part of a connection or shared space, so it stays.</p>}

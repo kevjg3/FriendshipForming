@@ -10,8 +10,8 @@ import { registerInterests } from './interests'
  *   - live (`live/backend.ts`): real accounts in Supabase, updating live for everyone involved.
  */
 export type Mode = 'demo' | 'live'
-export type DispatchResult = 'saved' | 'noop' | 'failed'
-export type AppStatus = 'loading' | 'signedOut' | 'needsProfile' | 'ready' | 'error'
+export type DispatchResult = 'saved' | 'pending' | 'noop' | 'failed'
+export type AppStatus = 'loading' | 'signedOut' | 'needsProfile' | 'recovering' | 'ready' | 'error'
 
 export interface Backend {
   readonly mode: Mode
@@ -22,14 +22,14 @@ export interface Backend {
    * change is never shown. The live backend shows it at once, saves in the background, and if the
    * server refuses, says why and reloads the true state.
    */
-  persist: (prev: Db, next: Db, action: Action) => boolean
+  persist: (prev: Db, next: Db, action: Action) => boolean | Promise<boolean>
 }
 
 type Listener = () => void
 
 export const EMPTY_DB: Db = {
   version: 0, profiles: [], interests: [], moments: [], saves: [], connections: [], spaces: [], spaceNodes: [],
-  spaceLinks: [], messages: [], plans: [], planStops: [],
+  spaceLinks: [], messages: [], plans: [], planStops: [], readMarkers: [], blocks: [], reports: [],
 }
 
 let db: Db = EMPTY_DB
@@ -39,6 +39,25 @@ let status: { status: AppStatus; error: string | null } = { status: 'loading', e
 const dbListeners = new Set<Listener>()
 const userListeners = new Set<Listener>()
 const statusListeners = new Set<Listener>()
+const syncListeners = new Set<Listener>()
+const saves = new Set<Promise<boolean>>()
+let sync = { pending: 0, connection: 'connecting' as 'connecting' | 'connected' | 'reconnecting', problem: null as string | null, retry: null as (() => void) | null, discard: null as (() => void) | null }
+
+export function setConnectionState(connection: typeof sync.connection): void {
+  if (sync.connection === connection) return
+  sync = { ...sync, connection }
+  emit(syncListeners)
+}
+
+export function setSyncProblem(problem: string | null, retry: (() => void) | null = null, discard: (() => void) | null = null): void {
+  sync = { ...sync, problem, retry, discard }
+  emit(syncListeners)
+}
+
+/** Success notices wait for the writes they describe, including a retry after a network failure. */
+export async function waitForSaves(): Promise<boolean> {
+  return (await Promise.all(saves)).every(Boolean)
+}
 
 const emit = (listeners: Set<Listener>) => listeners.forEach((listener) => listener())
 
@@ -88,21 +107,40 @@ export function getUserId(): Id {
 }
 
 /** Apply one change. 'noop' means the change no longer applies (for example a request already answered). */
-export function dispatch(action: Action): DispatchResult {
-  if (!backend) return 'failed'
+function apply(action: Action): { result: DispatchResult; saved: Promise<boolean> } {
+  const immediate = (result: DispatchResult) => ({ result, saved: Promise.resolve(result === 'saved') })
+  if (!backend || sync.problem) return immediate('failed')
   const newer = backend.latest()
   if (newer) receive(newer)
   const prev = db
   const next = reduce(prev, action)
-  if (next === prev) return 'noop'
+  if (next === prev) return immediate('noop')
   if (backend.mode === 'demo') {
-    if (!backend.persist(prev, next, action)) return 'failed'
+    if (!backend.persist(prev, next, action)) return immediate('failed')
     receive(next)
-    return 'saved'
+    return immediate('saved')
   }
   receive(next)
-  backend.persist(prev, next, action)
-  return 'saved'
+  let operation: boolean | Promise<boolean>
+  try { operation = backend.persist(prev, next, action) }
+  catch { receive(prev); return immediate('failed') }
+  const saved = Promise.resolve(operation).catch(() => false)
+  saves.add(saved)
+  sync = { ...sync, pending: saves.size }
+  emit(syncListeners)
+  void saved.then(() => {
+    saves.delete(saved)
+    sync = { ...sync, pending: saves.size }
+    emit(syncListeners)
+  })
+  return { result: 'pending', saved }
+}
+
+export function dispatch(action: Action): DispatchResult { return apply(action).result }
+
+export async function dispatchConfirmed(action: Action): Promise<DispatchResult> {
+  const change = apply(action)
+  return change.result === 'pending' ? await change.saved ? 'saved' : 'failed' : change.result
 }
 
 const subscribe = (listeners: Set<Listener>) => (listener: Listener) => {
@@ -124,6 +162,9 @@ export function useUserId(): Id {
 export function useAppStatus(): { status: AppStatus; error: string | null } {
   return useSyncExternalStore(subscribeStatus, () => status)
 }
+
+export function useSyncState() { return useSyncExternalStore(subscribe(syncListeners), () => sync) }
+export function getSyncState() { return sync }
 
 const NOBODY: Profile = { id: '', name: '', avatar: '', neighborhood: '', bio: '', interestIds: [] }
 

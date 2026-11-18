@@ -1,6 +1,7 @@
 import { AlertCircle, Check, Info, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useSyncExternalStore } from 'react'
+import { waitForSaves } from '../../lib/store'
 
 type ToastKind = 'success' | 'error' | 'info'
 
@@ -41,7 +42,7 @@ function show(kind: ToastKind, text: string, action?: ToastAction): void {
 
 /** Short confirmation and error messages, callable from anywhere. */
 export const toast = {
-  success: (text: string, action?: ToastAction) => show('success', text, action),
+  success: (text: string, action?: ToastAction) => { void waitForSaves().then((saved) => { if (saved) show('success', text, action) }) },
   error: (text: string, action?: ToastAction) => show('error', text, action),
   info: (text: string, action?: ToastAction) => show('info', text, action),
 }

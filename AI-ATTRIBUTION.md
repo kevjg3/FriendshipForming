@@ -24,6 +24,19 @@ These are summaries of my requests, rather than verbatim prompts.
 
 **7. Connection moment (11/17).** After reviewing suggested next steps, I chose to give accepting a connection a stronger visual payoff. I asked Claude to implement that option and used the animation that brings the two moments together before opening their shared space and first chat.
 
+**Codex review implementation (11/17).** The user asked Codex to “check the application flow end to
+end as well as the design and suggest ways to improve any aspect of it,” then asked it to “work on
+them” and “continue.” Codex produced `docs/APP_REVIEW.md` and implemented the follow-up changes in
+`src/`, `supabase/migrations/20261118000000_review_hardening.sql`, `supabase/tests/`, `e2e/review.spec.ts`,
+`e2e-live/`, and `playwright.live.config.ts`. This includes save acknowledgement/retry handling,
+transactional database writes and event attribution, recovery, drafts, connection continuity,
+responsive/map fixes, unread state, plan history/calendar export, member/block/report controls,
+photo cleanup, and regression tests. It updated the setup and implementation notes. These changes
+were validated locally. Codex subsequently applied the pending hardening migration to the linked
+hosted database, verified its migration history and API schema recognition, and added a regression
+test and clearer startup message for missing database tables. Frontend deployment and real-device
+checks remain team tasks.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

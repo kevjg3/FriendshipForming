@@ -6,7 +6,8 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { toast } from '../../components/ui/Toast'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
-import { act } from '../../lib/act'
+import { actConfirmed } from '../../lib/act'
+import { useSessionDraft } from '../../lib/drafts'
 import { signOut } from '../../lib/live/backend'
 import { AVATAR_EDGE } from '../../lib/photo'
 import { useUserId } from '../../lib/store'
@@ -22,18 +23,22 @@ const profileForm = z.object({
   bio: z.string().trim().max(BIO_LIMIT),
   interestIds: z.array(z.string()).min(1, 'Pick at least one interest so the map can place you.'),
 })
+const setupDraft = z.object({ name: z.string(), avatar: z.string(), neighborhood: z.string(), bio: z.string(), interestIds: z.array(z.string()) })
 
 /** First run after signing up: the few things the app needs to place you in the constellation. */
 export default function OnboardingPage() {
   const userId = useUserId()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [name, setName] = useState('')
-  const [avatar, setAvatar] = useState('')
+  const [draft, setDraft, clearDraft] = useSessionDraft(`moment.profile-draft.${userId}`, setupDraft, { name: '', avatar: '', neighborhood: '', bio: '', interestIds: [] })
+  const { name, avatar, neighborhood, bio, interestIds } = draft
+  const setName = (name: string) => setDraft((current) => ({ ...current, name }))
+  const setAvatar = (avatar: string) => setDraft((current) => ({ ...current, avatar }))
+  const setNeighborhood = (neighborhood: string) => setDraft((current) => ({ ...current, neighborhood }))
+  const setBio = (bio: string) => setDraft((current) => ({ ...current, bio }))
+  const setInterestIds = (interestIds: string[]) => setDraft((current) => ({ ...current, interestIds }))
   const [uploading, setUploading] = useState(false)
-  const [neighborhood, setNeighborhood] = useState<string>('')
-  const [bio, setBio] = useState('')
-  const [interestIds, setInterestIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   const onFile = async (file: File | undefined) => {
     if (!file) return
@@ -47,20 +52,23 @@ export default function OnboardingPage() {
     }
   }
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (saving) return
     const parsed = profileForm.safeParse({ name, neighborhood, bio, interestIds })
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Check the form.')
       return
     }
     setError(null)
-    act({ type: 'createProfile', profile: { id: userId, avatar, ...parsed.data } }, "Couldn't save your profile. Please try again.")
+    setSaving(true)
+    try { if (await actConfirmed({ type: 'createProfile', profile: { id: userId, avatar, ...parsed.data } }, "Couldn't save your profile. Please try again.")) clearDraft() }
+    finally { setSaving(false) }
   }
 
   return (
     <main className="min-h-dvh bg-canvas pt-safe">
-      <form onSubmit={submit} noValidate className="mx-auto max-w-2xl space-y-6 px-4 py-8">
+      <form onSubmit={(event) => void submit(event)} noValidate className="mx-auto max-w-2xl space-y-6 px-4 py-8">
         <div>
           <p className="text-sm font-semibold text-ink-muted">Welcome to Moment</p>
           <h1 className="font-display text-3xl">Tell people a little about you</h1>
@@ -110,8 +118,8 @@ export default function OnboardingPage() {
           </p>
         )}
         <div className="flex flex-wrap gap-2 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">
-          <Button type="submit" disabled={uploading}>
-            Start exploring
+          <Button type="submit" disabled={uploading || saving}>
+            {saving ? 'Saving profile…' : 'Start exploring'}
           </Button>
           <Button variant="ghost" icon={LogOut} onClick={() => void signOut()}>
             Sign out

@@ -9,15 +9,16 @@ import { Segmented } from '../../components/ui/Segmented'
 import { toast } from '../../components/ui/Toast'
 import type { Profile, Space } from '../../data/types'
 import { act } from '../../lib/act'
-import { useIsDesktop } from '../../lib/hooks'
+import { useSplitSpace } from '../../lib/hooks'
 import { formatInterests } from '../../lib/interests'
 import { usePresence } from '../../lib/presence'
-import { getProfile, planFor, spaceMessages, spaceTitle, stopsFor } from '../../lib/selectors'
+import { getProfile, planFor, spaceTitle, stopsFor, unreadMessages } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { ChatPanel } from './ChatPanel'
 import { ConnectedMoment } from './ConnectedMoment'
 import { PlanPanel } from './PlanPanel'
 import { SpaceCanvas } from './SpaceCanvas'
+import { MembersSheet } from './MembersSheet'
 
 type Tab = 'graph' | 'chat' | 'plan'
 const TABS: Tab[] = ['graph', 'chat', 'plan']
@@ -25,7 +26,7 @@ const TABS: Tab[] = ['graph', 'chat', 'plan']
 function SpaceView({ space }: { space: Space }) {
   const db = useDb()
   const me = useMe()
-  const isDesktop = useIsDesktop()
+  const isDesktop = useSplitSpace()
   const [params, setParams] = useSearchParams()
   const presence = usePresence(space.id, me.id)
   const requested = params.get('tab') as Tab | null
@@ -34,11 +35,12 @@ function SpaceView({ space }: { space: Space }) {
   const others = space.memberIds.filter((id) => id !== me.id).map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
   const plan = planFor(db, space.id)
   const stopCount = plan ? stopsFor(db, plan.id).length : 0
-  const messageCount = spaceMessages(db, space.id).filter((message) => !message.system).length
+  const messageCount = unreadMessages(db, space.id, me.id)
   const hereNames = others.filter((person) => presence.here.includes(person.id)).map((person) => person.name)
   const waitingOn = space.invitedIds.map((id) => getProfile(db, id)?.name).filter((name): name is string => Boolean(name))
   /** Bumped by "Say hi" to put the cursor in the message box. */
   const [composerFocus, setComposerFocus] = useState(0)
+  const [managingMembers, setManagingMembers] = useState(false)
 
   const setTab = (next: Tab) =>
     setParams(
@@ -63,6 +65,7 @@ function SpaceView({ space }: { space: Space }) {
         backTo="/connections"
         action={
           <div className="flex items-center gap-2">
+            {space.kind === 'group' && <Button size="sm" variant="secondary" onClick={() => setManagingMembers(true)}>Members</Button>}
             {hereNames.length > 0 && (
               <span className="hidden text-sm font-medium text-star-ink sm:inline" aria-live="polite">
                 {hereNames.join(', ')} {hereNames.length === 1 ? 'is' : 'are'} here now
@@ -118,6 +121,7 @@ function SpaceView({ space }: { space: Space }) {
           setComposerFocus((count) => count + 1)
         }}
       />
+      {space.kind === 'group' && <MembersSheet space={space} open={managingMembers} onClose={() => setManagingMembers(false)} />}
     </div>
   )
 }

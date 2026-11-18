@@ -6,7 +6,7 @@ import { act } from '../../lib/act'
 import { nextStopTime } from '../../lib/actions'
 import { rootsOf } from '../../lib/interests'
 import { getProfile, planFor, stopsFor } from '../../lib/selectors'
-import { getDb, getUserId, newId } from '../../lib/store'
+import { getDb, getMode, getUserId, newId } from '../../lib/store'
 import { fallbackActivity } from '../../lib/suggest'
 import { nextSaturday } from '../../lib/time'
 
@@ -14,6 +14,7 @@ const DEFAULT_DURATION = 60
 
 /** A line in the space's chat recording something that happened to the plan. */
 export function announce(space: Space, body: string): void {
+  if (getMode() === 'live') return // The database records authoritative plan events.
   act({ type: 'sendMessage', message: { id: newId('msg'), spaceId: space.id, authorId: getUserId(), body, momentId: null, system: true, createdAt: Date.now() } })
 }
 

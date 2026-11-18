@@ -3,9 +3,12 @@ import { lazy, type ReactNode } from 'react'
 import { Button } from '../components/ui/Button'
 import { useAppStatus } from '../lib/store'
 import { Logo } from './Logo'
+import { SyncNotice } from './SyncNotice'
+import { useLocation } from 'react-router'
 
 const AuthPage = lazy(() => import('../features/auth/AuthPage'))
 const OnboardingPage = lazy(() => import('../features/auth/OnboardingPage'))
+const RecoveryPage = lazy(() => import('../features/auth/RecoveryPage'))
 
 function Splash({ children }: { children?: ReactNode }) {
   return (
@@ -21,9 +24,12 @@ function Splash({ children }: { children?: ReactNode }) {
 /** Shows the app once it is ready; until then: signing in, setting up a profile, loading, or a problem. */
 export function Gate({ children }: { children: ReactNode }) {
   const { status, error } = useAppStatus()
+  const { pathname } = useLocation()
+  if (status === 'recovering') return <RecoveryPage valid />
+  if (pathname === '/reset-password' && status !== 'loading') return <RecoveryPage valid={false} />
   if (status === 'ready') return children
   if (status === 'signedOut') return <AuthPage />
-  if (status === 'needsProfile') return <OnboardingPage />
+  if (status === 'needsProfile') return <><SyncNotice /><OnboardingPage /></>
   if (status === 'error') {
     return (
       <Splash>

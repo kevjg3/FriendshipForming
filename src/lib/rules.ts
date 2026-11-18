@@ -1,6 +1,6 @@
 import type { Db, Id } from '../data/types'
 import { sharedInterests } from './interests'
-import { getMoment, getProfile, pairSpace, pendingBetween } from './selectors'
+import { getMoment, getProfile, isBlocked, pairSpace, pendingBetween } from './selectors'
 
 export type ConnectVerdict =
   | { ok: true; shared: Id[]; mode: 'request' | 'direct'; spaceId: Id | null }
@@ -20,6 +20,7 @@ export function connectVerdict(db: Db, meId: Id, myMomentId: Id, targetMomentId:
   if (mine.id === target.id) return { ok: false, reason: 'That is the same moment.' }
   if (mine.ownerId !== meId) return { ok: false, reason: 'Drag one of your own moments to connect.' }
   if (target.ownerId === meId) return { ok: false, reason: "Pick someone else's moment to connect with." }
+  if (isBlocked(db, meId, target.ownerId)) return { ok: false, reason: 'This connection is unavailable while either person has blocked the other.' }
 
   const ownerName = getProfile(db, target.ownerId)?.name ?? 'them'
   const space = pairSpace(db, meId, target.ownerId)
