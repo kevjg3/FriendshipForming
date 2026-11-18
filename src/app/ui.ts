@@ -22,28 +22,3 @@ function subscribe(listener: () => void): () => void {
 export function useDemoMenuOpen(): boolean {
   return useSyncExternalStore(subscribe, () => open)
 }
-
-/* ── Interest browser (search every interest people have started) ─────────────────────────────── */
-
-let browserOpen = false
-const browserListeners = new Set<() => void>()
-
-function setBrowser(next: boolean): void {
-  browserOpen = next
-  browserListeners.forEach((listener) => listener())
-}
-
-export const interestBrowser = {
-  open: () => setBrowser(true),
-  close: () => setBrowser(false),
-}
-
-export function useInterestBrowserOpen(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      browserListeners.add(listener)
-      return () => browserListeners.delete(listener)
-    },
-    () => browserOpen,
-  )
-}

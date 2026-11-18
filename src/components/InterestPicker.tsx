@@ -12,6 +12,7 @@ interface InterestPickerProps {
   value: readonly string[]
   onChange: (next: string[]) => void
   /** Top-level interests to list first (for example the ones in use most); the rest follow. */
+  initialQuery?: string
   suggested?: readonly string[]
 }
 
@@ -42,8 +43,8 @@ const PARENT_NONE = ''
  * Choose what something is about. Search everything people have started, or start a new interest:
  * a new top-level interest becomes its own cluster in the constellation for everyone.
  */
-export function InterestPicker({ value, onChange, suggested = [] }: InterestPickerProps) {
-  const [query, setQuery] = useState('')
+export function InterestPicker({ value, onChange, suggested = [], initialQuery = '' }: InterestPickerProps) {
+  const [query, setQuery] = useState(initialQuery)
   const [parentId, setParentId] = useState<Id>(PARENT_NONE)
   const [showAll, setShowAll] = useState(false)
   const chosen = new Set(value)

@@ -154,7 +154,7 @@ export function MomentsCanvas() {
       }),
     ]
     if (hiddenCount > 0) {
-      nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.other, height: spec.other, className: '', draggable: false, zIndex: 2, data: { count: hiddenCount, dim: Boolean(drag) } })
+      nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.other, height: spec.other, className: '', draggable: false, zIndex: 2, data: { destination: 'feed', count: hiddenCount, dim: Boolean(drag) } })
     }
     return nodes
   }, [db, me, mine, others, hiddenCount, positions, spec, selectedId, selectedMoment, selectedIsOther, drag, explore.focus])

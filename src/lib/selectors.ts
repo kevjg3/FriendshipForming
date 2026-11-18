@@ -63,15 +63,19 @@ export function canDeleteMoment(db: Db, momentId: Id): boolean {
 export const isSaved = (db: Db, userId: Id, momentId: Id): boolean =>
   db.saves.some((save) => save.userId === userId && save.momentId === momentId)
 
+export function canDiscoverMoment(db: Db, viewerId: Id, moment: Moment): boolean {
+  return moment.ownerId !== viewerId && !isBlocked(db, viewerId, moment.ownerId)
+}
+
 /** Other people's moments under every selected interest, most relevant to the viewer first. */
 export function discoverMoments(db: Db, viewer: Profile, selected: readonly Id[]): Moment[] {
-  const candidates = db.moments.filter((moment) => moment.ownerId !== viewer.id && !isBlocked(db, viewer.id, moment.ownerId) && matchesAll(moment.interestIds, selected))
+  const candidates = db.moments.filter((moment) => canDiscoverMoment(db, viewer.id, moment) && matchesAll(moment.interestIds, selected))
   return rankMoments(viewer, candidates)
 }
 
 /** How many discoverable moments sit under both interests: the weight of the edge between two clusters. */
 export function overlapCount(db: Db, viewerId: Id, selected: readonly Id[]): number {
-  return db.moments.filter((moment) => moment.ownerId !== viewerId && !isBlocked(db, viewerId, moment.ownerId) && matchesAll(moment.interestIds, selected)).length
+  return db.moments.filter((moment) => canDiscoverMoment(db, viewerId, moment) && matchesAll(moment.interestIds, selected)).length
 }
 
 export const isBlocked = (db: Db, a: Id, b: Id): boolean => db.blocks.some((block) => (block.blockerId === a && block.blockedId === b) || (block.blockerId === b && block.blockedId === a))

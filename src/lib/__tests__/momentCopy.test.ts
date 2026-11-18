@@ -3,7 +3,7 @@ import { filterSummary, noMomentsCopy } from '../momentCopy'
 
 describe('filterSummary', () => {
   it('counts other people’s moments', () => {
-    expect(filterSummary(58, [])).toBe('58 moments nearby, closest match first')
+    expect(filterSummary(58, [])).toBe('58 moments, closest match first')
     expect(filterSummary(1, ['books'])).toBe('1 moment in Books')
     expect(filterSummary(3, ['books', 'coffee'])).toBe('3 moments where Books and Coffee overlap')
   })
@@ -38,11 +38,11 @@ describe('noMomentsCopy', () => {
   it('without a filter, does not ask you to share when you already have', () => {
     expect(noMomentsCopy({ interests: [], yours: 2 })).toEqual({
       title: 'Only yours so far',
-      body: 'When people near you post moments, they show up here.',
+      body: 'When other people post moments, they show up here.',
       widen: false,
     })
     expect(noMomentsCopy({ interests: [], yours: 0 }).body).toBe(
-      'When people near you post moments, they show up here. Share one of yours to get things started.',
+      'When other people post moments, they show up here. Share one of yours to get things started.',
     )
   })
 

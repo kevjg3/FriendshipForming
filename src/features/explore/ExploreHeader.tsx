@@ -8,7 +8,6 @@ import { Segmented } from '../../components/ui/Segmented'
 import { formatInterests, rootOf } from '../../lib/interests'
 import { rankedRoots } from '../../lib/selectors'
 import { getMode, useDb, useMe } from '../../lib/store'
-import { interestBrowser } from '../../app/ui'
 import { useExplore, type ExploreMode } from './useExplore'
 
 /** Interest chips shown before "All interests". */
@@ -92,34 +91,36 @@ export function ExploreHeader() {
         <p className="flex-1"><strong className="text-ink">Start with something you love.</strong> Pick an interest, open a moment, then connect with one of yours.</p>
         <button type="button" aria-label="Dismiss getting started guide" className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas" onClick={dismissGuide}><X size={18} aria-hidden /></button>
       </div>}
-      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-3 md:px-6" role="group" aria-label="Filter by interest">
-        <button
-          type="button"
-          aria-pressed={forYou}
-          onClick={() => explore.set({ interests: [], focus: null })}
-          className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-semibold ${forYou ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-ink hover:bg-canvas'}`}
-        >
-          <Heart size={15} aria-hidden /> For you
-        </button>
-        {chipIds.map((id) => (
-          <InterestChip key={id} id={id} selected={selectedRoots.has(id)} onToggle={explore.toggleInterest} />
-        ))}
-        <button
-          type="button"
-          onClick={interestBrowser.open}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-dashed border-ink/30 bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-canvas"
-        >
-          <Search size={15} aria-hidden /> All interests
-        </button>
-        {explore.interests.length === 2 && (
+      <div className="flex items-center gap-2 px-3 py-2 md:px-6">
+        <div className="no-scrollbar flex items-center gap-2 min-w-0 flex-1 overflow-x-auto py-1" role="group" aria-label="Filter by interest">
           <button
             type="button"
+            aria-pressed={forYou}
             onClick={() => explore.set({ interests: [], focus: null })}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-lavender-soft px-3.5 text-sm font-semibold text-lavender-ink hover:brightness-95"
+            className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-semibold ${forYou ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-ink hover:bg-canvas'}`}
           >
-            <X size={15} aria-hidden /> Separate {formatInterests(explore.interests)}
+            <Heart size={15} aria-hidden /> For you
           </button>
-        )}
+          {chipIds.map((id) => (
+            <InterestChip key={id} id={id} selected={selectedRoots.has(id)} onToggle={explore.toggleInterest} />
+          ))}
+          {explore.interests.length === 2 && (
+            <button
+              type="button"
+              onClick={() => explore.set({ interests: [], focus: null })}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-lavender-soft px-3.5 text-sm font-semibold text-lavender-ink hover:brightness-95"
+            >
+              <X size={15} aria-hidden /> Separate {formatInterests(explore.interests)}
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => explore.openBrowser('all')}
+          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-dashed border-ink/30 bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-canvas"
+        >
+          <Search size={15} aria-hidden /> Browse all interests
+        </button>
       </div>
     </header>
   )

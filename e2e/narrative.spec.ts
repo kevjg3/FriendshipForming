@@ -5,7 +5,7 @@ test.describe('constellation gestures', () => {
   test('dragging one interest onto another combines them, and Separate undoes it', async ({ page }) => {
     await page.goto('/')
     await settle(page)
-    await drag(page, page.getByRole('button', { name: /^Coffee \d+ nearby/ }), page.getByRole('button', { name: /^Books \d+ nearby/ }))
+    await drag(page, page.getByRole('button', { name: /^Coffee \d+ moments?/ }), page.getByRole('button', { name: /^Books \d+ moments?/ }))
 
     await expect(page).toHaveURL(/i=books%2Ccoffee/)
     await expect(page.getByRole('heading', { name: 'Books + Coffee' })).toBeVisible()
@@ -23,7 +23,7 @@ test.describe('constellation gestures', () => {
   test('dropping an interest on empty space changes nothing', async ({ page }) => {
     await page.goto('/')
     await settle(page)
-    const coffee = page.getByRole('button', { name: /^Coffee \d+ nearby/ })
+    const coffee = page.getByRole('button', { name: /^Coffee \d+ moments?/ })
     const box = await coffee.boundingBox()
     if (!box) throw new Error('Coffee is not on screen')
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

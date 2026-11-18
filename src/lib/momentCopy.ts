@@ -16,7 +16,7 @@ export function filterSummary(count: number, interests: readonly string[], yours
     return `Only yours where ${named(interests)} overlap so far`
   }
   const noun = count === 1 ? 'moment' : 'moments'
-  if (interests.length === 0) return `${count} ${noun} nearby, closest match first`
+  if (interests.length === 0) return `${count} ${noun}, closest match first`
   if (interests.length === 1) return `${count} ${noun} in ${formatInterests(interests)}`
   return `${count} ${noun} where ${named(interests)} overlap`
 }
@@ -50,7 +50,7 @@ export function noMomentsCopy({ interests, yours, subject = 'moments' }: NoMomen
   if (subject === 'new people') {
     return { title: 'No new people yet', body: 'You have seen everyone so far. New moments from people you have not met will show up here.', widen: false }
   }
-  const body = 'When people near you post moments, they show up here.'
+  const body = 'When other people post moments, they show up here.'
   if (yours > 0) return { title: 'Only yours so far', body, widen: false }
   return { title: 'No moments yet', body: `${body} Share one of yours to get things started.`, widen: false }
 }

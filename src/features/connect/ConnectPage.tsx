@@ -2,6 +2,7 @@ import type { OnNodeDrag } from '@xyflow/react'
 import { ArrowLeft, Clock, Compass, HandHeart, Link2, List, MessageCircle, Plus, Send, UserRoundSearch } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { requestHref } from '../../components/momentCta'
 import { Canvas } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
 import { CanvasHint } from '../../canvas/CanvasHint'
@@ -261,7 +262,7 @@ function Composer() {
     return (
       <Shell title={`${owner.name} got there first`} subtitle="They already asked to connect with you">
         <div className="flex h-full items-center p-4">
-          <EmptyState icon={HandHeart} title={`${owner.name} asked to connect`} body="Their request is waiting for you. Accept it to open your shared space." action={<Link to="/connections" className={buttonClass()}>See the request</Link>} />
+          <EmptyState icon={HandHeart} title={`${owner.name} asked to connect`} body="Their request is waiting for you. Accept it to open your shared space." action={<Link to={requestHref(relation.connection.id)} className={buttonClass()}>See the request</Link>} />
         </div>
       </Shell>
     )

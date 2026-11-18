@@ -79,6 +79,7 @@ export interface GroupData extends NodeState {
   labelAbove?: boolean
 }
 export interface MoreData extends NodeState {
+  destination: 'feed' | 'people'
   count: number
 }
 
@@ -136,12 +137,13 @@ export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   const style = styleFor(data.interestId)
   const Icon = style.icon
   const name = nameSize(interestName(data.interestId))
+  const countLabel = data.note ?? `${data.count} ${data.count === 1 ? 'moment' : 'moments'}`
   return (
     <div className={`${stateClass(data)} node-fit size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
-      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${data.note ?? `${data.count} nearby`}`} aria-pressed={Boolean(data.active)}>
+      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${countLabel}`} aria-pressed={Boolean(data.active)}>
         <Icon size={22} className={style.text} aria-hidden />
         <span className="map-text line-clamp-2 max-w-full px-1 font-display leading-tight break-words" style={fit(name.base, name.cap)}>{interestName(data.interestId)}</span>{' '}
-        <span className="map-text whitespace-nowrap text-ink-muted" style={fit('13px', '17cqw')}>{data.note ?? `${data.count} nearby`}</span>
+        <span className="map-text whitespace-nowrap text-ink-muted" style={fit('13px', '17cqw')}>{countLabel}</span>
       </button>
       <Anchors />
     </div>
@@ -303,12 +305,14 @@ export function GhostNode() {
 
 /** Stand-in for everything that did not fit on screen. */
 export function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
+  const feed = data.destination === 'feed'
+  const label = feed ? 'See all matching moments in Feed' : `Show ${data.count} more ${data.count === 1 ? 'person' : 'people'}`
   return (
     <div className={`${stateClass(data)} size-full rounded-full`}>
-      <button type="button" onClick={useActivate(id)} aria-label={`${data.count} more not shown`} className={`${BUTTON} node-fit border-2 border-dashed border-ink/40 bg-surface font-semibold`}>
-        <span className="map-text" style={fit('14px', '42cqw')}>+{data.count}</span>
-        {/* Zoomed out there is only room for the number. */}
-        <span className="node-sub map-text font-medium text-ink-muted" style={fit('12px', '24cqw')}>more</span>
+      <button type="button" onClick={useActivate(id)} aria-label={label} title={label} className={`${BUTTON} node-fit border-2 border-dashed border-ink/40 bg-surface font-semibold`}>
+        <span className="map-text" style={fit('14px', '42cqw')}>{feed ? 'Feed' : `+${data.count}`}</span>
+        {/* The primary line stays visible when the map is zoomed out. */}
+        <span className="node-sub map-text font-medium text-ink-muted" style={fit('12px', '20cqw')}>{feed ? 'View all' : data.count === 1 ? 'person' : 'people'}</span>
       </button>
       <Anchors />
     </div>

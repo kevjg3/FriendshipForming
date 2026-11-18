@@ -14,6 +14,7 @@ import { NEIGHBORHOODS } from '../../data/taxonomy'
 import type { Moment } from '../../data/types'
 import { actConfirmed } from '../../lib/act'
 import { useSessionDraft } from '../../lib/drafts'
+import { ancestorsOf, getInterest, INTEREST_NAME_MAX } from '../../lib/interests'
 import { MOMENT_EDGE, photoUrl } from '../../lib/photo'
 import { getMoment, getProfile, rankedRoots } from '../../lib/selectors'
 import { getMode, newId, useDb, useMe } from '../../lib/store'
@@ -87,8 +88,11 @@ export default function PostPage() {
   const demo = getMode() === 'demo'
   const today = toIsoDate(new Date())
   const fileInput = useRef<HTMLInputElement>(null)
-  const [draft, setDraft, clearDraft] = useSessionDraft(`moment.post-draft.${me.id}.${recipient ? target!.id : 'new'}`, draftSchema, {
-    photo: '', caption: '', place: '', neighborhood: me.neighborhood, date: today, interests: recipient ? target!.interestIds : [],
+  const sourceIds = (params.get('i') ?? '').split(',').filter((id) => getInterest(id)).slice(0, 2)
+  const topic = params.get('topic')?.trim().slice(0, INTEREST_NAME_MAX) ?? ''
+  const draftContext = recipient ? target!.id : sourceIds.length ? `interest:${sourceIds.join(',')}` : topic ? `topic:${topic}` : 'new'
+  const [draft, setDraft, clearDraft] = useSessionDraft(`moment.post-draft.${me.id}.${draftContext}`, draftSchema, {
+    photo: '', caption: '', place: '', neighborhood: me.neighborhood, date: today, interests: recipient ? target!.interestIds : [...new Set(sourceIds.flatMap(ancestorsOf))],
   })
   const { photo, caption, place, neighborhood, date, interests } = draft
   const setPhoto = (photo: string) => setDraft((current) => ({ ...current, photo }))
@@ -267,6 +271,8 @@ export default function PostPage() {
               <p className="mb-2 text-sm text-ink-muted">Pick what it's about, or start something new. A new interest becomes a space anyone can find and post in.</p>
               <div id="post-interests" tabIndex={-1} className="rounded-card outline-none">
                 <InterestPicker
+                  key={draftContext}
+                  initialQuery={interests.length ? '' : topic}
                   value={interests}
                   suggested={suggested}
                   onChange={(next) => {

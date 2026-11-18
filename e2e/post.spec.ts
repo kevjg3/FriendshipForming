@@ -56,17 +56,20 @@ test('posting about something new starts that interest for everyone, as its own 
   await page.getByRole('button', { name: 'Publish moment' }).click()
   await expect(page.getByText('Your moment is live')).toBeVisible()
 
-  // It is now a cluster in the constellation and a filter in Explore, and survives a refresh.
+  // The author can find their own post in the directory. The discovery map shows other people’s posts.
   await page.goto('/')
   await page.reload()
-  await expect(page.getByTestId('rf__node-rock-climbing')).toBeVisible()
+  await expect(page.getByTestId('rf__node-rock-climbing')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Rock climbing', exact: true }).first()).toBeVisible()
 
   // Anyone can find it from "All interests".
-  await page.getByRole('button', { name: 'All interests' }).click()
+  await page.getByRole('button', { name: 'Browse all interests' }).click()
   await page.getByLabel('Search interests').fill('boulder')
   await page.getByRole('button', { name: /Rock climbing › Bouldering/ }).click()
   await expect(page).toHaveURL(/i=bouldering/)
+  await expect(page.getByRole('dialog').getByText('First time on the wall at the bouldering gym.', { exact: true })).toBeVisible()
+  await page.goto('/?as=alex')
+  await expect(page.getByTestId('rf__node-rock-climbing')).toBeVisible()
 })
 
 /** True when two on-screen boxes share any area. */

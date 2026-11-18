@@ -184,7 +184,7 @@ export function PeopleCanvas() {
         },
       })),
     ]
-    if (hiddenCount > 0) nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.person, height: spec.person, className: '', draggable: false, zIndex: 2, data: { count: hiddenCount } })
+    if (hiddenCount > 0) nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.person, height: spec.person, className: '', draggable: false, zIndex: 2, data: { destination: 'people', count: hiddenCount } })
     return nodes
   }, [db, me, people, groups, hiddenCount, positions, spec, selectedId, neighbours, picked, explore.focus])
 
