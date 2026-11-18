@@ -171,6 +171,14 @@ export function planIsSet(plan: Plan, space: Space): boolean {
   return plan.status === 'proposed' && space.memberIds.length > 1 && space.memberIds.every((memberId) => plan.rsvps[memberId] === 'going')
 }
 
+/**
+ * A plan that is out for answers (or cancelled) is read-only. Editing it would quietly clear
+ * everyone's answers, so changes start with an explicit "Suggest a change" / "Edit the plan".
+ */
+export function planIsLocked(plan: Plan): boolean {
+  return plan.status !== 'draft'
+}
+
 /** Moments a member could bring into a space: their own posts and saves that are not already in it. */
 export function addableMoments(db: Db, space: Space, userId: Id): Moment[] {
   const inSpace = new Set(db.spaceNodes.filter((node) => node.spaceId === space.id).map((node) => node.momentId))

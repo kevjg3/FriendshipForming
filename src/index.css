@@ -382,3 +382,32 @@ textarea {
     animation: none;
   }
 }
+
+/* Node labels keep their on-screen size as the map zooms out (Canvas sets --label-scale). */
+.node-label {
+  scale: var(--label-scale, 1);
+  transform-origin: top center;
+}
+
+/* Zoomed out, a label shows only its first line; the rest returns on hover, focus or selection. */
+[data-zoomed-out] .node-sub {
+  display: none;
+}
+[data-zoomed-out] .react-flow__node:is(:hover, :focus-within) .node-sub,
+[data-zoomed-out] .is-active .node-sub {
+  display: block;
+}
+.node-label-above {
+  transform-origin: bottom center;
+}
+
+/* Phone maps place groups side by side: their names take one line, truncated (the full name is in
+   the button's label and the group sheet). 5.5rem stays clear of the neighbouring group's name. */
+@media (max-width: 639px) {
+  .node-label-group {
+    max-width: 5.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

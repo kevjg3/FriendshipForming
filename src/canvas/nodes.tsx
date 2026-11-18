@@ -65,6 +65,8 @@ export interface GroupData extends NodeState {
   avatars: string[]
   count: number
   member?: boolean
+  /** Put the name above the hull (for groups on the top edge), so it points away from the people. */
+  labelAbove?: boolean
 }
 export interface MoreData extends NodeState {
   count: number
@@ -110,7 +112,7 @@ function stateClass(data: NodeState): string {
   return [
     'node-body relative',
     data.dim ? 'opacity-30' : '',
-    data.active ? 'outline-[3px] outline-ink outline-offset-4' : '',
+    data.active ? 'is-active outline-[3px] outline-ink outline-offset-4' : '',
     data.halo ? 'halo' : '',
     data.fresh ? 'pop-in' : '',
     drop,
@@ -184,7 +186,9 @@ export function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
   )
 }
 
-const LABEL = 'node-label pointer-events-none absolute top-full left-1/2 mt-1.5 w-max max-w-32 -translate-x-1/2 text-center leading-tight'
+const LABEL_BASE = 'node-label pointer-events-none absolute left-1/2 w-max max-w-32 -translate-x-1/2 text-center leading-tight'
+const LABEL = `${LABEL_BASE} top-full mt-1.5`
+const LABEL_ABOVE = `${LABEL_BASE} node-label-above bottom-full mb-1.5`
 
 /** A moment: a circular photo, ringed in its interest colour, labelled with who and where. */
 export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
@@ -210,8 +214,8 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
       )}
       {!data.quiet && (
         <span className={LABEL}>
-          <span className="block truncate text-[13px] font-semibold">{data.title}</span>
-          {data.subtitle && <span className="block truncate text-[12px] text-ink-muted">{data.subtitle}</span>}
+          <span className="block truncate text-sm font-semibold">{data.title}</span>
+          {data.subtitle && <span className="node-sub block truncate text-sm text-ink-muted">{data.subtitle}</span>}
         </span>
       )}
       <Anchors />
@@ -251,7 +255,7 @@ export function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
           <Check size={12} strokeWidth={3} aria-hidden />
         </span>
       )}
-      <span className={`${LABEL} text-[13px] font-semibold`}>{data.me ? 'You' : data.name}</span>
+      <span className={`${LABEL} text-sm font-semibold`}>{data.me ? 'You' : data.name}</span>
       <Anchors />
     </div>
   )
@@ -275,7 +279,7 @@ export function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
         </span>
         <span className="text-sm font-semibold tabular-nums">{data.count}</span>
       </button>
-      <span className={`${LABEL} text-[13px] font-semibold`}>{data.name}</span>
+      <span className={`${data.labelAbove ? LABEL_ABOVE : LABEL} node-label-group text-sm font-semibold`}>{data.name}</span>
       <Anchors />
     </div>
   )

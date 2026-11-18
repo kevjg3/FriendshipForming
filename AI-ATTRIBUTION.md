@@ -41,6 +41,8 @@ checks remain team tasks.
 
 **9. Conflict messages (11/17).** I noticed a "someone changed this" message appearing at the wrong times and asked Claude to check it. After reviewing its findings, I chose to keep the server's check for out-of-date saves but stop interrupting people with it. Claude made saves that are already true succeed (`supabase/migrations/20261118100000_quiet_conflicts.sql`), made an out-of-date save refresh the screen instead of blocking later saves (`src/lib/live/conflicts.ts`, `writeQueue.ts`, `backend.ts`), kept a short notice only for lost plan edits, removed the "no longer applies" message, and added tests.
 
+**10. End-to-end review fixes (11/17).** I asked Claude to "test the application end to end flows as well as the design choices of certain things and give some suggestions for improvements," then to "have a plan to fix the bugs as well as the design problems ordered by impact." I chose the direction for the open design questions (yellow stays the colour of connection, the Moments tab becomes Chats, fix everything in phases). Phase 1: a proposed plan is now read-only until someone picks "Suggest a change" or "Edit the plan" (`PlanPanel.tsx`, `planActions.ts`, `planIsLocked` in `selectors.ts`), and map labels keep a readable 14px size and are no longer cut off at the map's edges (`Canvas.tsx`, `nodes.tsx`, `index.css`, `PeopleCanvas.tsx`), with new unit and browser tests.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

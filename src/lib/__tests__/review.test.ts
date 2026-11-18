@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { buildSeed } from '../../data/seed'
 import { reduce } from '../actions'
 import { connectVerdict } from '../rules'
-import { discoverMoments, planFor, planHistory, spaceMessages, stopsFor, unreadMessages } from '../selectors'
+import { discoverMoments, planFor, planHistory, planIsLocked, spaceMessages, stopsFor, unreadMessages } from '../selectors'
 
 const seed = buildSeed(Date.now())
 
@@ -32,4 +32,16 @@ it('marks only the viewed space read without moving a marker backwards', () => {
   const read = reduce(seed, { type: 'markRead', userId: 'maya', spaceId: 's-maya-nia', at: latest })
   expect(unreadMessages(read, 's-maya-nia', 'maya')).toBe(0)
   expect(reduce(read, { type: 'markRead', userId: 'maya', spaceId: 's-maya-nia', at: latest - 1 })).toBe(read)
+})
+
+it('locks a plan while it is out for answers, and unlocks it only when reopened', () => {
+  const plan = planFor(seed, 's-maya-nia')!
+  const draft = reduce(seed, { type: 'reopenPlan', planId: plan.id })
+  expect(planIsLocked(planFor(draft, 's-maya-nia')!)).toBe(false)
+  const proposed = reduce(draft, { type: 'proposePlan', planId: plan.id, userId: 'maya' })
+  expect(planIsLocked(planFor(proposed, 's-maya-nia')!)).toBe(true)
+  const cancelled = reduce(proposed, { type: 'cancelPlan', planId: plan.id })
+  expect(planIsLocked(planFor(cancelled, 's-maya-nia')!)).toBe(true)
+  const reopened = reduce(proposed, { type: 'reopenPlan', planId: plan.id })
+  expect(planIsLocked(planFor(reopened, 's-maya-nia')!)).toBe(false)
 })

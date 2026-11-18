@@ -177,7 +177,7 @@ export function PeopleCanvas() {
         data: {
           name: group.name, count: group.memberIds.length, member: group.memberIds.includes(me.id),
           avatars: group.memberIds.map((id) => getProfile(db, id)?.avatar).filter((avatar): avatar is string => Boolean(avatar)),
-          active: selectedId === group.id, dim: dim(group.id),
+          active: selectedId === group.id, dim: dim(group.id), labelAbove: at(group.id).y < 0,
         },
       })),
     ]

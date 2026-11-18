@@ -90,6 +90,31 @@ Details and operational follow-ups: `docs/REVIEW_IMPLEMENTATION.md`.
 - [ ] Verify actual emails, uploads/private realtime, concurrent accounts, and physical iPhone/Android behavior
 - [ ] Assign report review and receipt/avatar/orphan-upload retention policies
 
+
+## Review findings fixes (branch `fix/review-findings`, plan: ~/.claude/plans/have-a-plan-to-wiggly-prism.md)
+
+Phase 1 — bugs
+- [x] B1 Lock proposed plan (no silent revert of proposal + RSVPs)
+- [x] B2 Map labels: unclipped at edges, ≥14px on screen
+Phase 2 — core flow
+- [ ] Feed CTA for connected people → "Add to our space"
+- [ ] Connect: best-fit tag + shared-interest subtitle on my moments
+- [ ] "Keep exploring" after sending a request
+- [ ] Dedupe plan ideas against shared moments
+- [ ] Plan copy + title truncation
+- [ ] Neutral success toasts (yellow = connection)
+Phase 3 — navigation & layout
+- [ ] Moments nav slot → Chats; Connections keeps requests
+- [ ] Badge split (requests vs unread)
+- [ ] Phone space opens Chat when unread
+- [ ] Compact plan tray when Plan tab open
+- [ ] Explore chrome on phone (auto-dismiss guide, hide chips at Interests level)
+- [ ] Map legend
+- [ ] Faster, skippable "connected" celebration
+Phase 4 — a11y
+- [ ] Distinct names for plan "Add" buttons
+- [ ] Distinct names for duplicate own-moment nodes
+
 ## Review
 
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.

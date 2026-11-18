@@ -160,3 +160,24 @@ test('an organiser removes a member and transfers the group before leaving', asy
   expect(group.memberIds).not.toContain('priya')
   expect(group.memberIds).not.toContain('ben')
 })
+
+test('a proposed plan stays as proposed until someone chooses to change it', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=plan')
+  await page.getByRole('button', { name: 'Propose plan', exact: true }).click()
+  await expect(page.getByText('Proposed to Nia')).toBeVisible()
+
+  // Nia answers. Nothing on the plan can be edited by accident while answers are being collected.
+  await page.goto('/space/s-maya-nia?tab=plan&as=nia')
+  await expect(page.getByText('Maya proposed this plan')).toBeVisible()
+  await page.getByRole('button', { name: "I'm in" }).click()
+  await expect(page.getByRole('combobox', { name: /Start time for/ })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Plan title' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add your own stop' })).toHaveCount(0)
+  await expect(page.getByText('5:30 PM – 6:30 PM · 1 hr')).toBeVisible()
+
+  // Choosing to change it is explicit: the plan reopens as a draft, and the chat says so.
+  await page.getByRole('button', { name: 'Suggest a change' }).click()
+  await expect(page.getByRole('combobox', { name: /Start time for/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Propose plan', exact: true })).toBeVisible()
+})
