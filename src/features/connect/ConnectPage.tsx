@@ -164,9 +164,15 @@ function Composer() {
           id: moment.id, type: 'moment', position: isChosen ? snapped : (home.get(moment.id) ?? { x: 0, y: 0 }),
           width: spec.mine, height: spec.mine, className: '', draggable: stage !== 'pending', zIndex: drag?.id === moment.id ? 40 : isChosen ? 6 : 4,
           data: {
-            photo: moment.photo, title: moment.place, accent: 'var(--color-ink)', mine: true, tag: isChosen ? 'You' : undefined, quiet: !isDesktop || isChosen,
-            subtitle: sharedLabel(moment), keepSubtitle: true, labelWidth: spec.gap - LABEL_GAP,
-            active: armedId === moment.id, dim: stage !== 'draft' && !isChosen,
+            photo: moment.photo, accent: 'var(--color-ink)', mine: true, tag: isChosen ? 'You' : undefined, quiet: isChosen || (!isDesktop && stage !== 'draft'),
+            // A phone has room for one line: the shared interest, which is the reason to pick this one.
+            ...(isDesktop
+              ? { title: moment.place, subtitle: sharedLabel(moment), keepSubtitle: true }
+              : { title: sharedLabel(moment) ?? moment.place, ariaLabel: `${moment.place}, ${sharedLabel(moment)} (your moment)` }),
+            labelWidth: spec.gap - LABEL_GAP,
+            active: armedId === moment.id,
+            // Moments that can't connect stay tappable (the card explains why) but step back.
+            dim: stage === 'draft' ? !connectVerdict(db, me.id, moment.id, target.id).ok : !isChosen,
           },
         }
       }),
@@ -187,8 +193,11 @@ function Composer() {
     if (stage === 'preview' && chosen && chosenVerdict?.ok) {
       return [link('chosen', chosen.id, target.id, { kind: 'pending' })]
     }
-    return best ? [link('hint', best.id, target.id, { kind: 'suggested', label: 'Drag me up' })] : []
-  }, [db, me.id, target, drag, stage, chosen, chosenVerdict, best])
+    // Point the hint at the moment you picked, if it can connect; otherwise at the best match.
+    const armedOk = armedId && connectVerdict(db, me.id, armedId, target.id).ok ? armedId : null
+    const hinted = armedOk ?? best?.id
+    return hinted ? [link('hint', hinted, target.id, { kind: 'suggested', label: 'Drag me up' })] : []
+  }, [db, me.id, target, drag, stage, chosen, chosenVerdict, best, armedId])
 
   const onNodeDragStart = useCallback<OnNodeDrag>((_, node) => {
     setDrag({ id: node.id, over: false })
@@ -373,6 +382,9 @@ function Composer() {
             <h2 className="font-display text-2xl">Waiting for {owner.name}</h2>
             <p className="mt-1 text-ink-muted">
               Your request is with {owner.name}. If they accept, you’ll have a shared space to chat about {formatInterests(pending.sharedInterestIds, 2)}.
+            </p>
+            <p className="mt-1 text-sm text-ink-muted">
+              Check on it any time under <Link to="/connections" className="font-semibold text-lavender-ink underline underline-offset-2">Connections</Link>, in Sent.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {/* Sending is not the end: carry on browsing what brought you here. */}

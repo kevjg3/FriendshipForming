@@ -32,7 +32,7 @@ function Section({ title, count, children }: { title: string; count?: number; ch
 /** Two moments joined by a line: the same picture the constellation draws, in miniature. */
 function PairPreview({ left, right, pending }: { left: Moment; right: Moment; pending: boolean }) {
   return (
-    <div className="flex items-center" aria-hidden>
+    <div className="flex shrink-0 items-center" aria-hidden>
       <img src={photoUrl(left.photo, 128, 128)} alt="" className="size-16 rounded-full border-[3px] border-surface object-cover shadow-soft" />
       <svg width="44" height="8" className="-mx-1">
         <line x1="0" y1="4" x2="44" y2="4" stroke={pending ? 'var(--color-lavender)' : 'var(--color-star)'} strokeWidth="3" strokeDasharray={pending ? '7 6' : undefined} strokeLinecap="round" className={pending ? 'edge-pending' : undefined} />

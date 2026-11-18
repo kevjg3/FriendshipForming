@@ -63,6 +63,8 @@ export interface MomentData extends NodeState {
   /** Widest the label may be on screen, in flow units: the space to the next node in a row. */
   labelWidth?: number
   inPlan?: boolean
+  /** Spoken name when the visible label is shortened (e.g. only the shared interest on a phone). */
+  ariaLabel?: string
 }
 export interface PersonData extends NodeState {
   name: string
@@ -212,7 +214,7 @@ export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
       <button
         type="button"
         onClick={useActivate(id)}
-        aria-label={`${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
+        aria-label={data.ariaLabel ?? `${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
         className={`${BUTTON} overflow-hidden border-[3px] bg-line shadow-soft`}
         style={{ borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
       >

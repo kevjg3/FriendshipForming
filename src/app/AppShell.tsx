@@ -10,6 +10,7 @@ import { DemoMenu } from './DemoMenu'
 import { Logo } from './Logo'
 import { demoMenu } from './ui'
 import { useLiveNotices } from './useLiveNotices'
+import { DemoIdentityBar } from './DemoIdentityBar'
 import { SyncNotice } from './SyncNotice'
 
 interface NavItem {
@@ -100,6 +101,7 @@ export default function AppShell() {
   return (
     <div className="fixed inset-0 flex flex-col bg-canvas text-ink">
       <SyncNotice />
+      <DemoIdentityBar />
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
       <a href="#main" className="sr-only z-[70] rounded-full bg-ink px-4 py-2 text-canvas focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
         Skip to content

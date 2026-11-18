@@ -124,6 +124,16 @@ Follow-up (same branch): text inside map nodes and on lines now meets 14px on la
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.
 - Real bug found by testing and fixed: nodes that cannot be dragged (other people's moments, people, subtopics) did not receive mouse clicks until a click handler was registered on the canvas.
 
+## New-user flow (branch `feat/journey-guide`, plan: ~/.claude/plans/i-have-some-uncommitted-jaunty-biscuit.md)
+
+- [x] Getting-started checklist driven by data (interest → connect → say hi → plan); one line on phone; also in shared spaces
+- [x] Connect screen: shared-interest label on phone, dim moments with nothing shared, hint follows selection
+- [x] Waiting card points to Connections → Sent
+- [x] Small fixes: request card photo overlap, icon-only Browse on phone, plan tray copy, demo "viewing as" bar
+- [ ] Not done (deferred by choice): one verb for the connect action everywhere (#2), Feed-first for new users (#6)
+
+Review: unit 146 passed, e2e 157 passed (8 skipped), tsc + lint clean. Walked the full path at 390×844 and checked 1440×900. Note: "Step 1" never shows for the demo person (already connected), only for real new accounts.
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

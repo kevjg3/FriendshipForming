@@ -1,6 +1,6 @@
 import { Clapperboard, Heart, LayoutGrid, Network, Search, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { demoMenu } from '../../app/ui'
+import { JourneyGuide } from '../../components/JourneyGuide'
 import { Logo } from '../../app/Logo'
 import { Avatar } from '../../components/ui/Avatar'
 import { InterestChip } from '../../components/ui/Chip'
@@ -35,19 +35,6 @@ export function ExploreHeader() {
   const chipIds = [...new Set([...explore.interests.map(rootOf).filter((id): id is string => Boolean(id)), ...rankedRoots(db, me)])].slice(0, MAX_CHIPS)
   const forYou = explore.interests.length === 0
   const demo = getMode() === 'demo'
-  const guideKey = `moment.guide-dismissed.${me.id}`
-  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(guideKey) === 'yes' } catch { return false } })
-  const dismissGuide = () => {
-    setDismissed(true)
-    try { localStorage.setItem(guideKey, 'yes') } catch { /* Guide may show again next time. */ }
-  }
-  // Picking an interest is the guide's first step: once someone has done it, the guide has done its job.
-  const pickedInterest = explore.interests.length > 0
-  useEffect(() => {
-    if (pickedInterest && !dismissed) dismissGuide()
-    // dismissGuide only writes state and storage; re-running for it would change nothing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pickedInterest, dismissed])
 
   return (
     <header className="shrink-0 bg-canvas pt-safe">
@@ -87,10 +74,9 @@ export function ExploreHeader() {
           )}
         </button>
       </div>
-      {!dismissed && explore.mode === 'constellation' && <div className="mx-4 mt-2 flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm text-ink-muted md:mx-6">
-        <p className="flex-1"><strong className="text-ink">Start with something you love.</strong> Pick an interest, open a moment, then connect with one of yours.</p>
-        <button type="button" aria-label="Dismiss getting started guide" className="flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-canvas" onClick={dismissGuide}><X size={18} aria-hidden /></button>
-      </div>}
+      <div className="mx-4 mt-2 empty:hidden md:mx-6">
+        <JourneyGuide pickedInterest={explore.interests.length > 0} onPickInterest={() => explore.openBrowser('all')} />
+      </div>
       <div className="flex items-center gap-2 px-3 py-2 md:px-6">
         <div className="no-scrollbar flex items-center gap-2 min-w-0 flex-1 overflow-x-auto py-1" role="group" aria-label="Filter by interest">
           <button
@@ -114,12 +100,14 @@ export function ExploreHeader() {
             </button>
           )}
         </div>
+        {/* Icon-only on a phone, so a selected chip is never hidden behind it. */}
         <button
           type="button"
           onClick={() => explore.openBrowser('all')}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-dashed border-ink/30 bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-canvas"
+          aria-label="Browse all interests"
+          className="inline-flex size-10 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-dashed border-ink/30 bg-surface text-sm font-semibold text-ink hover:bg-canvas md:size-auto md:min-h-10 md:px-3.5"
         >
-          <Search size={15} aria-hidden /> Browse all interests
+          <Search size={15} aria-hidden /> <span className="hidden md:inline">Browse all interests</span>
         </button>
       </div>
     </header>
