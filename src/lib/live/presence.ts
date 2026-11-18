@@ -1,4 +1,4 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
+import { subscribeLive } from './subscription'
 import type { Signal, TransportFactory } from '../presence'
 import { supabase } from './client'
 
@@ -7,27 +7,20 @@ import { supabase } from './client'
  * named "space:<id>". The database only lets members of that space join it.
  */
 export const liveTransport: TransportFactory = (spaceId, onSignal) => {
-  const channel: RealtimeChannel = supabase().channel(`space:${spaceId}`, { config: { private: true, broadcast: { self: false } } })
   let ready = false
-  const waiting: Signal[] = []
-  const send = (signal: Signal) => {
-    if (!ready) {
-      waiting.push(signal)
-      return
-    }
-    void channel.send({ type: 'broadcast', event: 'signal', payload: signal })
-  }
-  channel.on('broadcast', { event: 'signal' }, ({ payload }) => onSignal(payload as Signal))
-  channel.subscribe((state) => {
-    if (state !== 'SUBSCRIBED') return
-    ready = true
-    waiting.splice(0).forEach(send)
+  const subscription = subscribeLive(() => supabase()
+    .channel(`space:${spaceId}`, { config: { private: true, broadcast: { self: false } } })
+    .on('broadcast', { event: 'signal' }, ({ payload }) => onSignal(payload as Signal)), (state) => {
+    ready = state === 'SUBSCRIBED'
   })
   return {
-    send,
+    send: (signal) => {
+      // Presence is refreshed by the heartbeat. Replaying an old drag or typing signal is misleading.
+      if (ready) void subscription.channel?.send({ type: 'broadcast', event: 'signal', payload: signal })
+    },
     close: () => {
       ready = false
-      void supabase().removeChannel(channel)
+      subscription.close()
     },
   }
 }

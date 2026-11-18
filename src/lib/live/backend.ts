@@ -1,4 +1,4 @@
-import type { RealtimeChannel, Session } from '@supabase/supabase-js'
+import type { Session } from '@supabase/supabase-js'
 import { dbSchema, type Db } from '../../data/types'
 import type { Action } from '../actions'
 import { setPresenceTransport } from '../presence'
@@ -7,6 +7,7 @@ import { toast } from '../../components/ui/Toast'
 import { describeError, describeLoadError, supabase } from './client'
 import { conflictNotice, isOutOfDate, SaveConflict } from './conflicts'
 import { removeAllMyPhotos } from './photos'
+import { subscribeLive } from './subscription'
 import { liveTransport } from './presence'
 import { dbToRows, diffRows, KEYS, rowsToDb, TABLES, type Row, type Rows, type Table } from './rows'
 import { WriteQueue } from './writeQueue'
@@ -262,26 +263,26 @@ function updateReadiness(): void {
   setStatus(hasProfile ? 'ready' : 'needsProfile')
 }
 
-let channel: RealtimeChannel | null = null
+let subscription: ReturnType<typeof subscribeLive> | null = null
 
 function startRealtime(): void {
   stopRealtime()
-  let next = supabase().channel('database-changes')
-  for (const table of TABLES) next = next.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
-    const row = (payload.new ?? {}) as Row
-    scheduleReload(RELOAD_DEBOUNCE_MS, [table], typeof row.space_id === 'string' ? row.space_id : undefined)
-  })
-  channel = next.subscribe((state) => {
-    if (channel !== next) return
+  subscription = subscribeLive(() => {
+    const channel = supabase().channel('database-changes')
+    for (const table of TABLES) channel.on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+      const row = (payload.new ?? {}) as Row
+      scheduleReload(RELOAD_DEBOUNCE_MS, [table], typeof row.space_id === 'string' ? row.space_id : undefined)
+    })
+    return channel
+  }, (state) => {
     if (state === 'SUBSCRIBED') { setConnectionState('connected'); scheduleReload() }
-    else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') setConnectionState('reconnecting')
+    else setConnectionState('reconnecting')
   })
 }
 
 function stopRealtime(): void {
-  const previous = channel
-  channel = null
-  if (previous) void supabase().removeChannel(previous)
+  subscription?.close()
+  subscription = null
   setConnectionState('connecting')
 }
 
@@ -358,7 +359,11 @@ export function startLive(): void {
   })
   // Coming back to the app: catch up at once, before the first tap acts on an old screen.
   window.addEventListener('focus', () => scheduleReload(0))
-  window.addEventListener('online', () => scheduleReload(0))
+  window.addEventListener('online', () => {
+    // A brief network interruption can leave the same socket joined, with no new join event.
+    if (subscription?.channel?.state === 'joined' && supabase().realtime.isConnected()) setConnectionState('connected')
+    scheduleReload(0)
+  })
   window.addEventListener('offline', () => setConnectionState('reconnecting'))
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') scheduleReload(0)

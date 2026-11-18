@@ -315,6 +315,17 @@ textarea {
   animation: target-pulse 1.1s ease-in-out infinite;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .sync-notice {
+    animation: sync-notice-in 140ms ease-out;
+  }
+}
+
+@keyframes sync-notice-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 @keyframes pop-in {
   from {
     transform: scale(0.6);
