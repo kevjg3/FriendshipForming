@@ -300,7 +300,7 @@ export function InterestsCanvas() {
             ? drag.target?.ok
               ? `Release to combine with ${interestName(drag.target.id)}`
               : 'Drop it on another interest'
-            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to explore it, or drag two together. Lines count shared moments.'}
+            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to explore it, or drag two together. Lines count moments matching both interests.'}
         </CanvasHint>
       )}
 
@@ -312,7 +312,7 @@ export function InterestsCanvas() {
             <p className="mt-1 text-ink-muted">
               {moments === 0
                 ? 'No moments from other people match both interests yet.'
-                : `${moments} ${moments === 1 ? 'moment' : 'moments'} and ${peopleLabel} where these two meet.`}
+                : `${moments} ${moments === 1 ? 'moment from someone else matches' : 'moments from other people match'} both interests.`}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {moments === 0 ? (

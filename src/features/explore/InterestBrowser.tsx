@@ -46,7 +46,7 @@ export function InterestBrowser() {
         }
       }
       return next
-    }, { replace: !interest })
+    }, { replace: true })
   }
   const setQuery = (value: string) => {
     setParams((current) => {

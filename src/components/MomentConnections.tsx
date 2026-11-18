@@ -4,7 +4,7 @@ import { getMoment, getProfile, isBlocked } from '../lib/selectors'
 import { useDb, useMe } from '../lib/store'
 import { buttonClass } from './ui/Button'
 
-export function MomentConnections({ momentId }: { momentId: string }) {
+export function MomentConnections({ momentId, mapMomentIds, replaceOnNavigate }: { momentId: string; mapMomentIds?: readonly string[]; replaceOnNavigate?: boolean }) {
   const db = useDb()
   const me = useMe()
   const selected = getMoment(db, momentId)
@@ -23,8 +23,9 @@ export function MomentConnections({ momentId }: { momentId: string }) {
     return (
       <div key={link.id} className="mt-2 rounded-xl bg-star-soft p-3 text-sm">
         <p>This moment is linked to {whose} post at {counterpart.place}{counterpart.caption ? ` (“${counterpart.caption}”)` : ''}.</p>
-        {link.reasonIds.length > 0 && <p className="mt-1">Shared interest for these posts: {formatInterests(link.reasonIds, 2)}</p>}
-        <Link to={`/space/${space.id}`} className={`${buttonClass({ size: 'sm', variant: 'star' })} mt-2`}>Open shared space</Link>
+        {link.reasonIds.length > 0 && <p className="mt-1">Connected through {formatInterests(link.reasonIds, 2)}.</p>}
+        {mapMomentIds && !mapMomentIds.includes(counterpart.id) && <p className="mt-1">That linked post is outside this map view.</p>}
+        <Link replace={replaceOnNavigate} to={`/space/${space.id}`} className={`${buttonClass({ size: 'sm', variant: 'star' })} mt-2`}>Open shared space</Link>
       </div>
     )
   })

@@ -58,7 +58,7 @@ const DESKTOP = {
 }
 const PHONE = {
   me: 66, mine: 50, other: 62, mineRadius: 100, maxMine: 5, maxOthers: 8,
-  rings: [{ radiusX: 152, radiusY: 232, capacity: 9 }],
+  rings: [{ radiusX: 176, radiusY: 258, capacity: 9 }],
 }
 
 interface DragState {
@@ -144,6 +144,7 @@ export function MomentsCanvas() {
       const end = at(other)
       if (start.y - end.y > Math.abs(start.x - end.x) * 0.6) captionsAbove.add(other)
     }
+    const compactCaptions = spec === PHONE && mine.length > 2
     const nodes: CanvasNode[] = [
       {
         id: ME, type: 'person', position: CENTER, width: spec.me, height: spec.me, className: '', draggable: false, zIndex: 4,
@@ -153,7 +154,13 @@ export function MomentsCanvas() {
         id: moment.id, type: 'moment', position: at(moment.id), width: spec.mine, height: spec.mine, className: '',
         draggable: true, zIndex: drag?.id === moment.id ? 40 : 5,
         data: {
-          photo: moment.photo, title: `Your moment at ${moment.place}: ${shortCaption(moment.caption)}`, accent: 'var(--color-ink)', mine: true, quiet: true,
+          photo: moment.photo,
+          title: shortCaption(moment.caption) || moment.place,
+          ariaLabel: `Your moment at ${moment.place}: ${shortCaption(moment.caption)}`,
+          accent: 'var(--color-ink)',
+          mine: true,
+          compactCaption: compactCaptions,
+          labelWidth: compactCaptions ? spec.mine + 8 : spec.mine * 1.6,
           active: selectedId === moment.id,
           // When someone else's moment is selected, show which of yours could connect to it.
           drop: !drag && selectedIsOther && selectedMoment && connectVerdict(db, me.id, moment.id, selectedMoment.id).ok ? 'candidate' : undefined,
@@ -277,6 +284,10 @@ export function MomentsCanvas() {
   )
 
   const fitIds = useMemo(() => [ME, ...mine.map((moment) => moment.id), ...others.map((moment) => moment.id), ...(hiddenCount > 0 ? [MORE] : [])], [mine, others, hiddenCount])
+  const closeCard = () => {
+    setSelectedId(null)
+    if (explore.focus) explore.set({ focus: null }, { replace: true })
+  }
   const cardKey = !drag && (selectedId === ME || selectedMoment) ? selectedId : null
   // On a phone the card covers the lower part of the map, so the selected node is lifted clear of it.
   const focus: CanvasFocus | null =
@@ -298,7 +309,7 @@ export function MomentsCanvas() {
         onNodeDragStart={onNodeDragStart}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
-        onBackgroundClick={() => setSelectedId(null)}
+        onBackgroundClick={closeCard}
         fitKey={`${isDesktop}|${interestsKey}|${others.length}|${mine.length}`}
         fitIds={fitIds}
         focus={focus}
@@ -317,7 +328,9 @@ export function MomentsCanvas() {
       {!cardKey && total > 0 && (
         <CanvasHint>
           {!drag
-            ? 'Tap a photo to explore. Gold lines join connected posts.'
+            ? explore.interests.length === 2
+              ? 'Other people’s posts here match both interests. Connect two posts that share an interest.'
+              : 'Tap a photo to explore. Gold lines join connected posts.'
             : dragTarget && dragVerdict?.ok
               ? `Release to connect: you both like ${formatInterests(dragVerdict.shared, 2)}`
               : dragTarget && dragVerdict && !dragVerdict.ok
@@ -326,7 +339,7 @@ export function MomentsCanvas() {
         </CanvasHint>
       )}
 
-      <DockCard cardKey={cardKey} onClose={() => setSelectedId(null)}>
+      <DockCard cardKey={cardKey} onClose={closeCard}>
         {selectedId === ME ? (
           <>
             <h2 className="pr-8 font-display text-2xl">You are here</h2>
@@ -349,7 +362,7 @@ export function MomentsCanvas() {
               </div>
             </div>
             <p className="mt-2 line-clamp-2">{selectedMoment.caption}</p>
-            <MomentConnections momentId={selectedMoment.id} />
+            <MomentConnections momentId={selectedMoment.id} mapMomentIds={fitIds} />
             {selectedIsOther ? (
               <SharedLine mine={me.interestIds} theirs={selectedMoment.interestIds} className="mt-2" />
             ) : (

@@ -51,11 +51,11 @@ export function MomentSheet() {
       footer={
         <div className="flex items-center gap-2">
           {cta?.to ? (
-            <Link to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
+            <Link replace to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
               <cta.icon size={18} aria-hidden /> {cta.label}
             </Link>
           ) : (
-            <Link to="/profile" className={`${buttonClass({ variant: 'secondary' })} flex-1`}>
+            <Link replace to="/profile" className={`${buttonClass({ variant: 'secondary' })} flex-1`}>
               Your moments
             </Link>
           )}
@@ -69,7 +69,7 @@ export function MomentSheet() {
     >
       <div className="space-y-4">
         <Photo photo={moment.photo} alt={`${moment.place}: ${moment.caption}`} width={420} ratio={1} className="rounded-card" eager />
-        <Link to={`/profile/${owner.id}`} className="flex items-center gap-3 rounded-full" onClick={sheet.close}>
+        <Link replace to={`/profile/${owner.id}`} className="flex items-center gap-3 rounded-full">
           <Avatar profile={owner} size={44} />
           <span>
             <span className="block font-semibold">{mine ? 'You' : owner.name}</span>
@@ -77,7 +77,7 @@ export function MomentSheet() {
           </span>
         </Link>
         <p className="text-lg">{moment.caption}</p>
-        <MomentConnections momentId={moment.id} />
+        <MomentConnections momentId={moment.id} replaceOnNavigate />
         <dl className="space-y-1.5 text-ink-muted">
           <div className="flex items-center gap-2">
             <MapPin size={16} aria-hidden />
@@ -99,7 +99,7 @@ export function MomentSheet() {
         </div>
         {cta?.hint && <p className="text-sm text-ink-muted">{cta.hint}</p>}
         {!mine && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
-        <Link to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
+        <Link replace to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Network size={16} aria-hidden /> See where this sits in the constellation
         </Link>
 

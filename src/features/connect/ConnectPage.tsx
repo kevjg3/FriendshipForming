@@ -1,7 +1,7 @@
 import type { OnNodeDrag } from '@xyflow/react'
 import { ArrowLeft, Clock, Compass, HandHeart, Link2, List, MessageCircle, Plus, Send, UserRoundSearch } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { requestHref } from '../../components/momentCta'
 import { Canvas } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
@@ -44,11 +44,10 @@ interface DragState {
 
 function Shell({ title, subtitle, children, action }: { title: string; subtitle: string; children: React.ReactNode; action?: React.ReactNode }) {
   const navigate = useNavigate()
-  const location = useLocation()
   return (
     <div className="flex h-full flex-col">
       <header className="flex shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 pt-safe md:px-5">
-        <IconButton icon={ArrowLeft} label="Back" tone="plain" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/'))} />
+        <IconButton icon={ArrowLeft} label="Back" tone="plain" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/', { replace: true }))} />
         <div className="min-w-0 flex-1 py-3">
           <h1 className="truncate font-display text-[1.2rem] md:text-2xl">{title}</h1>
           <p className="truncate text-sm text-ink-muted">{subtitle}</p>
