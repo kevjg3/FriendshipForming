@@ -1,3 +1,4 @@
+import { MomentConnections } from '../../components/MomentConnections'
 import { NoMomentsState } from '../../components/NoMomentsState'
 import type { OnNodeDrag } from '@xyflow/react'
 import { Expand, UserRoundPen } from 'lucide-react'
@@ -7,7 +8,8 @@ import { Canvas, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
 import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
-import { concentric, nearest, ring, type Point } from '../../canvas/geometry'
+import { momentLayout } from './momentLayout'
+import { nearest, type Point } from '../../canvas/geometry'
 import type { CanvasNode, DropState } from '../../canvas/nodes'
 import { useSyncedNodes } from '../../canvas/useSyncedNodes'
 import { momentCta } from '../../components/momentCta'
@@ -94,21 +96,30 @@ export function MomentsCanvas() {
     const top = all.slice(0, spec.maxOthers)
     const shown = focused && !top.includes(focused) ? [...top.slice(0, -1), focused] : top
     const own = momentsBy(db, me.id)
-    // Moments of mine that match the filter come first; the rest stay available to drag.
-    const sorted = [...own].sort((a, b) => Number(matchesAll(b.interestIds, explore.interests)) - Number(matchesAll(a.interestIds, explore.interests)))
+    // Reserve inner slots for the endpoints of visible links, including older posts.
+    const visibleOthers = new Set(shown.map((moment) => moment.id))
+    const linked = new Set<Id>()
+    for (const { a, b } of db.spaceLinks) {
+      if (visibleOthers.has(a)) linked.add(b)
+      if (visibleOthers.has(b)) linked.add(a)
+    }
+    const priority = (moment: Moment) => {
+      if (moment.id === explore.focus) return 3
+      if (linked.has(moment.id)) return 2
+      return Number(matchesAll(moment.interestIds, explore.interests))
+    }
+    const sorted = [...own].sort((a, b) => priority(b) - priority(a))
     const yours = own.filter((moment) => matchesAll(moment.interestIds, explore.interests)).length
     return { mine: sorted.slice(0, spec.maxMine), others: shown, hiddenCount: all.length - shown.length, total: all.length, yours }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, me, interestsKey, explore.focus, spec])
 
-  const positions = useMemo(() => {
-    const map = new Map<Id, Point>([[ME, CENTER]])
-    ring(CENTER, spec.mineRadius, mine.length).forEach((point, index) => map.set(mine[index].id, point))
-    const slots = concentric(CENTER, others.length + (hiddenCount > 0 ? 1 : 0), spec.rings)
-    others.forEach((moment, index) => map.set(moment.id, slots[index]))
-    if (hiddenCount > 0) map.set(MORE, slots[others.length])
-    return map
-  }, [mine, others, hiddenCount, spec])
+  const positions = useMemo(() => momentLayout(
+    mine.map((moment) => moment.id),
+    [...others.map((moment) => moment.id), ...(hiddenCount ? [MORE] : [])],
+    db.spaceLinks,
+    spec,
+  ), [mine, others, hiddenCount, db.spaceLinks, spec])
 
   const selectedMoment = selectedId && selectedId !== ME ? getMoment(db, selectedId) : undefined
   const selectedIsOther = selectedMoment !== undefined && selectedMoment.ownerId !== me.id
@@ -123,6 +134,16 @@ export function MomentsCanvas() {
     }
     // Moments whose owner asked to connect with you: marked on the node, so the map needs no label for it.
     const waitingOnMe = new Set(db.connections.filter((request) => request.status === 'pending' && request.toUserId === me.id).map((request) => request.fromMomentId))
+    // Keep captions outside a steep branch so its line and interest badge have room.
+    const captionsAbove = new Set<Id>()
+    const ownIds = new Set(mine.map((moment) => moment.id))
+    for (const { a, b } of db.spaceLinks) {
+      const [own, other] = ownIds.has(a) ? [a, b] : [b, a]
+      if (!ownIds.has(own) || !positions.has(other)) continue
+      const start = at(own)
+      const end = at(other)
+      if (start.y - end.y > Math.abs(start.x - end.x) * 0.6) captionsAbove.add(other)
+    }
     const nodes: CanvasNode[] = [
       {
         id: ME, type: 'person', position: CENTER, width: spec.me, height: spec.me, className: '', draggable: false, zIndex: 4,
@@ -145,7 +166,7 @@ export function MomentsCanvas() {
           id: moment.id, type: 'moment', position: at(moment.id), width: spec.other, height: spec.other, className: '',
           draggable: false, zIndex: 3,
           data: {
-            photo: moment.photo, title: owner?.name ?? 'Someone', subtitle: moment.place, accent: styleFor(moment.interestIds[0] ?? 'books').color,
+            labelAbove: captionsAbove.has(moment.id), photo: moment.photo, title: owner?.name ?? 'Someone', subtitle: moment.place, accent: styleFor(moment.interestIds[0] ?? 'books').color,
             active: selectedId === moment.id, halo: explore.focus === moment.id, tag: waitingOnMe.has(moment.id) ? 'Waiting' : undefined,
             dim: drag ? !drag.verdicts.get(moment.id)?.ok : Boolean(selectedIsOther && !related),
             drop: dropFor(moment),
@@ -169,10 +190,11 @@ export function MomentsCanvas() {
     // Reasons on lines appear once you select either end, so the map stays readable.
     const isEnd = (a: Id, b: Id) => selectedId === a || selectedId === b
 
+    const obstacles = nodes.map((node) => ({ id: node.id, ...node.position, radius: (node.width ?? spec.other) / 2 + 14 }))
     for (const item of db.spaceLinks) {
       const [own, theirs] = mineIds.has(item.a) ? [item.a, item.b] : [item.b, item.a]
       if (!mineIds.has(own) || mineIds.has(theirs) || !visible.has(theirs)) continue
-      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', label: isEnd(own, theirs) ? formatInterests(item.reasonIds, 1) || undefined : undefined }))
+      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', obstacles: obstacles.filter((node) => node.id !== own && node.id !== theirs), label: isEnd(own, theirs) || (!selectedId && visible.size <= 6) ? formatInterests(item.reasonIds, 1) || undefined : undefined }))
       taken.add(theirs)
     }
     for (const request of db.connections) {
@@ -208,7 +230,7 @@ export function MomentsCanvas() {
       }
     }
     return result
-  }, [db, me.id, mine, others, drag, selectedId])
+  }, [db, me.id, mine, others, drag, selectedId, nodes, spec.other])
 
   const onNodeDragStart = useCallback<OnNodeDrag>(
     (_, node) => {
@@ -268,7 +290,7 @@ export function MomentsCanvas() {
     <>
       <Canvas
         legend={LEGEND}
-        label="Your constellation of moments. You are in the middle with your own moments; other people's moments are placed by how much they share with you. Drag one of yours onto one of theirs to connect, or select a moment and use the Connect button."
+        label="Your constellation of moments. Your posts branch out from you. Gold lines join linked posts. Select a photo to see its details or connect."
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
@@ -295,7 +317,7 @@ export function MomentsCanvas() {
       {!cardKey && total > 0 && (
         <CanvasHint>
           {!drag
-            ? 'Closer to you means more in common. Drag one of your moments onto someone’s to connect.'
+            ? 'Tap a photo to explore. Gold lines join connected posts.'
             : dragTarget && dragVerdict?.ok
               ? `Release to connect: you both like ${formatInterests(dragVerdict.shared, 2)}`
               : dragTarget && dragVerdict && !dragVerdict.ok
@@ -308,7 +330,7 @@ export function MomentsCanvas() {
         {selectedId === ME ? (
           <>
             <h2 className="pr-8 font-display text-2xl">You are here</h2>
-            <p className="mt-1 text-ink-muted">Moments are placed by how much they share with your interests. Change your interests and the map rearranges.</p>
+            <p className="mt-1 text-ink-muted">Your posts branch out from here. Follow a gold line to see which two posts are linked.</p>
             <Link to="/profile?tab=interests" className={`${buttonClass({ variant: 'secondary' })} mt-3`}>
               <UserRoundPen size={18} aria-hidden /> Edit your interests
             </Link>
@@ -327,10 +349,11 @@ export function MomentsCanvas() {
               </div>
             </div>
             <p className="mt-2 line-clamp-2">{selectedMoment.caption}</p>
+            <MomentConnections momentId={selectedMoment.id} />
             {selectedIsOther ? (
               <SharedLine mine={me.interestIds} theirs={selectedMoment.interestIds} className="mt-2" />
             ) : (
-              <p className="mt-2 text-sm text-ink-muted">Drag it onto someone else’s moment to connect the two.</p>
+              <p className="mt-2 text-sm text-ink-muted">Tap someone else’s photo to connect, or drag this post onto a highlighted photo.</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
               {cta?.to && (

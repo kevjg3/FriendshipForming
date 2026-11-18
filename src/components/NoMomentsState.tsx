@@ -39,7 +39,7 @@ export function NoMomentsState({ interests, onClear, subject = 'moments', docked
               <Plus size={18} aria-hidden /> Post a moment
             </Link>
           )}
-          {copy.widen && <Button variant="secondary" onClick={onClear}>Show everything</Button>}
+          {copy.widen && <Button variant="secondary" onClick={onClear}>{subject === 'moments' ? 'Browse all moments' : 'Show everything'}</Button>}
         </div>
       }
     />

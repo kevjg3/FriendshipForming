@@ -1,5 +1,7 @@
 import { Camera, LoaderCircle, LogOut } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { exploreHref } from '../explore/useExplore'
 import { z } from 'zod'
 import { InterestPicker } from '../../components/InterestPicker'
 import { Avatar } from '../../components/ui/Avatar'
@@ -10,7 +12,8 @@ import { actConfirmed } from '../../lib/act'
 import { useSessionDraft } from '../../lib/drafts'
 import { signOut } from '../../lib/live/backend'
 import { AVATAR_EDGE } from '../../lib/photo'
-import { useUserId } from '../../lib/store'
+import { discoverMoments } from '../../lib/selectors'
+import { getDb, useUserId } from '../../lib/store'
 import { preparePhoto } from '../../lib/upload'
 
 const NAME_LIMIT = 40
@@ -27,6 +30,8 @@ const setupDraft = z.object({ name: z.string(), avatar: z.string(), neighborhood
 
 /** First run after signing up: the few things the app needs to place you in the constellation. */
 export default function OnboardingPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const userId = useUserId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [draft, setDraft, clearDraft] = useSessionDraft(`moment.profile-draft.${userId}`, setupDraft, { name: '', avatar: '', neighborhood: '', bio: '', interestIds: [] })
@@ -62,8 +67,16 @@ export default function OnboardingPage() {
     }
     setError(null)
     setSaving(true)
-    try { if (await actConfirmed({ type: 'createProfile', profile: { id: userId, avatar, ...parsed.data } }, "Couldn't save your profile. Please try again.")) clearDraft() }
-    finally { setSaving(false) }
+    try {
+      const profile = { id: userId, avatar, ...parsed.data }
+      if (await actConfirmed({ type: 'createProfile', profile }, "Couldn't save your profile. Please try again.")) {
+        clearDraft()
+        if (location.pathname === '/' && !location.search) {
+          const firstInterest = profile.interestIds.find((id) => discoverMoments(getDb(), profile, [id]).length > 0) ?? profile.interestIds[0]
+          navigate(exploreHref({ mode: 'feed', interests: [firstInterest] }), { replace: true })
+        }
+      }
+    } finally { setSaving(false) }
   }
 
   return (

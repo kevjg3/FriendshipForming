@@ -15,7 +15,7 @@ test.describe('without dragging', () => {
 
   test('connect from the feed by choosing a moment from a list', async ({ page }) => {
     await page.goto('/?mode=feed')
-    await page.getByRole('link', { name: 'Connect moment' }).first().click()
+    await page.getByRole('link', { name: 'Connect with Alex' }).first().click()
     await expect(page).toHaveURL(/\/connect\/alex-corner/)
     await page.getByRole('button', { name: /from a list/ }).first().click()
 
@@ -201,4 +201,12 @@ test('accepting a request plays the connection moment once, then Say hi opens th
   await page.reload()
   await expect(page.getByPlaceholder('Write a message')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a connection photo explains how we met and opens our shared space', async ({ page }) => {
+  await page.goto('/?m=nia-firstfriday')
+  const detail = page.getByRole('dialog')
+  await expect(detail.getByText(/This moment is linked to your post at/)).toBeVisible()
+  await detail.getByRole('link', { name: 'Open shared space' }).click()
+  await expect(page).toHaveURL(/\/space\/s-maya-nia/)
 })

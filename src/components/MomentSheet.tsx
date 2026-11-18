@@ -1,3 +1,4 @@
+import { MomentConnections } from './MomentConnections'
 import { Bookmark, CalendarDays, MapPin, Network } from 'lucide-react'
 import { Link } from 'react-router'
 import { momentGraphHref, useMomentSheet } from '../features/explore/useExplore'
@@ -61,7 +62,7 @@ export function MomentSheet() {
         <div className="flex items-center gap-2">
           {cta?.to ? (
             <Link to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
-              <cta.icon size={18} aria-hidden /> {cta.label === 'Connect moment' ? 'Connect a moment' : cta.label}
+              <cta.icon size={18} aria-hidden /> {cta.label}
             </Link>
           ) : (
             <Link to="/profile" className={`${buttonClass({ variant: 'secondary' })} flex-1`}>
@@ -86,6 +87,7 @@ export function MomentSheet() {
           </span>
         </Link>
         <p className="text-lg">{moment.caption}</p>
+        <MomentConnections momentId={moment.id} />
         <dl className="space-y-1.5 text-ink-muted">
           <div className="flex items-center gap-2">
             <MapPin size={16} aria-hidden />
@@ -105,6 +107,7 @@ export function MomentSheet() {
             <InterestTag key={id} id={id} />
           ))}
         </div>
+        {cta?.hint && <p className="text-sm text-ink-muted">{cta.hint}</p>}
         {!mine && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         <Link to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Network size={16} aria-hidden /> See where this sits in the constellation

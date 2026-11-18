@@ -62,3 +62,38 @@ export function concentric(center: Point, count: number, rings: ReadonlyArray<{ 
   })
   return points
 }
+
+export interface MapObstacle extends Point { radius: number }
+
+/** Choose the shallowest clear quadratic arc. The bend is the sideways offset at its midpoint. */
+export function routeMomentLink(start: Point, end: Point, obstacles: MapObstacle[]) {
+  const dx = end.x - start.x
+  const dy = end.y - start.y
+  const length = Math.hypot(dx, dy) || 1
+  const normal = { x: -dy / length, y: dx / length }
+  const steps = Math.max(16, Math.ceil(length / 8))
+  let bestClearance = -Infinity
+  let bestBend = 0
+  for (const bend of [0, 32, -32, 64, -64, 96, -96, 144, -144, 208, -208]) {
+    let clearance = Infinity
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps
+      const offset = 4 * t * (1 - t) * bend
+      const point = { x: start.x + t * dx + offset * normal.x, y: start.y + t * dy + offset * normal.y }
+      for (const obstacle of obstacles) {
+        clearance = Math.min(clearance, distance(point, obstacle) - obstacle.radius)
+      }
+    }
+    if (clearance > bestClearance) {
+      bestBend = bend
+      bestClearance = clearance
+    }
+    if (clearance >= 0) break
+  }
+  const midX = (start.x + end.x) / 2
+  const midY = (start.y + end.y) / 2
+  const x = normal.x * bestBend
+  const y = normal.y * bestBend
+  const path = `M ${start.x},${start.y} Q ${midX + 2 * x},${midY + 2 * y} ${end.x},${end.y}`
+  return [path, midX + x, midY + y] as const
+}

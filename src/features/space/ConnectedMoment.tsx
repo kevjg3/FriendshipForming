@@ -191,7 +191,7 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
                   onSayHi()
                 }}
               >
-                Say hi
+                Say hi to {pair.name}
               </Button>
               <Button variant="secondary" onClick={close}>
                 Look around

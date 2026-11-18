@@ -1,5 +1,7 @@
 import { BaseEdge, EdgeLabelRenderer, getStraightPath, type Edge, type EdgeProps } from '@xyflow/react'
 
+import { routeMomentLink, type MapObstacle } from './geometry'
+
 export type LinkKind = 'tree' | 'overlap' | 'mine' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
 
 export interface LinkData extends Record<string, unknown> {
@@ -8,6 +10,7 @@ export interface LinkData extends Record<string, unknown> {
   /** Makes the label a button (used to merge two interests from their overlap count). */
   onLabelClick?: () => void
   labelHint?: string
+  obstacles?: MapObstacle[]
   weight?: number
   dim?: boolean
 }
@@ -46,7 +49,9 @@ export const LINK_MEANING: Record<LinkKind, string> = {
 export function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
   const kind = data?.kind ?? 'tree'
   const style = LINK_STYLE[kind]
-  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
+  const [path, labelX, labelY] = data?.obstacles
+    ? routeMomentLink({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.obstacles)
+    : getStraightPath({ sourceX, sourceY, targetX, targetY })
   const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.5 + (data?.weight ?? 1) * 0.9) : style.width
   const label = data?.label
 
