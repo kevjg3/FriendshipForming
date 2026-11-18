@@ -25,6 +25,7 @@ test('post and connection drafts survive refresh and stay scoped to the intended
 
 test('posting a first moment returns to the person you wanted to connect with', async ({ page }) => {
   await page.goto('/')
+  await page.waitForFunction(() => localStorage.getItem('moment.db') !== null)
   await page.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('moment.db')!)
     db.moments = db.moments.filter((m: {ownerId: string}) => m.ownerId !== 'maya')
@@ -89,7 +90,7 @@ test('zooming does not expand every interest into colliding subtopics', async ({
 
 test('read markers persist and a finished plan can be exported and archived', async ({ page }) => {
   await page.goto('/space/s-maya-nia?tab=chat')
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('moment.db')!).readMarkers.length)).toBeGreaterThan(0)
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('moment.db') ?? '{"readMarkers":[]}').readMarkers.length)).toBeGreaterThan(0)
   await page.reload()
   await expect(page.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible()
   await page.goto('/space/s-maya-nia?tab=plan')
@@ -102,8 +103,11 @@ test('read markers persist and a finished plan can be exported and archived', as
     localStorage.setItem('moment.db', JSON.stringify(db))
   })
   await page.reload()
+  const google = new URL((await page.getByRole('link', { name: 'Add to Google Calendar', exact: true }).getAttribute('href'))!)
+  expect(google.hostname).toBe('calendar.google.com')
+  expect(google.searchParams.get('ctz')).toBe('America/New_York')
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Add to calendar', exact: true }).click()
+  await page.getByRole('button', { name: 'Other calendar (.ics)', exact: true }).click()
   expect((await download).suggestedFilename()).toMatch(/\.ics$/)
   await page.getByRole('button', { name: 'Archive and make another plan' }).click()
   await expect(page.getByRole('region', { name: 'Past plans' })).toBeVisible()

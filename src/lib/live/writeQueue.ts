@@ -3,7 +3,19 @@ interface Job {
   resolve: (saved: boolean) => void
 }
 
-/** A failed prerequisite pauses its dependants. Retrying reuses the same idempotent request. */
+export interface SkipRules {
+  /** Errors that make retrying pointless (the server says the save is out of date). */
+  isSkippable: (error: unknown) => boolean
+  onSkip: (error: unknown) => void
+}
+
+const NEVER_SKIP: SkipRules = { isSkippable: () => false, onSkip: () => undefined }
+
+/**
+ * A failed prerequisite pauses its dependants. Retrying reuses the same idempotent request.
+ * A skippable failure drops only that save and carries on: anything that depended on it is
+ * out of date too, so the server refuses it in turn.
+ */
 export class WriteQueue {
   private jobs: Job[] = []
   private running = false
@@ -11,7 +23,11 @@ export class WriteQueue {
   private generation = 0
 
   private onError: (error: unknown) => void
-  constructor(onError: (error: unknown) => void) { this.onError = onError }
+  private skip: SkipRules
+  constructor(onError: (error: unknown) => void, skip: SkipRules = NEVER_SKIP) {
+    this.onError = onError
+    this.skip = skip
+  }
 
   enqueue(run: () => Promise<void>): Promise<boolean> {
     return new Promise((resolve) => {
@@ -45,6 +61,12 @@ export class WriteQueue {
           job.resolve(true)
         } catch (error) {
           if (generation !== this.generation) break
+          if (this.skip.isSkippable(error)) {
+            this.jobs.shift()
+            job.resolve(false)
+            this.skip.onSkip(error)
+            continue
+          }
           this.paused = true
           this.onError(error)
         }

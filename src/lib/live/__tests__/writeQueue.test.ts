@@ -31,3 +31,18 @@ it('discard settles waiting forms without executing their dependent writes', asy
   expect(child).not.toHaveBeenCalled()
   expect(await queue.enqueue(async () => undefined)).toBe(true)
 })
+
+it('drops a save the server says is out of date and carries on with the rest', async () => {
+  const calls: string[] = []
+  const paused = vi.fn()
+  const skipped = vi.fn()
+  const conflict = new Error('out of date')
+  const queue = new WriteQueue(paused, { isSkippable: (error) => error === conflict, onSkip: skipped })
+  const stale = queue.enqueue(async () => { calls.push('stale plan edit'); throw conflict })
+  const chat = queue.enqueue(async () => { calls.push('chat message') })
+  expect(await stale).toBe(false)
+  expect(await chat).toBe(true)
+  expect(calls).toEqual(['stale plan edit', 'chat message'])
+  expect(skipped).toHaveBeenCalledWith(conflict)
+  expect(paused).not.toHaveBeenCalled()
+})

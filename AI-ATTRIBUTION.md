@@ -37,6 +37,10 @@ hosted database, verified its migration history and API schema recognition, and 
 test and clearer startup message for missing database tables. Frontend deployment and real-device
 checks remain team tasks.
 
+**8. Google Calendar (11/17).** The "Add to calendar" button downloaded a file, so I asked Claude whether it could add plans to Google Calendar directly. I chose the option that opens Google Calendar with the event filled in, which needs no Google sign-in, over the full Google Calendar API, which needs a Google review. I decided all plan times are Eastern time. I used the generated link builder and Eastern time conversion in `src/lib/calendar.ts`, the updated plan card buttons (with a `.ics` download kept for other calendar apps) and the tests.
+
+**9. Conflict messages (11/17).** I noticed a "someone changed this" message appearing at the wrong times and asked Claude to check it. After reviewing its findings, I chose to keep the server's check for out-of-date saves but stop interrupting people with it. Claude made saves that are already true succeed (`supabase/migrations/20261118100000_quiet_conflicts.sql`), made an out-of-date save refresh the screen instead of blocking later saves (`src/lib/live/conflicts.ts`, `writeQueue.ts`, `backend.ts`), kept a short notice only for lost plan edits, removed the "no longer applies" message, and added tests.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
