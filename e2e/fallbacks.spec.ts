@@ -210,3 +210,16 @@ test('a connection photo explains how we met and opens our shared space', async 
   await detail.getByRole('link', { name: 'Open shared space' }).click()
   await expect(page).toHaveURL(/\/space\/s-maya-nia/)
 })
+
+test('the stream includes connected people and lets you revisit moments', async ({ page }) => {
+  await page.goto('/?mode=stream')
+  const stream = page.getByRole('region', { name: /^Stream of moments/ })
+  await expect(stream.getByRole('region', { name: /^Nia at / }).first()).toBeAttached()
+  const first = stream.locator('section').first()
+  await expect(first).toBeInViewport()
+  await stream.evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: 'instant' }))
+  await page.getByRole('button', { name: 'Back to first moment' }).click()
+  await expect(first).toBeInViewport()
+  await page.reload()
+  await expect(first).toBeInViewport()
+})
