@@ -1,6 +1,7 @@
 import { CalendarDays, HandHeart, Lock, MessageCircle, Network, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { JourneyGuide } from '../../components/JourneyGuide'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button, buttonClass } from '../../components/ui/Button'
@@ -91,6 +92,10 @@ function SpaceView({ space }: { space: Space }) {
           Invited, waiting to join: {waitingOn.join(', ')}
         </p>
       )}
+
+      <div className="shrink-0 px-3 pt-2 empty:hidden md:px-6">
+        <JourneyGuide only={['hello', 'plan']} spaceId={space.id} here={side === 'plan' ? 'plan' : tab === 'chat' || isDesktop ? 'hello' : undefined} />
+      </div>
 
       {isDesktop ? (
         <div className="flex min-h-0 flex-1">

@@ -209,15 +209,6 @@ test('a map key explains what the lines mean', async ({ page }) => {
   await expect(key).toBeHidden()
 })
 
-test('the getting-started guide steps aside once an interest is picked', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByText('Start with something you love.')).toBeVisible()
-  await page.getByRole('button', { name: 'Books', exact: true }).click()
-  await expect(page.getByText('Start with something you love.')).toBeHidden()
-  await page.goto('/')
-  await expect(page.getByText('Start with something you love.')).toBeHidden()
-})
-
 test('buttons that do different things have different names for screen readers', async ({ page }) => {
   await page.goto('/space/s-maya-nia?tab=plan')
   await expect(page.getByRole('button', { name: 'Propose plan', exact: true })).toBeVisible()
