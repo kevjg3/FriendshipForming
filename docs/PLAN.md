@@ -325,7 +325,7 @@ These are the grading gates for the 12/3 TA demo; every build decision checks ag
 - **Defensible:** every design choice traceable to research/critique; keep a decision log in README.
 - **Team can debug it:** small files, clear structure, comments on non-obvious logic; every teammate runs it locally.
 - **Course paperwork:** AI-ATTRIBUTION.md updated per feature (with prompts); repo **public** by 12/7; record narrated hi-res demo video; Google Slides by 12/6.
-- **Commit attribution:** user prefers future commits **without** Claude Co-Authored-By trailer (credit lives in AI-ATTRIBUTION.md).
+- **Commit attribution:** future commits omit co-author trailers; implementation credit lives in AI-ATTRIBUTION.md.
 
 - **Demo logistics:** meeting with mentor + support TA between Mon 11/30 and Thu 12/3 4pm (book early); ≥2 team members present (ideally all). Grading = TAs using the app themselves.
 - **3-min briefing:** purpose of the app + how to get started, ready to deliver in ~3 min.
@@ -357,7 +357,7 @@ Overrides "laptop-first / phone also works" wording elsewhere: **both laptop and
 - **`hello` branch** = frozen Hello World / Hello Styles. Vercel project `cis-4120-a5`, production branch `hello` → **https://friendship-forming.vercel.app** (`/` Hello World, `/styles` Hello Styles). Never commit app work to `hello`.
 - **`main` branch** = real application. Vercel project `friendship-forming-app` deploys from `main`.
 - App build on `main`: `/` becomes Explore; keep `/styles` as living style guide (optional) — Hello requirement proof lives on `hello` link.
-- Preserve existing uncommitted local edits to `CLAUDE.md` and `docs/PLAN.md`; never overwrite, merge into them.
+- Preserve existing uncommitted local edits to the project guidance file and `docs/PLAN.md`; never overwrite, merge into them.
 - Workflow: feature branches off `main` → PR → `main` (auto-deploys app). Supabase env vars set only on `friendship-forming-app` project.
 
 ## Remaining open decision
