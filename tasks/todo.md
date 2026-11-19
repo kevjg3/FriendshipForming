@@ -91,7 +91,7 @@ Details and operational follow-ups: `docs/REVIEW_IMPLEMENTATION.md`.
 - [ ] Assign report review and receipt/avatar/orphan-upload retention policies
 
 
-## Review findings fixes (branch `fix/review-findings`, plan: ~/.claude/plans/have-a-plan-to-wiggly-prism.md)
+## Review findings fixes (branch `fix/review-findings`)
 
 Phase 1 — bugs
 - [x] B1 Lock proposed plan (no silent revert of proposal + RSVPs)
@@ -124,7 +124,7 @@ Follow-up (same branch): text inside map nodes and on lines now meets 14px on la
 - Unit coverage of `src/lib` + `src/data`: 77% of lines. The pure logic (actions, rules, interests, score, selectors, time) is 84–100%; the browser-only modules (presence, photo resizing, React hooks) are exercised by the end-to-end tests instead.
 - Real bug found by testing and fixed: nodes that cannot be dragged (other people's moments, people, subtopics) did not receive mouse clicks until a click handler was registered on the canvas.
 
-## New-user flow (branch `feat/journey-guide`, plan: ~/.claude/plans/i-have-some-uncommitted-jaunty-biscuit.md)
+## New-user flow (branch `feat/journey-guide`)
 
 - [x] Getting-started checklist driven by data (interest → connect → say hi → plan); one line on phone; also in shared spaces
 - [x] Connect screen: shared-interest label on phone, dim moments with nothing shared, hint follows selection
@@ -146,7 +146,7 @@ Review: unit 146 passed, e2e 157 passed (8 skipped), tsc + lint clean. Walked th
 
 Review: unit + DB rules 154 passed, e2e 167 passed (8 skipped), tsc/lint/build clean. Visual check at 390×844.
 
-## Explore clarity after user testing (branch `feat/explore-clarity`, plan: ~/.claude/plans/for-1-i-think-shimmying-magpie.md)
+## Explore clarity after user testing (branch `feat/explore-clarity`)
 - [x] Map as a drill-down: no level tabs on the interest map; `MapBreadcrumb` (back to all interests · interest · Moments|People) once inside
 - [x] Pair card also offers "See N people"; interest-map hint names both ways in
 - [x] Interests visibly matter: feed line "Your interests first: … · Edit"; "Yours" tag on your clusters

@@ -32,13 +32,13 @@ describe('interests people start', () => {
     expect(slugify('Rock Climbing')).toBe('rock-climbing')
     expect(slugify('  rock   climbing!! ')).toBe('rock-climbing')
     expect(slugify('Café & Crêpes')).toBe('cafe-and-crepes')
-    expect(slugify('🎸')).toBe('')
+    expect(slugify(String.fromCodePoint(0x1f3b8))).toBe('')
   })
 
   it('explains names that cannot be used', () => {
     expect(interestNameProblem('a')).toMatch(/at least/)
     expect(interestNameProblem('x'.repeat(40))).toMatch(/under/)
-    expect(interestNameProblem('🎸🎸')).toMatch(/letters or numbers/)
+    expect(interestNameProblem(String.fromCodePoint(0x1f3b8, 0x1f3b8))).toMatch(/letters or numbers/)
     expect(interestNameProblem('Film photography')).toBeNull()
   })
 
