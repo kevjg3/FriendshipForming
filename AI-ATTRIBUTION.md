@@ -42,6 +42,8 @@ I’ve summarized my requests below.
 
 **14. Realtime and navigation fixes.** After the TA flagged reconnects as something to check before the demo, I asked Codex to review chat recovery. Codex implemented subscription recovery and stopped stale typing or drag signals from replaying. I also asked it to make Back return to the previous screen after I’d closed a card and fix the Connected badge that sent me to someone else’s shared space from my own post.
 
+**15. Clearer Explore and Map (11/18).** I shared more user-testing feedback with Claude. Testers found Explore, especially Map, confusing. They asked whether signup interests did anything, wanted a short intro, and asked for smoother transitions. I asked Claude for suggestions and said the Map's Interests / Moments / People levels confused people most. From its options, I chose to make Map a drill-down: interests first, then a back bar with a Moments/People switch. I also chose a three-step welcome. Claude implemented both, plus a one-time map tip, a "Yours" tag on my interests, a feed line naming the interests it ranks by, a smaller getting-started pill on Map, and view fades that follow the reduce-motion setting. Claude also added tests for these changes.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

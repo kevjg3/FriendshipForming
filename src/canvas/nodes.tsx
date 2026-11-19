@@ -22,6 +22,8 @@ export interface InterestData extends NodeState {
   count: number
   /** Shown instead of the count, e.g. for an interest only you have posted in so far. */
   note?: string
+  /** One of your interests (picked at sign-up or posted in): tagged, so it is clear the map follows your choices. */
+  mine?: boolean
 }
 
 /**
@@ -144,11 +146,16 @@ export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   const countLabel = data.note ?? `${data.count} ${data.count === 1 ? 'moment' : 'moments'}`
   return (
     <div className={`${stateClass(data)} node-fit size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
-      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${countLabel}`} aria-pressed={Boolean(data.active)}>
+      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${countLabel}${data.mine ? ', one of your interests' : ''}`} aria-pressed={Boolean(data.active)}>
         <Icon size={22} className={style.text} aria-hidden />
         <span className="map-text line-clamp-2 max-w-full px-1 font-display leading-tight break-words" style={fit(name.base, name.cap)}>{interestName(data.interestId)}</span>{' '}
         <span className="map-text whitespace-nowrap text-ink-muted" style={fit('13px', '17cqw')}>{countLabel}</span>
       </button>
+      {data.mine && (
+        <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-sm leading-tight font-bold text-canvas" aria-hidden>
+          Yours
+        </span>
+      )}
       <Anchors />
     </div>
   )
@@ -163,7 +170,7 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
   const label = `${interestName(data.a)} + ${interestName(data.b)}`
   return (
     <div className={`${stateClass(data)} node-fit size-full rounded-[70px]`}>
-      <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching both ${label}`}>
+      <button type="button" className="merge-glow relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching both ${label}`}>
         <svg viewBox="0 0 220 140" className="size-full overflow-visible" aria-hidden>
           <circle cx="80" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
           <circle cx="140" cy="70" r="62" fill="var(--color-surface)" stroke={right.color} strokeWidth="4" />

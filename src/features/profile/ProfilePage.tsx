@@ -1,4 +1,4 @@
-import { Bookmark, Camera, Images, LoaderCircle, Lock, MapPin, MessageCircle, Pencil, Plus, Settings2, Shapes, UserRound, Users, UsersRound } from 'lucide-react'
+import { Bookmark, Camera, CircleHelp, Images, LoaderCircle, Lock, MapPin, MessageCircle, Pencil, Plus, Settings2, Shapes, UserRound, Users, UsersRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { demoMenu } from '../../app/ui'
@@ -7,6 +7,7 @@ import { momentCta } from '../../components/momentCta'
 import { MomentGrid } from '../../components/MomentGrid'
 import { PageHeader } from '../../components/PageHeader'
 import { SharedLine } from '../../components/SharedLine'
+import { WelcomeSheet } from '../../components/WelcomeSheet'
 import { Avatar, AvatarStack } from '../../components/ui/Avatar'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { InterestTag } from '../../components/ui/Chip'
@@ -138,6 +139,7 @@ export default function ProfilePage() {
   const db = useDb()
   const me = useMe()
   const [editing, setEditing] = useState(false)
+  const [showIntro, setShowIntro] = useState(false)
   const profile = userId ? getProfile(db, userId) : me
 
   if (!profile) {
@@ -222,6 +224,10 @@ export default function ProfilePage() {
                   <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>
                     Edit
                   </Button>
+                  <Button variant="ghost" icon={CircleHelp} onClick={() => setShowIntro(true)}>
+                    How Moment works
+                  </Button>
+                  <WelcomeSheet open={showIntro} onClose={() => setShowIntro(false)} />
                 </>
               ) : relation.kind === 'friends' ? (
                 <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'star' })}>

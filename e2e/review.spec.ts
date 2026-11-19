@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { coveredPairs, settle } from './helpers'
 
 test('post and connection drafts survive refresh and stay scoped to the intended task', async ({ page }) => {

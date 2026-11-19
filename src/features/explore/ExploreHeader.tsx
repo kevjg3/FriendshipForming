@@ -10,14 +10,24 @@ import { rankedRoots } from '../../lib/selectors'
 import { getMode, useDb, useMe } from '../../lib/store'
 import { useExplore, type ExploreMode } from './useExplore'
 
-/** Interest chips shown before "All interests". */
-const MAX_CHIPS = 10
+/** Interest chips shown before "All interests": a short row, so the views and the moments come first. */
+const MAX_CHIPS = 6
 
 const MODES = [
   { value: 'feed', label: 'Feed', icon: LayoutGrid },
   { value: 'constellation', label: 'Map', icon: Network },
   { value: 'stream', label: 'Stream', icon: Clapperboard },
 ] as const
+
+/**
+ * One line under the switch saying what the open view is for. The Feed has none: its first line
+ * already says what it picked and why, and on a phone the room goes to the first moment.
+ */
+const MODE_CAPTIONS: Record<ExploreMode, string | null> = {
+  feed: null,
+  constellation: 'See how interests overlap. Drag one onto another.',
+  stream: 'One photo at a time. Swipe, or use the arrow keys.',
+}
 
 /* Text only on a phone, so the switch fits beside the mark and your avatar. */
 const PHONE_MODES = MODES.map(({ value, label }) => ({ value, label }))
@@ -74,11 +84,13 @@ export function ExploreHeader() {
           )}
         </button>
       </div>
-      {explore.mode === 'stream' && (
-        <p className="mx-4 mt-1.5 text-sm text-ink-muted md:mx-6">Scroll through moments one photo at a time.</p>
+      {/* The map's line is laptop-only: on a phone the first-visit tip says it, and the map needs the height. */}
+      {MODE_CAPTIONS[explore.mode] && (
+        <p className={`mx-4 mt-1.5 text-sm text-ink-muted md:mx-6 ${explore.mode === 'constellation' ? 'hidden md:block' : ''}`}>{MODE_CAPTIONS[explore.mode]}</p>
       )}
       <div className="mx-4 mt-2 empty:hidden md:mx-6">
-        <JourneyGuide pickedInterest={explore.interests.length > 0} onPickInterest={() => explore.openBrowser('all')} />
+        {/* On the map the guide folds into a pill, so the canvas keeps the room. */}
+        <JourneyGuide key={explore.mode === 'constellation' ? 'map' : 'list'} compact={explore.mode === 'constellation'} pickedInterest={explore.interests.length > 0} onPickInterest={() => explore.openBrowser('all')} />
       </div>
       <div className="flex items-center gap-2 px-3 py-2 md:px-6">
         <div className="no-scrollbar flex items-center gap-2 min-w-0 flex-1 overflow-x-auto py-1" role="group" aria-label="Filter by interest">

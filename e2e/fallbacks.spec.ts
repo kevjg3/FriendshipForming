@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { settle, storedCount } from './helpers'
 
 /** Every drag gesture has a tap or keyboard path. These run on the laptop and the phone projects. */

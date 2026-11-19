@@ -1,8 +1,16 @@
-import { formatInterests } from './interests'
+import { formatInterests, interestName } from './interests'
 
 /** "Books", or "Books and Coffee" for a pair. */
 function named(interests: readonly string[]): string {
   return formatInterests(interests).replace(' + ', ' and ')
+}
+
+/** "Books, Coffee and Art": interests as a sentence list. Past `max`, the rest become "+2 more". */
+export function likedList(ids: readonly string[], max = 3): string {
+  const names = ids.map(interestName)
+  if (names.length > max) return `${names.slice(0, max).join(', ')} +${names.length - max} more`
+  if (names.length < 2) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
 /**

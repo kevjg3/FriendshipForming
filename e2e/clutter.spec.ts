@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { coveredPairs, settle } from './helpers'
 
 /* The busiest maps in the sample data: nothing on them may sit on top of anything else. */

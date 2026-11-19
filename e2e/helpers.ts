@@ -64,7 +64,7 @@ export function coveredPairs(page: Page): Promise<string[]> {
     }
     for (const label of document.querySelectorAll('.react-flow__edgelabel-renderer > div')) add('line label', label)
     const region = flow.closest('.sky')?.parentElement ?? document.body
-    for (const overlay of region.querySelectorAll('.react-flow__panel, [role="tablist"], p.absolute, div.absolute.z-10 > section, [role="region"].absolute')) {
+    for (const overlay of region.querySelectorAll('.react-flow__panel, [role="tablist"], nav.absolute, p.absolute, div.absolute.z-10 > section, [role="region"].absolute')) {
       if (!overlay.closest('.react-flow__node')) add('overlay', overlay)
     }
     const shared = (a: DOMRect, b: DOMRect) =>

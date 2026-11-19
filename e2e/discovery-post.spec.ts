@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import type { Db } from '../src/data/types'
 
 test('a sparse map offers one discoverable moment and a separate path to post about Art', async ({ page }) => {
@@ -16,7 +16,7 @@ test('a sparse map offers one discoverable moment and a separate path to post ab
     localStorage.setItem('moment.db', JSON.stringify(db))
   })
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Books 1 moment', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Books 1 moment, one of your interests', exact: true })).toBeVisible()
   await expect(page.locator('.react-flow__node-interest')).toHaveCount(1)
   await expect(page.getByRole('button', { name: /more interests/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Browse all interests' }).click()
