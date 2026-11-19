@@ -14,12 +14,14 @@ import { Button, buttonClass } from '../../components/ui/Button'
 import { toast } from '../../components/ui/Toast'
 import type { Id } from '../../data/types'
 import { useIsDesktop } from '../../lib/hooks'
-import { ancestorsOf, childrenOf, expand, formatInterests, getInterest, interestName, matchesAll, rootOf } from '../../lib/interests'
+import { ancestorsOf, childrenOf, expand, formatInterests, getInterest, interestName, matchesAll, rootOf, rootsOf } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { mergeVerdict } from '../../lib/rules'
 import { isBlocked, momentsBy, overlapCount } from '../../lib/selectors'
+import { useSeen } from '../../lib/seen'
 import { useInterestRing } from './useInterestRing'
 import { useDb, useMe } from '../../lib/store'
+import { MapCoach } from './MapCoach'
 import { postInterestHref, useExplore, useMomentSheet } from './useExplore'
 
 /* Lines this map draws, for the map key. */
@@ -85,6 +87,9 @@ export function InterestsCanvas() {
   const [drag, setDrag] = useState<DragState | null>(null)
   /** Space the docked card takes at the bottom of the map on a phone, as measured. */
   const [cardHeight, setCardHeight] = useState(0)
+  const [coachSeen, markCoachSeen] = useSeen('map-coach', me.id)
+  /** Space the first-visit tip takes at the top of the map, as measured. */
+  const [coachHeight, setCoachHeight] = useState(0)
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
 
@@ -100,6 +105,8 @@ export function InterestsCanvas() {
   /** One interest chosen (and nothing being dragged): the rest step back; their counts are in the card. */
   const focusing = Boolean(focusRoot && !pair && !drag)
   const setInterests = explore.set
+  /** Interests you picked or posted in: marked on the map, so it is clear your choices shape it. */
+  const mineKey = [...new Set(rootsOf([...me.interestIds, ...momentsBy(db, me.id).flatMap((moment) => moment.interestIds)]))].sort().join(',')
 
   const count = useCallback((ids: readonly Id[]) => overlapCount(db, me.id, ids), [db, me.id])
   // Counts leave out your own moments, so an interest only you have posted in says so instead of "0 nearby".
@@ -112,16 +119,19 @@ export function InterestsCanvas() {
     (a: Id, b: Id) => {
       const shared = overlapCount(db, me.id, [a, b])
       setInterests({ interests: [a, b], focus: null })
+      // Combining is what the first-visit tip teaches, so doing it once retires the tip.
+      markCoachSeen()
       const names = `${interestName(a)} and ${interestName(b)}`
       if (shared > 0) toast.success(`New overlap found: ${shared} ${shared === 1 ? 'moment shares' : 'moments share'} ${names}`)
       else toast.info(`No moments from other people match ${names} yet`)
     },
-    [db, me.id, setInterests],
+    [db, me.id, setInterests, markCoachSeen],
   )
 
   const derived = useMemo<CanvasNode[]>(() => {
     const result: CanvasNode[] = []
     const hidden = new Set<string>(pair ?? [])
+    const mine = new Set(mineKey.split(','))
     const dropFor = (id: string): DropState | undefined => {
       if (!drag || drag.id === id) return undefined
       if (drag.target?.id === id) return drag.target.ok ? 'valid' : 'invalid'
@@ -133,7 +143,7 @@ export function InterestsCanvas() {
       result.push({
         id: root, type: 'interest', position: layout[root], width: nodeSize, height: nodeSize, className: '',
         draggable: ringIds.length > 1, zIndex: drag?.id === root ? 30 : 3,
-        data: { interestId: root, count: count([root]), note: noteFor(root), active: focusRoot === root, drop: dropFor(root), dim: focusing && root !== focusRoot },
+        data: { interestId: root, count: count([root]), note: noteFor(root), mine: mine.has(root), active: focusRoot === root, drop: dropFor(root), dim: focusing && root !== focusRoot },
       })
     }
 
@@ -178,7 +188,7 @@ export function InterestsCanvas() {
     return result
     // `selectedKey` stands in for `selected`, `pair`, `focusId` and `focusRoot`, which derive from it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedKey, layout, nodeSize, drag, count, noteFor, ringIds])
+  }, [selectedKey, layout, nodeSize, drag, count, noteFor, ringIds, mineKey])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
@@ -286,8 +296,10 @@ export function InterestsCanvas() {
         onNodeDragStop={onNodeDragStop}
         fitKey={`${isDesktop}|${selectedKey}|${ringKey}`}
         fitIds={phoneFocus}
-        inset={cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: Math.max(cardHeight, 40) }) : { bottom: 40 }}
+        inset={{ top: coachSeen ? 0 : coachHeight, ...(cardKey ? (isDesktop ? { left: DOCK_WIDTH } : { bottom: Math.max(cardHeight, 40) }) : { bottom: 40 }) }}
       />
+
+      {!coachSeen && <MapCoach onDismiss={markCoachSeen} onHeight={setCoachHeight} />}
 
       {!cardKey && overflow.length > 0 && (
         <button type="button" className="absolute inset-x-0 bottom-3 z-10 mx-auto min-h-11 w-fit rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink" onClick={() => explore.openBrowser('more')}>
@@ -300,7 +312,7 @@ export function InterestsCanvas() {
             ? drag.target?.ok
               ? `Release to combine with ${interestName(drag.target.id)}`
               : 'Drop it on another interest'
-            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to find posts and people. Lines show how many posts match both interests.'}
+            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to see its moments and people. Lines count the posts two interests share.'}
         </CanvasHint>
       )}
 
@@ -325,7 +337,10 @@ export function InterestsCanvas() {
                   ))}
                 </>
               ) : (
-                <Button icon={ArrowRight} onClick={() => setInterests({ view: 'moments' })}>Explore both</Button>
+                <>
+                  <Button icon={ArrowRight} onClick={() => setInterests({ view: 'moments' })}>Explore both</Button>
+                  <Button variant="secondary" icon={Users} onClick={() => setInterests({ view: 'people' })}>See {peopleLabel}</Button>
+                </>
               )}
               <Button variant="secondary" icon={Split} onClick={() => setInterests({ interests: [], focus: null })}>
                 Separate

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { settle, storedCount } from './helpers'
 
 test('posting a moment validates the form, then shows it in the constellation, the profile and the feed', async ({ page }) => {

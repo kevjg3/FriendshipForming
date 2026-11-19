@@ -1,27 +1,37 @@
-import { CircleDot, Images, Users } from 'lucide-react'
-import { Segmented } from '../../components/ui/Segmented'
+import { AnimatePresence, motion } from 'motion/react'
 import { InterestsCanvas } from './InterestsCanvas'
+import { MapBreadcrumb } from './MapBreadcrumb'
 import { MomentsCanvas } from './MomentsCanvas'
 import { PeopleCanvas } from './PeopleCanvas'
 import { useExplore, type GraphView } from './useExplore'
+import { FADE } from './viewFade'
 
-const VIEWS = [
-  { value: 'interests', label: 'Interests', icon: CircleDot },
-  { value: 'moments', label: 'Moments', icon: Images },
-  { value: 'people', label: 'People', icon: Users },
-] as const
+/* The level comes in as a prop, so a level fading out keeps showing itself rather than the next one. */
+function Level({ view }: { view: GraphView }) {
+  return (
+    <>
+      {view === 'interests' && <InterestsCanvas />}
+      {view === 'moments' && <MomentsCanvas />}
+      {view === 'people' && <PeopleCanvas />}
+    </>
+  )
+}
 
-/** The constellation, at three levels: interests, the moments under them, and the people behind those. */
+/**
+ * The constellation as a drill-down: it opens on the interests, and from an interest's card you
+ * go in to its moments or its people. A bar at the top says where you are and leads back out.
+ */
 export function ConstellationView() {
   const explore = useExplore()
   return (
     <div className="sky absolute inset-0 overflow-hidden">
-      {explore.view === 'interests' && <InterestsCanvas />}
-      {explore.view === 'moments' && <MomentsCanvas />}
-      {explore.view === 'people' && <PeopleCanvas />}
-      <div className="absolute top-3 left-3 z-10">
-        <Segmented label="Constellation level" size="sm" value={explore.view} options={VIEWS} onChange={(view: GraphView) => explore.set({ view, focus: null })} />
-      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={explore.view} className="absolute inset-0" {...FADE}>
+          <Level view={explore.view} />
+        </motion.div>
+      </AnimatePresence>
+      {/* Outside the fade, so switching between moments and people leaves the bar still. */}
+      {explore.view !== 'interests' && <MapBreadcrumb view={explore.view} />}
     </div>
   )
 }

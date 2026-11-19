@@ -1,7 +1,8 @@
-import { ArrowRight, X } from 'lucide-react'
-import { useEffect, useReducer } from 'react'
+import { ArrowRight, ChevronDown, X } from 'lucide-react'
+import { useEffect, useReducer, useState } from 'react'
 import { Link } from 'react-router'
 import { journey, JOURNEY_STEPS, type Journey, type JourneyStep } from '../lib/journey'
+import { readFlag, writeFlag } from '../lib/seen'
 import { useDb, useMe } from '../lib/store'
 
 interface JourneyGuideProps {
@@ -15,18 +16,12 @@ interface JourneyGuideProps {
   spaceId?: string
   /** The step whose screen is already open, so its "Open…" button would go nowhere. */
   here?: JourneyStep
+  /** Start folded into a small pill (on the map, where the canvas needs the room); tap to open. */
+  compact?: boolean
 }
 
 const pickedKey = (id: string) => `moment.journey.interest.${id}`
 const dismissedKey = (id: string) => `moment.journey-dismissed.${id}`
-
-function readFlag(key: string): boolean {
-  try { return localStorage.getItem(key) === 'yes' } catch { return false }
-}
-
-function writeFlag(key: string): void {
-  try { localStorage.setItem(key, 'yes') } catch { /* Storage blocked: the guide just forgets this next visit. */ }
-}
 
 interface StepCopy { title: string; body: string; action?: { label: string; to?: string; onClick?: () => void } }
 
@@ -57,10 +52,11 @@ function copyFor(state: Journey, onPickInterest?: () => void): StepCopy | null {
  * The getting-started checklist: one compact line naming the next step, with dots for progress.
  * It reads progress from the data, so it advances on its own and disappears once a plan exists.
  */
-export function JourneyGuide({ pickedInterest = false, onPickInterest, only, spaceId, here }: JourneyGuideProps) {
+export function JourneyGuide({ pickedInterest = false, onPickInterest, only, spaceId, here, compact = false }: JourneyGuideProps) {
   const db = useDb()
   const me = useMe()
   const [, refresh] = useReducer((count: number) => count + 1, 0)
+  const [unfolded, setUnfolded] = useState(false)
 
   // Remember the first step once done: picking an interest leaves nothing in the shared data.
   useEffect(() => {
@@ -93,15 +89,38 @@ export function JourneyGuide({ pickedInterest = false, onPickInterest, only, spa
     </button>
   ) : null
 
+  const dots = (
+    <span className="flex shrink-0 gap-1" aria-hidden>
+      {JOURNEY_STEPS.map((step) => (
+        <span key={step} className={`size-2 rounded-full ${state.done[step] ? 'bg-lavender-ink' : step === state.next ? 'bg-ink' : 'bg-line'}`} />
+      ))}
+    </span>
+  )
+
+  if (compact && !unfolded) {
+    return (
+      <section aria-label="Getting started">
+        <button
+          type="button"
+          aria-expanded={false}
+          onClick={() => setUnfolded(true)}
+          className="inline-flex min-h-9 items-center gap-2 rounded-full bg-surface px-3 text-sm font-semibold text-ink hover:bg-canvas"
+        >
+          {dots}
+          <span>
+            Getting started <span className="text-ink-muted">{state.step}/{state.total}</span>
+          </span>
+          <ChevronDown size={16} aria-hidden />
+        </button>
+      </section>
+    )
+  }
+
   return (
     <section aria-label="Getting started" className="flex items-center gap-2 rounded-xl bg-surface py-1 pr-1 pl-3 text-sm md:items-start md:py-2">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2">
-          <span className="flex shrink-0 gap-1" aria-hidden>
-            {JOURNEY_STEPS.map((step) => (
-              <span key={step} className={`size-2 rounded-full ${state.done[step] ? 'bg-lavender-ink' : step === state.next ? 'bg-ink' : 'bg-line'}`} />
-            ))}
-          </span>
+          {dots}
           <span className="min-w-0 font-semibold text-ink">
             <span className="text-ink-muted">
               <span className="md:hidden" aria-hidden>{state.step}/{state.total}</span>

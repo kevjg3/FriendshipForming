@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
@@ -46,6 +47,8 @@ void boot().catch(() => setStatus('error', 'The app could not start. Check your 
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary>
+    {/* Every Motion animation follows the system's reduce-motion setting: movement off, fades kept. */}
+    <MotionConfig reducedMotion="user">
     <BrowserRouter>
       <Suspense fallback={<Loading />}>
         <Routes>
@@ -73,6 +76,7 @@ createRoot(root).render(
         </Routes>
       </Suspense>
     </BrowserRouter>
+    </MotionConfig>
     </ErrorBoundary>
   </StrictMode>,
 )

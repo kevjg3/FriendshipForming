@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { settle, storedCount } from './helpers'
 
 /** Every way out says what it will do first, and the small ones can be undone. Laptop and phone. */

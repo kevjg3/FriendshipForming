@@ -146,6 +146,18 @@ Review: unit 146 passed, e2e 157 passed (8 skipped), tsc + lint clean. Walked th
 
 Review: unit + DB rules 154 passed, e2e 167 passed (8 skipped), tsc/lint/build clean. Visual check at 390×844.
 
+## Explore clarity after user testing (branch `feat/explore-clarity`, plan: ~/.claude/plans/for-1-i-think-shimmying-magpie.md)
+- [x] Map as a drill-down: no level tabs on the interest map; `MapBreadcrumb` (back to all interests · interest · Moments|People) once inside
+- [x] Pair card also offers "See N people"; interest-map hint names both ways in
+- [x] Interests visibly matter: feed line "Your interests first: … · Edit"; "Yours" tag on your clusters
+- [x] Per-view caption (Map caption laptop-only, Feed has its own line); chips 10 → 6
+- [x] First-visit map tip (`MapCoach`), retired by "Got it" or by combining two interests
+- [x] Three-step welcome (`WelcomeSheet`) once per person on Explore, reopen from Profile
+- [x] Getting-started guide folds to a pill on Map
+- [x] View fades (`AnimatePresence`), app-wide `MotionConfig reducedMotion="user"`, merge glow
+- [x] `src/lib/seen.ts` one-time flags (JourneyGuide uses it); e2e `fixtures.ts` marks them seen
+- Review: unit 163 pass; e2e full suite green after fixes (new `map-drilldown`, `welcome` specs on laptop + phone); screenshots checked at 390×844 and 1440×900
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

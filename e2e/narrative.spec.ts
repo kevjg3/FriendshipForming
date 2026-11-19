@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 import { drag, settle, storedCount } from './helpers'
 
 test.describe('constellation gestures', () => {

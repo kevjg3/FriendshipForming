@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, SEEN_KEYS, test } from './fixtures'
 
 /** The getting-started checklist and the signposts around connecting, as a new person meets them. */
 
@@ -14,11 +14,13 @@ test('the checklist names the next step and links straight to it', async ({ page
 
 test('the checklist starts at picking an interest and advances as you go', async ({ page }) => {
   // A person with no connections yet: strip the demo person's history before the app loads.
-  await page.addInitScript(() => {
+  await page.addInitScript((seen: readonly string[]) => {
     if (sessionStorage.getItem('journey-test-ready')) return
     sessionStorage.setItem('journey-test-ready', 'yes')
     localStorage.clear()
-  })
+    // Clearing also forgets the welcome; this scenario is about the checklist, so keep it out of the way.
+    for (const key of seen) localStorage.setItem(key, 'yes')
+  }, SEEN_KEYS)
   await page.goto('/')
   // The demo data is written once its code has loaded: wait for the app before editing it.
   await page.locator('main#main').waitFor({ state: 'visible' })

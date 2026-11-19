@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterSummary, noMomentsCopy } from '../momentCopy'
+import { filterSummary, likedList, noMomentsCopy } from '../momentCopy'
 
 describe('filterSummary', () => {
   it('counts other people’s moments', () => {
@@ -51,5 +51,21 @@ describe('noMomentsCopy', () => {
       'Moments from people you have not met under Books show up here when they post.',
     )
     expect(noMomentsCopy({ interests: [], yours: 3, subject: 'new people' }).title).toBe('No new people yet')
+  })
+})
+
+describe('likedList', () => {
+  it('reads like a sentence: commas, then "and" before the last', () => {
+    expect(likedList(['books'])).toBe('Books')
+    expect(likedList(['books', 'coffee'])).toBe('Books and Coffee')
+    expect(likedList(['books', 'coffee', 'art'])).toBe('Books, Coffee and Art')
+  })
+
+  it('names the first few and counts the rest', () => {
+    expect(likedList(['books', 'coffee', 'art', 'music', 'food'])).toBe('Books, Coffee, Art +2 more')
+  })
+
+  it('is empty when there is nothing to name', () => {
+    expect(likedList([])).toBe('')
   })
 })
