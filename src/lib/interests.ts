@@ -80,10 +80,6 @@ export function allRoots(): Interest[] {
   return roots
 }
 
-export function allInterests(): Interest[] {
-  return [...byId.values()]
-}
-
 /** The id itself followed by its parents, most specific first. */
 export function ancestorsOf(id: string): string[] {
   const chain: string[] = []
@@ -146,7 +142,7 @@ export function formatInterests(ids: readonly string[], max = 2): string {
 
 /* ── Creating interests ─────────────────────────────────────────────────────────────────────────── */
 
-export const INTEREST_NAME_MIN = 2
+const INTEREST_NAME_MIN = 2
 export const INTEREST_NAME_MAX = 32
 const SLUG_MAX = 48
 

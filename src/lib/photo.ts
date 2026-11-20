@@ -21,7 +21,7 @@ export function avatarUrl(photo: string, size: number): string {
 export const MOMENT_EDGE = 900
 export const AVATAR_EDGE = 360
 const UPLOAD_QUALITY = 0.72
-export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 
 async function drawResized(file: File, maxEdge: number): Promise<HTMLCanvasElement> {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file (JPG, PNG or HEIC).')

@@ -2,7 +2,7 @@ import type { Plan, PlanStop } from '../data/types'
 import { formatTime } from './time'
 
 /** Every plan time is a wall-clock time in this zone, whatever the viewer's device says. */
-export const PLAN_TIME_ZONE = 'America/New_York'
+const PLAN_TIME_ZONE = 'America/New_York'
 const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/render'
 
 const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;')

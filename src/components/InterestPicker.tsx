@@ -22,7 +22,7 @@ function descendantsOf(id: string): string[] {
 }
 
 /** Toggle an interest: turning one on also turns on what it belongs to; turning one off clears what is under it. */
-export function toggleInterest(value: readonly string[], id: string): string[] {
+function toggleInterest(value: readonly string[], id: string): string[] {
   if (value.includes(id)) {
     const removed = new Set([id, ...descendantsOf(id)])
     return value.filter((item) => !removed.has(item))

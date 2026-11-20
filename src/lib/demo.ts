@@ -111,7 +111,7 @@ export function startDemo(): void {
 let syncChannel: BroadcastChannel | null = null
 
 /** Tell this browser's other tabs that something changed. */
-export function announceChange(): void {
+function announceChange(): void {
   syncChannel?.postMessage('changed')
 }
 

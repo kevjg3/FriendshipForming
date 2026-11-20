@@ -19,7 +19,7 @@ export type Signal =
   | { kind: 'drag'; spaceId: Id; userId: Id; tab: string; momentId: Id; x: number; y: number }
   | { kind: 'drop'; spaceId: Id; userId: Id; tab: string; momentId: Id }
 
-export interface PresenceTransport {
+interface PresenceTransport {
   send: (signal: Signal) => void
   close: () => void
 }
@@ -29,7 +29,7 @@ export type TransportFactory = (spaceId: Id, onSignal: (signal: Signal) => void)
 const LOCAL_CHANNEL = 'moment.presence'
 
 /** Signals between tabs of the same browser. */
-export const localTransport: TransportFactory = (spaceId, onSignal) => {
+const localTransport: TransportFactory = (spaceId, onSignal) => {
   if (typeof BroadcastChannel === 'undefined') return { send: () => undefined, close: () => undefined }
   const channel = new BroadcastChannel(LOCAL_CHANNEL)
   channel.addEventListener('message', (event: MessageEvent<Signal>) => {
