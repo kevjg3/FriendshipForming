@@ -1,10 +1,10 @@
-import { CalendarDays, HandHeart, Lock, MessageCircle, Network, UserMinus, Users } from 'lucide-react'
+import { CalendarDays, HandHeart, Lock, MessageCircle, Network, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { JourneyGuide } from '../../components/JourneyGuide'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button, buttonClass, IconButton } from '../../components/ui/Button'
+import { Button, buttonClass } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Segmented } from '../../components/ui/Segmented'
 import { toast } from '../../components/ui/Toast'
@@ -17,9 +17,9 @@ import { getProfile, planFor, spaceTitle, stopsFor, unreadMessages } from '../..
 import { useDb, useMe } from '../../lib/store'
 import { ChatPanel } from './ChatPanel'
 import { ConnectedMoment } from './ConnectedMoment'
+import { ConnectionSheet } from './ConnectionSheet'
 import { PlanPanel } from './PlanPanel'
 import { SpaceCanvas } from './SpaceCanvas'
-import { EndConnectionSheet } from './EndConnectionSheet'
 import { MembersSheet } from './MembersSheet'
 
 type Tab = 'graph' | 'chat' | 'plan'
@@ -46,7 +46,7 @@ function SpaceView({ space }: { space: Space }) {
   /** Bumped by "Say hi" to put the cursor in the message box. */
   const [composerFocus, setComposerFocus] = useState(0)
   const [managingMembers, setManagingMembers] = useState(false)
-  const [ending, setEnding] = useState(false)
+  const [showingDetails, setShowingDetails] = useState(false)
 
   const setTab = (next: Tab) =>
     setParams(
@@ -72,7 +72,7 @@ function SpaceView({ space }: { space: Space }) {
         action={
           <div className="flex items-center gap-2">
             {space.kind === 'group' && <Button size="sm" variant="secondary" onClick={() => setManagingMembers(true)}>Members</Button>}
-            {space.kind === 'pair' && <IconButton icon={UserMinus} label={`End connection with ${others[0]?.name ?? 'them'}`} onClick={() => setEnding(true)} />}
+            {space.kind === 'pair' && <Button size="sm" variant="secondary" aria-label={`Details for your connection with ${others[0]?.name ?? 'them'}`} onClick={() => setShowingDetails(true)}>Details</Button>}
             {hereNames.length > 0 && (
               <span className="hidden text-sm font-medium text-star-ink sm:inline" aria-live="polite">
                 {hereNames.join(', ')} {hereNames.length === 1 ? 'is' : 'are'} here now
@@ -133,7 +133,7 @@ function SpaceView({ space }: { space: Space }) {
         }}
       />
       {space.kind === 'group' && <MembersSheet space={space} open={managingMembers} onClose={() => setManagingMembers(false)} />}
-      {space.kind === 'pair' && <EndConnectionSheet space={space} open={ending} onClose={() => setEnding(false)} />}
+      {space.kind === 'pair' && <ConnectionSheet space={space} open={showingDetails} onClose={() => setShowingDetails(false)} />}
     </div>
   )
 }
