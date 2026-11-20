@@ -46,7 +46,7 @@ export const LINK_MEANING: Record<LinkKind, string> = {
  * Every line in every constellation. The style carries meaning and never relies on colour alone:
  * dotted = suggested, moving dashes = waiting for a reply, solid = accepted.
  */
-export function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
+function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
   const kind = data?.kind ?? 'tree'
   const style = LINK_STYLE[kind]
   const [path, labelX, labelY] = data?.obstacles

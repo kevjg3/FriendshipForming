@@ -65,7 +65,7 @@ const TITLE_WORD: Record<string, string> = {
 }
 
 /** A starting title that reflects what the space is about, so a plan never opens as "Untitled". */
-export function defaultPlanTitle(space: Space): string {
+function defaultPlanTitle(space: Space): string {
   const root = rootsOf(space.interestIds.slice(0, 1))[0] ?? rootsOf(space.interestIds)[0]
   return (root && TITLE_WORD[root]) || 'Our Plan'
 }

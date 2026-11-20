@@ -295,7 +295,7 @@ export function accountEmail(): string {
   return sessionEmail
 }
 
-export async function loadEverything(): Promise<void> {
+async function loadEverything(): Promise<void> {
   const session = sessionGeneration
   setStatus('loading')
   try {

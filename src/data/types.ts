@@ -3,7 +3,7 @@ import { z } from 'zod'
 /** Zod schemas are the source of truth; data loaded from storage is validated against them. */
 const id = z.string().min(1)
 
-export const profileSchema = z.object({
+const profileSchema = z.object({
   id,
   name: z.string().min(1),
   avatar: z.string(),
@@ -12,7 +12,7 @@ export const profileSchema = z.object({
   interestIds: z.array(id),
 })
 
-export const interestSchema = z.object({
+const interestSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
   name: z.string().min(1).max(40),
   parentId: id.nullable(),
@@ -20,7 +20,7 @@ export const interestSchema = z.object({
   createdBy: id.nullable(),
 })
 
-export const momentSchema = z.object({
+const momentSchema = z.object({
   id,
   ownerId: id,
   photo: z.string().min(1),
@@ -33,7 +33,7 @@ export const momentSchema = z.object({
   createdAt: z.number(),
 })
 
-export const connectionSchema = z.object({
+const connectionSchema = z.object({
   id,
   fromUserId: id,
   toUserId: id,
@@ -47,7 +47,7 @@ export const connectionSchema = z.object({
   respondedAt: z.number().nullable(),
 })
 
-export const spaceSchema = z.object({
+const spaceSchema = z.object({
   id,
   kind: z.enum(['pair', 'group']),
   name: z.string(),
@@ -60,9 +60,9 @@ export const spaceSchema = z.object({
   createdAt: z.number(),
 })
 
-export const spaceNodeSchema = z.object({ spaceId: id, momentId: id, x: z.number(), y: z.number(), addedBy: id })
+const spaceNodeSchema = z.object({ spaceId: id, momentId: id, x: z.number(), y: z.number(), addedBy: id })
 
-export const spaceLinkSchema = z.object({
+const spaceLinkSchema = z.object({
   id,
   spaceId: id,
   a: id,
@@ -71,7 +71,7 @@ export const spaceLinkSchema = z.object({
   reasonIds: z.array(id),
 })
 
-export const messageSchema = z.object({
+const messageSchema = z.object({
   id,
   spaceId: id,
   authorId: id,
@@ -81,9 +81,9 @@ export const messageSchema = z.object({
   createdAt: z.number(),
 })
 
-export const rsvpSchema = z.enum(['going', 'maybe', 'no'])
+const rsvpSchema = z.enum(['going', 'maybe', 'no'])
 
-export const planSchema = z.object({
+const planSchema = z.object({
   id,
   spaceId: id,
   title: z.string(),
@@ -94,7 +94,7 @@ export const planSchema = z.object({
   rsvps: z.record(z.string(), rsvpSchema),
 })
 
-export const planStopSchema = z.object({
+const planStopSchema = z.object({
   id,
   planId: id,
   momentId: id.nullable(),

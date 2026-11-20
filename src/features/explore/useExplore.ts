@@ -8,7 +8,7 @@ export type GraphView = 'interests' | 'moments' | 'people'
 
 const MODES: ExploreMode[] = ['constellation', 'feed', 'stream']
 const VIEWS: GraphView[] = ['interests', 'moments', 'people']
-export const MAX_SELECTED = 2
+const MAX_SELECTED = 2
 
 export interface ExploreState {
   mode: ExploreMode

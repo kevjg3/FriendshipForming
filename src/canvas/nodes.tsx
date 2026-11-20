@@ -17,7 +17,7 @@ interface NodeState extends Record<string, unknown> {
   fresh?: boolean
 }
 
-export interface InterestData extends NodeState {
+interface InterestData extends NodeState {
   interestId: string
   count: number
   /** Shown instead of the count, e.g. for an interest only you have posted in so far. */
@@ -39,16 +39,16 @@ function nameSize(name: string): { base: string; cap: string } {
 
 /** CSS variables read by `.map-text`: never below `min`, never wider than `max` allows. */
 const fit = (min: string, max: string): CSSProperties => ({ '--map-text-min': min, '--map-text-max': max }) as CSSProperties
-export interface MergedData extends NodeState {
+interface MergedData extends NodeState {
   a: string
   b: string
   count: number
 }
-export interface TopicData extends NodeState {
+interface TopicData extends NodeState {
   interestId: string
   count: number
 }
-export interface MomentData extends NodeState {
+interface MomentData extends NodeState {
   photo: string
   /** Read by screen readers; also shown under the node unless `quiet`. */
   title: string
@@ -69,14 +69,14 @@ export interface MomentData extends NodeState {
   /** Spoken name when the visible label is shortened (e.g. only the shared interest on a phone). */
   ariaLabel?: string
 }
-export interface PersonData extends NodeState {
+interface PersonData extends NodeState {
   name: string
   avatar: string
   me?: boolean
   relation?: 'friend' | 'pending' | 'none'
   picked?: boolean
 }
-export interface GroupData extends NodeState {
+interface GroupData extends NodeState {
   name: string
   avatars: string[]
   count: number
@@ -84,7 +84,7 @@ export interface GroupData extends NodeState {
   /** Put the name above the hull (for groups on the top edge), so it points away from the people. */
   labelAbove?: boolean
 }
-export interface MoreData extends NodeState {
+interface MoreData extends NodeState {
   destination: 'feed' | 'people'
   count: number
 }
@@ -139,7 +139,7 @@ function stateClass(data: NodeState): string {
 const BUTTON = 'flex size-full cursor-[inherit] flex-col items-center justify-center rounded-full outline-offset-4'
 
 /** Top-level interest: a labelled circle with its icon and how many moments are nearby. */
-export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
+function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   const style = styleFor(data.interestId)
   const Icon = style.icon
   const name = nameSize(interestName(data.interestId))
@@ -162,7 +162,7 @@ export function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
 }
 
 /** Two interests combined: a Venn pair whose starlit overlap holds the shared moments. */
-export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
+function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
   const left = styleFor(data.a)
   const right = styleFor(data.b)
   const LeftIcon = left.icon
@@ -192,7 +192,7 @@ export function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
 }
 
 /** Subtopic or preference under an interest. */
-export function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
+function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
   const style = styleFor(data.interestId)
   return (
     <div className={`${stateClass(data)} rounded-full`}>
@@ -215,7 +215,7 @@ const LABEL = `${LABEL_BASE} top-full mt-1.5`
 const LABEL_ABOVE = `${LABEL_BASE} node-label-above bottom-full mb-1.5`
 
 /** A moment: a circular photo, ringed in its interest colour, labelled with who and where. */
-export function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
+function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
   const size = width ?? 72
   return (
     <div className={`${stateClass(data)} size-full rounded-full`}>
@@ -254,7 +254,7 @@ const RELATION_RING: Record<NonNullable<PersonData['relation']>, string> = {
 }
 
 /** A person: an avatar, ringed by how you relate to them. */
-export function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
+function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
   const size = width ?? 60
   const ring = data.me ? 'ring-[3px] ring-ink ring-offset-2 ring-offset-canvas' : RELATION_RING[data.relation ?? 'none']
   const relation = data.me ? 'you' : data.relation === 'friend' ? 'connected' : data.relation === 'pending' ? 'request pending' : 'not connected yet'
@@ -286,7 +286,7 @@ export function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
 }
 
 /** A group: a labelled hull holding its members' faces. */
-export function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
+function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
   return (
     <div className={`${stateClass(data)} rounded-[28px]`}>
       <button
@@ -310,12 +310,12 @@ export function GroupNode({ id, data }: NodeProps<Node<GroupData>>) {
 }
 
 /** Dashed outline left behind while a node is being dragged, showing where it came from. */
-export function GhostNode() {
+function GhostNode() {
   return <div className="pointer-events-none size-full rounded-full border-2 border-dashed border-ink/25" aria-hidden />
 }
 
 /** Stand-in for everything that did not fit on screen. */
-export function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
+function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
   const feed = data.destination === 'feed'
   const label = feed ? 'See all matching moments in Feed' : `Show ${data.count} more ${data.count === 1 ? 'person' : 'people'}`
   return (
