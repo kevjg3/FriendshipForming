@@ -46,6 +46,8 @@ I’ve summarized my requests below.
 
 **16. Clearer "end connection" control (11/19).** The control for ending a one-to-one connection was an unlabeled icon in the space header. I asked Claude for design options and chose a visible "Details" button. It opens a sheet with the person's profile and, below a divider, Block and End connection in red. Each of those opens its own confirmation, and only the final confirm button is solid red. Claude implemented the sheet and a solid `destructive` button style, then added tests that check the two-step flow and the way back.
 
+**17. Empty-bio prompt (11/19).** "Add a line about yourself." looked like a real bio. I asked Claude to make it clearly a placeholder. It is now muted italic text with a pencil icon that opens Edit profile. An empty bio on someone else's profile no longer shows anything.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

@@ -226,3 +226,17 @@ test('the old moments library link opens your profile, where those tabs now live
   await expect(page).toHaveURL(/\/profile$/)
   await expect(page.getByRole('heading', { name: 'Maya' })).toBeVisible()
 })
+
+test('an empty bio on your own profile reads as a prompt and opens Edit', async ({ page }) => {
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit profile' })
+  await edit.getByRole('textbox', { name: 'About you' }).fill('')
+  await edit.getByRole('button', { name: 'Save' }).click()
+  await expect(edit).toHaveCount(0)
+
+  const prompt = page.getByRole('button', { name: 'Add a line about yourself' })
+  await expect(prompt).toHaveCSS('font-style', 'italic')
+  await prompt.click()
+  await expect(page.getByRole('dialog', { name: 'Edit profile' })).toBeVisible()
+})
