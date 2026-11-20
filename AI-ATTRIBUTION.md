@@ -44,6 +44,8 @@ I’ve summarized my requests below.
 
 **15. Clearer Explore and Map (11/18).** User testing showed that Explore, especially Map, needed clearer explanations. Testers asked whether signup interests affected the Feed, requested a short introduction, and wanted smoother transitions. I chose a drill-down map with Interests first, a back bar, and a Moments/People switch. I also chose a three-step welcome flow. The app now includes a one-time map tip, a "Yours" tag for personal interests, a feed summary that names ranked interests, a compact getting-started pill on Map, and view fades that follow the reduced-motion setting. Tests cover these changes.
 
+**16. Clearer "end connection" control (11/19).** The control for ending a one-to-one connection was an unlabeled icon in the space header. I asked Claude for design options and chose a visible "Details" button. It opens a sheet with the person's profile and, below a divider, Block and End connection in red. Each of those opens its own confirmation, and only the final confirm button is solid red. Claude implemented the sheet and a solid `destructive` button style, then added tests that check the two-step flow and the way back.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

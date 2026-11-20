@@ -61,7 +61,8 @@ test('you can delete your own message for everyone, but not anyone else’s', as
 
 test('ending a connection closes the space for both, and you can connect again later', async ({ page }) => {
   await page.goto('/space/s-maya-nia?tab=chat')
-  await page.getByRole('button', { name: 'End connection with Nia' }).click()
+  await page.getByRole('button', { name: 'Details for your connection with Nia' }).click()
+  await page.getByRole('dialog', { name: 'Your connection with Nia' }).getByRole('button', { name: 'End connection' }).click()
   const dialog = page.getByRole('dialog', { name: 'End your connection with Nia?' })
   await expect(dialog).toContainText('closes for both of you')
   await dialog.getByRole('button', { name: 'End connection' }).click()
@@ -72,4 +73,22 @@ test('ending a connection closes the space for both, and you can connect again l
   await expect(page.getByText('This space is closed')).toBeVisible()
   await page.goto('/?mode=feed&i=art')
   await expect(page.getByRole('link', { name: 'Connect with Nia' }).first()).toBeVisible()
+})
+
+test('the details sheet keeps ending a connection two steps away, with a way back', async ({ page }) => {
+  await page.goto('/space/s-maya-nia?tab=chat')
+  await page.getByRole('button', { name: 'Details for your connection with Nia' }).click()
+  const details = page.getByRole('dialog', { name: 'Your connection with Nia' })
+  await expect(details.getByRole('link', { name: 'View profile' })).toBeVisible()
+
+  await details.getByRole('button', { name: 'End connection' }).click()
+  const confirm = page.getByRole('dialog', { name: 'End your connection with Nia?' })
+  await confirm.getByRole('button', { name: 'Keep it' }).click()
+  await expect(page.getByRole('dialog', { name: 'Your connection with Nia' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Block Nia' }).click()
+  await page.getByRole('dialog', { name: 'Block Nia?' }).getByRole('button', { name: 'Block person' }).click()
+  await expect(page.getByText('Nia blocked')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/space\/s-maya-nia/)
 })
