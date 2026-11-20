@@ -207,7 +207,13 @@ export default function ProfilePage() {
                 <MapPin size={16} aria-hidden /> {profile.neighborhood}, Philadelphia
               </p>
               {connected ? (
-                <p className="mt-1 max-w-prose">{profile.bio || (own ? 'Add a line about yourself.' : '')}</p>
+                profile.bio ? <p className="mt-1 max-w-prose">{profile.bio}</p>
+                  // An empty bio on your own profile is a prompt, not a bio: muted, italic, and it opens Edit.
+                  : own && (
+                    <button type="button" onClick={() => setEditing(true)} className="mt-1 flex items-center gap-1.5 text-ink-muted italic underline decoration-dotted underline-offset-4 hover:text-ink">
+                      <Pencil size={14} aria-hidden /> Add a line about yourself
+                    </button>
+                  )
               ) : (
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted">
                   <Lock size={14} aria-hidden /> More about {profile.name} opens up once you connect.
