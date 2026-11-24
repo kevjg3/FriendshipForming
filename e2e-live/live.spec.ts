@@ -19,6 +19,7 @@ async function backend(page: Page, signedIn = true) {
   const requests: string[] = []
   const attempts: Array<{ p_id: string; p_ops: Array<{ kind: string; table: string; row?: Row; key?: Row; changes?: Row }> }> = []
   let fail = false
+  let deny = false
   let passwordUpdates = 0
   await page.routeWebSocket('wss://mock.supabase.test/**', () => { /* No real realtime service in these transport tests. */ })
   await page.route('https://mock.supabase.test/**', async (route) => {
@@ -35,6 +36,7 @@ async function backend(page: Page, signedIn = true) {
       const payload = request.postDataJSON()
       attempts.push(payload)
       if (fail) return respond({ message: 'Network unavailable for this test' }, 503)
+      if (deny) return respond({ code: '42501', message: 'new row violates row-level security policy' }, 403)
       for (const op of payload.p_ops) {
         if (op.kind === 'insert') {
           const existing = tables[op.table].some((row) => row.id && row.id === op.row.id)
@@ -65,7 +67,7 @@ async function backend(page: Page, signedIn = true) {
     return respond({})
   })
   if (signedIn) await page.addInitScript((value) => localStorage.setItem('sb-mock-auth-token', JSON.stringify(value)), session)
-  return { tables, requests, attempts, fail: (value: boolean) => { fail = value }, passwordUpdates: () => passwordUpdates }
+  return { tables, requests, attempts, fail: (value: boolean) => { fail = value }, deny: (value: boolean) => { deny = value }, passwordUpdates: () => passwordUpdates }
 }
 
 test('a missing migration explains setup and retry opens the app after the schema is updated', async ({ page }) => {
@@ -98,6 +100,37 @@ test('failed chat remains a draft until the same request is retried successfully
   await expect(page.getByPlaceholder('Write a message')).toHaveValue('')
   expect(api.attempts[1].p_id).toBe(firstId)
   expect(api.tables.messages.filter((message) => message.body === 'Can we meet on Saturday?')).toHaveLength(1)
+})
+
+test('a chat that failed offline is sent by itself once the connection is back', async ({ page }) => {
+  const api = await backend(page)
+  await page.goto('/space/shared?tab=chat')
+  await page.getByPlaceholder('Write a message').fill('Sent from the train')
+  api.fail(true)
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('We’ll try again when you’re back online.')
+  api.fail(false)
+  await page.context().setOffline(true)
+  await page.context().setOffline(false)
+  await expect(page.getByPlaceholder('Write a message')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Retry saving' })).toHaveCount(0)
+  expect(api.attempts[1].p_id).toBe(api.attempts[0].p_id)
+  expect(api.tables.messages.filter((message) => message.body === 'Sent from the train')).toHaveLength(1)
+})
+
+test('a save the server refused is not retried by itself when the connection comes back', async ({ page }) => {
+  const api = await backend(page)
+  await page.goto('/space/shared?tab=chat')
+  await page.getByPlaceholder('Write a message').fill('Not allowed')
+  api.deny(true)
+  await page.getByRole('button', { name: 'Send message', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Retry saving' })).toBeVisible()
+  await expect(page.getByRole('alert')).not.toContainText('back online')
+  await page.context().setOffline(true)
+  await page.context().setOffline(false)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByRole('button', { name: 'Retry saving' })).toBeVisible()
+  expect(api.attempts).toHaveLength(1)
 })
 
 test('discarding a failed chat restores server state and keeps the composer draft', async ({ page }) => {
@@ -137,7 +170,7 @@ test('each space loads its own history and saved old moments survive the discove
   await expect(page.getByText('History message 0', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Load older messages' }).click()
   await expect(page.getByText('History message 0', { exact: true })).toHaveCount(1)
-  await page.goto('/moments?tab=saved')
+  await page.goto('/profile?tab=saved')
   await expect(page.getByRole('button', { name: /Old Bookshop/ }).first()).toBeVisible()
   expect(api.requests.some((path) => path.includes('moments?') && path.includes('in.'))).toBe(true)
 })

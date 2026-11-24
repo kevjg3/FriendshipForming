@@ -19,13 +19,19 @@ interface ErrorLike {
   code?: string
 }
 
+/** The request never reached the server (or it was unreachable), so trying again later can succeed. */
+export function isNetworkError(error: unknown): boolean {
+  const { message = '' } = (typeof error === 'object' && error !== null ? error : {}) as ErrorLike
+  return /fetch|network/i.test(message)
+}
+
 /** Loading needs a setup explanation when the frontend is ahead of the database schema. */
 export function describeLoadError(error: unknown): string {
   const { message = '', code = '' } = (typeof error === 'object' && error !== null ? error : {}) as ErrorLike
   if (['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703'].includes(code) || /could not find.*schema cache|relation .* does not exist/i.test(message)) {
     return 'This app needs a database update before it can open. Ask the project owner to finish setup, then try again.'
   }
-  if (/fetch|network|Failed to fetch|NetworkError/i.test(message)) return "Couldn't load the app. Check your connection and try again."
+  if (isNetworkError(error)) return "Couldn't load the app. Check your connection and try again."
   return message ? `Couldn't load the app: ${message}` : "Couldn't load the app. Please try again."
 }
 
@@ -38,6 +44,6 @@ export function describeError(error: unknown): string {
   if (code === '23505') return 'That already exists.'
   if (code === '23514') return 'Some of that is too long or not allowed.'
   if (code === '40001') return 'Someone changed this while you were editing. Discard this save, then try your edit again.'
-  if (/fetch|network|Failed to fetch|NetworkError/i.test(message)) return "Couldn't reach the server. Check your connection and try again."
+  if (isNetworkError(error)) return "Couldn't reach the server. Check your connection and try again."
   return message ? `Couldn't save that: ${message}` : "Couldn't save that. Please try again."
 }
