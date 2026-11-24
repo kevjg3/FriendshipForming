@@ -25,7 +25,7 @@ export function ConstellationView() {
   const explore = useExplore()
   return (
     <div className="sky absolute inset-0 overflow-hidden">
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence initial={false}>
         <motion.div key={explore.view} className="absolute inset-0" {...FADE}>
           <Level view={explore.view} />
         </motion.div>
