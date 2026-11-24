@@ -19,7 +19,7 @@ export default function ExplorePage() {
     <div className="flex h-full flex-col">
       <ExploreHeader />
       <div className="relative min-h-0 flex-1">
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence initial={false}>
           <motion.div key={mode} className="absolute inset-0" {...FADE}>
             {mode === 'feed' && <FeedView />}
             {mode === 'stream' && <StreamView />}
