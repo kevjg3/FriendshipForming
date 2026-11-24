@@ -80,9 +80,12 @@ interface StopRowProps {
   onMove: (from: number, to: number) => void
 }
 
+const ALWAYS = () => true
+
 function StopRow({ space, stop, index, count, locked, onMove }: StopRowProps) {
   const db = useDb()
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id })
+  // Glide to a new place however the order changed: dragged, Up/Down buttons, or someone else's edit.
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id, animateLayoutChanges: ALWAYS })
   const moment = stop.momentId ? getMoment(db, stop.momentId) : undefined
   const update = (patch: Partial<Pick<PlanStop, 'title' | 'place' | 'time' | 'durationMin'>>) => changePlan(space, { type: 'updateStop', stopId: stop.id, patch })
 
