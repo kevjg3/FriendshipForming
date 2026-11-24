@@ -48,6 +48,8 @@ I’ve summarized my requests below.
 
 **17. Empty-bio prompt (11/19).** "Add a line about yourself." looked like a real bio. I asked Claude to make it clearly a placeholder. It is now muted italic text with a pencil icon that opens Edit profile. An empty bio on someone else's profile no longer shows anything.
 
+**18. Reconnects and transitions before the demo (11/24).** Before presenting, I checked the feedback to make the realtime connection robust to reconnects, and asked Claude whether the app already handled that. It found that rejoining and catching up were in place but that a message sent while offline waited for a manual "Retry saving" tap. I asked for a plan that fixed the gaps and added smooth transitions without overdoing it, then approved it. Claude made saves that failed offline retry by themselves once the connection returns (`src/lib/live/backend.ts`), and added tests for the reconnect backoff and the offline retry. For motion, it added a fade between screens, a sliding tab marker, chat messages that rise in as they arrive, plan stops that glide when reordered, and a slight button press, all following the reduced-motion setting. It also found and fixed a bug where a dragged plan stop stayed in place, and wrote a demo-day checklist in `docs/DELIVERABLES.md`.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

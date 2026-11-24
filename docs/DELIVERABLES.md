@@ -53,6 +53,13 @@ Reference portfolios (analysis below): https://dwightbattle.com/work/fanatics-pa
 >
 > Slides must be visually polished, and presentations must be well-rehearsed.
 
+### Demo-day checklist (live app)
+The talk is Google Slides with screenshots or videos, so a recorded walkthrough is the safest way to show the app. If the live app is shown too:
+- **Outage drill, the day before.** Sign into two accounts on two devices. On one, set DevTools → Network to Offline for about 10 seconds while the other sends a message, then go back online. Check that the "reconnecting" banner clears by itself, the missed message appears, and a message sent while offline goes through without tapping Retry. This writes to the real database, so use test accounts.
+- **Reduce motion off.** macOS → Accessibility → Display → Reduce motion must be off on the presenting laptop, or the app (correctly) turns off its transitions.
+- **Network backup.** Phone hotspot first. If there is no internet at all, play the screen recording. `npm run demo` runs the offline sample-people version locally, but its photos (Unsplash) and display font (Google Fonts) need internet, so it is a last resort.
+- **Warm up.** Open the app on both devices a few minutes early, so the sign-in and first load are done before going on stage.
+
 ### Course: synopsis document (due 12/7)
 > In addition to what you submit for the presentations, we also require you to submit a Google Doc providing a synopsis of the end results of your project. This document accounts for a relatively small amount of your assignment grade, though if you do not submit it, we may lack the information we need to give the other components of your final project the full credit they deserve.
 >
