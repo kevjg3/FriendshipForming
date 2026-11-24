@@ -1,10 +1,12 @@
 import { MessageCircle } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Fragment, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import type { Db, Id, Moment, Space } from '../../data/types'
 import { formatInterests } from '../../lib/interests'
+import { EASE } from '../../lib/motion'
 import { photoUrl } from '../../lib/photo'
 import { getMoment, getProfile } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
@@ -24,7 +26,6 @@ const TIMING = {
   join: 0.4, // the photos slide together and square off into a pair
   words: 0.3, // the headline and buttons fade up (all in by ~1.4s)
 }
-const EASE = [0.2, 0.8, 0.2, 1] as const
 
 interface Pair {
   name: string
@@ -99,7 +100,9 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
   const at = (delay: number, duration: number) => (instant ? { duration: 0 } : { delay, duration, ease: EASE })
   const close = () => setOpen(false)
 
-  return (
+  // Rendered on <body>: the page underneath fades in with a small rise when it opens, and a moving
+  // ancestor would pin this full-screen overlay inside the page instead of the window.
+  return createPortal(
     <AnimatePresence
       onExitComplete={() => {
         // Focus was on a button that no longer exists: hand it to the page, unless "Say hi" already moved it.
@@ -201,6 +204,7 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
           </Fragment>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

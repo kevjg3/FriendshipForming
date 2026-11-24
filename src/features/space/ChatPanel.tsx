@@ -113,6 +113,9 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
     if (focusKey > 0) input.current?.focus()
   }, [focusKey])
   const messages = useMemo(() => spaceMessages(db, space.id), [db, space.id])
+  // Messages newer than anything on screen when the chat opened rise in; history and older pages stay still.
+  const [shownSince] = useState(() => messages.at(-1)?.createdAt ?? 0)
+  const arriving = (message: Message) => (message.createdAt > shownSince ? 'msg-in' : '')
   const hasSpoken = messages.some((message) => !message.system && message.authorId === me.id)
   const othersMoments = spaceMoments(db, space.id).filter((moment) => moment.ownerId !== me.id)
   const typingNames = presence.typing.map((id) => getProfile(db, id)?.name).filter(Boolean)
@@ -187,7 +190,7 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
         {messages.map((message) => {
           if (message.system) {
             return (
-              <p key={message.id} className="mx-auto w-fit max-w-full rounded-full bg-star-soft px-3 py-1 text-center text-sm font-medium text-star-ink">
+              <p key={message.id} className={`mx-auto w-fit max-w-full rounded-full bg-star-soft px-3 py-1 text-center text-sm font-medium text-star-ink ${arriving(message)}`}>
                 {message.body}
               </p>
             )
@@ -196,7 +199,7 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
           const author = getProfile(db, message.authorId)
           const moment = message.momentId ? getMoment(db, message.momentId) : undefined
           return (
-            <div key={message.id} className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
+            <div key={message.id} className={`flex items-end gap-2 ${mine ? 'flex-row-reverse origin-bottom-right' : 'origin-bottom-left'} ${arriving(message)}`}>
               {!mine && author && <Avatar profile={author} size={32} />}
               <div className={`flex min-w-0 max-w-[80%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
                 {!mine && space.kind === 'group' && <span className="mb-0.5 text-[13px] font-semibold text-ink-muted">{author?.name}</span>}
@@ -214,7 +217,12 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
             </div>
           )
         })}
-        {typingNames.length > 0 && <p className="text-sm text-ink-muted">{typingNames.join(' and ')} {typingNames.length === 1 ? 'is' : 'are'} typing…</p>}
+        {typingNames.length > 0 && (
+          <p className="msg-in text-sm text-ink-muted">
+            {typingNames.join(' and ')} {typingNames.length === 1 ? 'is' : 'are'} typing
+            <span className="typing-dots" aria-hidden><span /><span /><span /></span>
+          </p>
+        )}
       </div>
 
       {unread && (

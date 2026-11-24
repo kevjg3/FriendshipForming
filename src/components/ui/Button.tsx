@@ -28,7 +28,7 @@ interface StyleOptions {
 /** Shared by <Button> and by links that should look like buttons. */
 export function buttonClass({ variant = 'primary', size = 'md', full = false }: StyleOptions = {}): string {
   return [
-    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition select-none',
+    'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition select-none motion-safe:active:scale-[0.97] disabled:active:scale-100',
     'disabled:cursor-not-allowed disabled:opacity-45',
     VARIANT[variant],
     SIZE[size],
@@ -64,7 +64,7 @@ export function IconButton({ icon: Icon, label, active = false, tone = 'surface'
       type={type}
       aria-label={label}
       title={label}
-      className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full transition disabled:opacity-45 ${toneClass} ${active ? 'text-lavender-ink' : 'text-ink'} ${className}`}
+      className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full transition motion-safe:active:scale-[0.94] disabled:opacity-45 disabled:active:scale-100 ${toneClass} ${active ? 'text-lavender-ink' : 'text-ink'} ${className}`}
       {...rest}
     >
       <Icon size={20} strokeWidth={1.9} fill={active ? 'currentColor' : 'none'} aria-hidden />

@@ -8,7 +8,7 @@ import { InterestBrowser } from './InterestBrowser'
 import { FeedView } from './FeedView'
 import { StreamView } from './StreamView'
 import { useExplore } from './useExplore'
-import { FADE } from './viewFade'
+import { FADE } from '../../lib/motion'
 
 /** Explore: three ways into the same moments. Feed is the starting view. */
 export default function ExplorePage() {

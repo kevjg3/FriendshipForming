@@ -4,7 +4,7 @@ import type { Action } from '../actions'
 import { setPresenceTransport } from '../presence'
 import { EMPTY_DB, getDb, getStatus, getUserId, installBackend, newId, receive, setConnectionState, setStatus, setSyncProblem, setUserId, waitForSaves, type Backend } from '../store'
 import { toast } from '../../components/ui/Toast'
-import { describeError, describeLoadError, supabase } from './client'
+import { describeError, describeLoadError, isNetworkError, supabase } from './client'
 import { conflictNotice, isOutOfDate, SaveConflict } from './conflicts'
 import { removeAllMyPhotos } from './photos'
 import { subscribeLive } from './subscription'
@@ -163,11 +163,26 @@ async function write(prev: Db, next: Db, action: Action, requestId: string): Pro
 let pendingWrites = 0
 /** Bumped by every local change, so a reload that started before it cannot overwrite it. */
 let writeGeneration = 0
+/** A save that failed for lack of a connection, retried by itself once the connection is back. */
+let retryWhenOnline: (() => void) | null = null
+
+function retrySaves(): void {
+  retryWhenOnline = null
+  setSyncProblem(null)
+  queue.retry()
+}
+
+/** Every save carries the same request id on a retry, so trying again can never save twice. */
+function retryPendingSaves(): void {
+  retryWhenOnline?.()
+}
+
 const queue = new WriteQueue((error) => {
-  setSyncProblem(`${describeError(error)} This save could not be confirmed.`, () => {
-    setSyncProblem(null)
-    queue.retry()
-  }, () => {
+  const offline = isNetworkError(error)
+  retryWhenOnline = offline ? retrySaves : null
+  const next = offline ? ' We’ll try again when you’re back online.' : ''
+  setSyncProblem(`${describeError(error)} This save could not be confirmed.${next}`, retrySaves, () => {
+    retryWhenOnline = null
     setSyncProblem(null)
     setStatus('loading')
     queue.discard()
@@ -275,7 +290,7 @@ function startRealtime(): void {
     })
     return channel
   }, (state) => {
-    if (state === 'SUBSCRIBED') { setConnectionState('connected'); scheduleReload() }
+    if (state === 'SUBSCRIBED') { setConnectionState('connected'); retryPendingSaves(); scheduleReload() }
     else setConnectionState('reconnecting')
   })
 }
@@ -314,6 +329,7 @@ async function applySession(session: Session | null): Promise<void> {
   sessionEmail = session?.user.email ?? ''
   if (!id) {
     sessionGeneration += 1
+    retryWhenOnline = null
     queue.discard()
     setSyncProblem(null)
     rowCache = null; messageWindows.clear(); olderMessages.clear()
@@ -326,6 +342,7 @@ async function applySession(session: Session | null): Promise<void> {
   }
   if (id === sessionUserId) return
   sessionGeneration += 1
+  retryWhenOnline = null
   queue.discard()
   setSyncProblem(null)
   rowCache = null; messageWindows.clear(); olderMessages.clear()
@@ -345,6 +362,7 @@ export function startLive(): void {
       if (event === 'PASSWORD_RECOVERY' && session) {
         if (sessionUserId !== session.user.id) {
           sessionGeneration += 1
+          retryWhenOnline = null
           queue.discard()
           setSyncProblem(null)
           rowCache = null; messageWindows.clear(); olderMessages.clear()
@@ -362,11 +380,14 @@ export function startLive(): void {
   window.addEventListener('online', () => {
     // A brief network interruption can leave the same socket joined, with no new join event.
     if (subscription?.channel?.state === 'joined' && supabase().realtime.isConnected()) setConnectionState('connected')
+    retryPendingSaves()
     scheduleReload(0)
   })
   window.addEventListener('offline', () => setConnectionState('reconnecting'))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') scheduleReload(0)
+    if (document.visibilityState !== 'visible') return
+    retryPendingSaves()
+    scheduleReload(0)
   })
   window.setInterval(() => {
     if (document.visibilityState === 'visible') scheduleReload()

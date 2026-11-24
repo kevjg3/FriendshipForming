@@ -337,8 +337,62 @@ textarea {
   }
 }
 
+/* "backwards", not "both": a finished animation that kept its end state would override the inline
+   transform that dragging sets, so dragged plan stops and lifted map nodes would stay put. */
 .pop-in {
-  animation: pop-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation: pop-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+
+/* A loading indicator that waits a moment, so a screen that loads quickly never flashes one. */
+.fallback-in {
+  animation: fade-in 200ms ease-out 250ms backwards;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+/* A message that arrives while the chat is open rises in from its own side. */
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .msg-in {
+    animation: msg-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+}
+
+/* "is typing": three dots that breathe in turn. Under reduced motion they stay still. */
+.typing-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.typing-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .typing-dots > span {
+    animation: typing-dot 1.2s ease-in-out infinite;
+  }
+  .typing-dots > span:nth-child(2) { animation-delay: 0.15s; }
+  .typing-dots > span:nth-child(3) { animation-delay: 0.3s; }
+}
+
+@keyframes typing-dot {
+  0%, 60%, 100% { opacity: 0.25; }
+  30% { opacity: 1; }
 }
 
 /* Two interests just combined: the overlap flares once in starlight, then settles. */

@@ -1,9 +1,11 @@
 import { Compass, MessageCircle, Plus, Users, type LucideIcon } from 'lucide-react'
+import { motion } from 'motion/react'
 import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { MomentSheet } from '../components/MomentSheet'
 import { Avatar } from '../components/ui/Avatar'
 import { Toaster } from '../components/ui/Toast'
+import { EASE, FADE } from '../lib/motion'
 import { inboxCount, unreadTotal } from '../lib/selectors'
 import { getMode, useDb, useMe } from '../lib/store'
 import { DemoMenu } from './DemoMenu'
@@ -29,8 +31,12 @@ const RIGHT: NavItem[] = [{ to: '/chats', label: 'Chats', icon: MessageCircle }]
 /** Focused flows hide the phone tab bar so the task (and the keyboard) gets the whole screen. */
 const FOCUSED_ROUTE = /^\/(space|connect|post)(\/|$)/
 
-/* The current tab is marked by a bar along its top edge as well as by colour. */
-const ACTIVE_TAB = 'text-ink before:absolute before:top-0 before:h-[3px] before:w-8 before:rounded-b-full before:bg-ink'
+/* The current tab is marked by a bar along its top edge as well as by colour. The bar slides between tabs. */
+const ACTIVE_TAB = 'text-ink'
+
+function ActiveBar() {
+  return <motion.span layoutId="tab-active-bar" aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-ink" transition={{ duration: 0.22, ease: EASE }} />
+}
 
 interface BadgeInfo {
   count: number
@@ -90,11 +96,16 @@ export default function AppShell() {
         `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? ACTIVE_TAB : 'text-ink-muted'}`
       }
     >
-      <span className="relative">
-        <item.icon size={22} strokeWidth={1.9} aria-hidden />
-        {badges[item.to] && <Badge {...badges[item.to]} />}
-      </span>
-      {item.label}
+      {({ isActive }) => (
+        <>
+          {isActive && <ActiveBar />}
+          <span className="relative">
+            <item.icon size={22} strokeWidth={1.9} aria-hidden />
+            {badges[item.to] && <Badge {...badges[item.to]} />}
+          </span>
+          {item.label}
+        </>
+      )}
     </NavLink>
   )
 
@@ -146,11 +157,14 @@ export default function AppShell() {
         <Suspense
           fallback={
             <div className="flex h-full items-center justify-center" role="status" aria-label="Loading">
-              <span className="size-8 animate-pulse rounded-full bg-star" />
+              <span className="fallback-in size-8 animate-pulse rounded-full bg-star" />
             </div>
           }
         >
-          <Outlet />
+          {/* Each screen fades in with a small rise. No exit, so moving on never waits for the old screen. */}
+          <motion.div key={pathname} className="h-full" initial={FADE.initial} animate={FADE.animate}>
+            <Outlet />
+          </motion.div>
         </Suspense>
       </main>
 
@@ -170,8 +184,13 @@ export default function AppShell() {
                 `relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${isActive ? ACTIVE_TAB : 'text-ink-muted'}`
               }
             >
-              <Avatar profile={me} size={24} />
-              Profile
+              {({ isActive }) => (
+                <>
+                  {isActive && <ActiveBar />}
+                  <Avatar profile={me} size={24} />
+                  Profile
+                </>
+              )}
             </NavLink>
           </div>
         </nav>

@@ -4,7 +4,7 @@ import { MapBreadcrumb } from './MapBreadcrumb'
 import { MomentsCanvas } from './MomentsCanvas'
 import { PeopleCanvas } from './PeopleCanvas'
 import { useExplore, type GraphView } from './useExplore'
-import { FADE } from './viewFade'
+import { FADE } from '../../lib/motion'
 
 /* The level comes in as a prop, so a level fading out keeps showing itself rather than the next one. */
 function Level({ view }: { view: GraphView }) {
