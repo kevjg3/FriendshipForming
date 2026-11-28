@@ -47,7 +47,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-full font-semibold transition ${itemSize} ${full ? 'flex-1' : ''} ${selected ? 'bg-ink text-canvas' : 'text-ink-muted hover:text-ink'}`}
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap transition ${itemSize} ${full ? 'flex-1' : ''} ${selected ? 'bg-ink text-canvas' : 'text-ink-muted hover:text-ink'}`}
           >
             {Icon && <Icon size={16} strokeWidth={2} aria-hidden />}
             {option.label}

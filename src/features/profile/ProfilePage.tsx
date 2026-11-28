@@ -165,8 +165,8 @@ export default function ProfilePage() {
     { value: 'moments', label: 'Moments', icon: Images, badge: posted.length },
     ...(own ? [{ value: 'saved' as const, label: 'Saved', icon: Bookmark, badge: saved.length }] : []),
     { value: 'interests', label: 'Interests', icon: Shapes },
-    { value: 'friends', label: own ? 'Friends' : 'Visible connections', icon: Users, badge: connected ? friends.length : undefined },
-    { value: 'groups', label: own ? 'Groups' : 'Visible groups', icon: UsersRound, badge: connected ? groups.length : undefined },
+    { value: 'friends', label: own ? 'Friends' : 'Connections', icon: Users, badge: connected ? friends.length : undefined },
+    { value: 'groups', label: 'Groups', icon: UsersRound, badge: connected ? groups.length : undefined },
   ]
   const tab: Tab = requested && tabs.some((item) => item.value === requested) ? requested : 'moments'
   const mine = momentsBy(db, me.id)

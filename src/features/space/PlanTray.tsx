@@ -57,13 +57,13 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
           {stops.map((stop) => {
             const moment = stop.momentId ? getMoment(db, stop.momentId) : undefined
             return (
-              <li key={stop.id} className="pop-in flex shrink-0 items-center gap-2 rounded-full border border-line bg-canvas py-1 pr-3 pl-1">
+              <li key={stop.id} className="pop-in flex min-w-28 shrink items-center gap-2 rounded-full border border-line bg-canvas py-1 pr-3 pl-1">
                 {moment ? (
                   <img src={photoUrl(moment.photo, 72, 72)} alt="" className="size-9 rounded-full object-cover" />
                 ) : (
-                  <span className="flex size-9 items-center justify-center rounded-full bg-lavender-soft text-[13px] font-bold text-lavender-ink">+</span>
+                  <span className="flex size-9 items-center justify-center rounded-full bg-lavender-soft text-[13px] font-semibold text-lavender-ink">+</span>
                 )}
-                <span className="leading-tight">
+                <span className="min-w-0 leading-tight">
                   <span className="block max-w-36 truncate text-sm font-semibold">{stop.title}</span>
                   <span className="block text-[13px] text-ink-muted tabular-nums">{formatTime(stop.time)}</span>
                 </span>

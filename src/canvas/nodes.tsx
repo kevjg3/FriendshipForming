@@ -147,12 +147,15 @@ function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   return (
     <div className={`${stateClass(data)} node-fit size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
       <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${countLabel}${data.mine ? ', one of your interests' : ''}`} aria-pressed={Boolean(data.active)}>
-        <Icon size={22} className={style.text} aria-hidden />
+        {/* The icon is pinned near the top so the name and count centre together; the count then sits where
+            the circle is wide enough for 15cqw ("16 moments" inside the ring, and at least 14px on a laptop). */}
+        <Icon size={16} className={`absolute top-[10%] left-1/2 -translate-x-1/2 ${style.text}`} aria-hidden />
         <span className="map-text line-clamp-2 max-w-full px-1 font-display leading-tight break-words" style={fit(name.base, name.cap)}>{interestName(data.interestId)}</span>{' '}
-        <span className="map-text whitespace-nowrap text-ink-muted" style={fit('13px', '17cqw')}>{countLabel}</span>
+        <span className="map-text whitespace-nowrap text-ink-muted" style={fit('10px', '15cqw')}>{countLabel}</span>
       </button>
-      {data.mine && (
-        <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-sm leading-tight font-bold text-canvas" aria-hidden>
+      {/* Hidden on the open interest: its topic pills ring the top of the circle, and its sheet names it. */}
+      {data.mine && !data.active && (
+        <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-sm leading-tight font-semibold text-canvas" aria-hidden>
           Yours
         </span>
       )}
@@ -229,7 +232,7 @@ function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
       </button>
       {data.tag && (
-        <span className="map-steady pointer-events-none absolute -top-1 -right-1 origin-bottom-left rounded-full bg-ink px-1.5 py-0.5 text-sm font-bold text-canvas">{data.tag}</span>
+        <span className="map-steady pointer-events-none absolute -top-1 -right-1 origin-bottom-left rounded-full bg-ink px-1.5 py-0.5 text-sm font-semibold text-canvas">{data.tag}</span>
       )}
       {data.inPlan && (
         <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-star text-sky" title="In the plan">

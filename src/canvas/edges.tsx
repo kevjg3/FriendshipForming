@@ -83,7 +83,7 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
                 onClick={data.onLabelClick}
                 title={data.labelHint}
                 aria-label={data.labelHint}
-                className="map-steady min-h-7 rounded-full border border-line bg-surface px-2.5 text-sm font-bold text-ink tabular-nums shadow-soft hover:border-lavender hover:bg-lavender-soft"
+                className="map-steady min-h-7 rounded-full border border-line bg-surface px-2.5 text-sm font-semibold text-ink tabular-nums shadow-soft hover:border-lavender hover:bg-lavender-soft"
               >
                 {label}
               </button>

@@ -47,7 +47,7 @@ interface BadgeInfo {
 function Badge({ count, noun }: BadgeInfo) {
   if (count === 0) return null
   return (
-    <span className="absolute -top-1 -right-2 flex min-w-5 items-center justify-center rounded-full bg-lavender-ink px-1 text-[12px] font-bold text-surface">
+    <span className="absolute -top-1 -right-2 flex min-w-5 items-center justify-center rounded-full bg-lavender-ink px-1 text-[12px] font-semibold text-surface">
       <span aria-hidden>{count}</span>
       <span className="sr-only">{count} {count === 1 ? noun[0] : noun[1]}</span>
     </span>
@@ -76,7 +76,7 @@ export default function AppShell() {
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] font-semibold transition ${isActive ? 'bg-canvas text-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
+        `flex w-20 flex-col items-center gap-1 rounded-2xl py-2.5 text-[13px] font-semibold transition ${isActive ? 'bg-canvas text-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
       }
     >
       <span className="relative">
@@ -126,7 +126,7 @@ export default function AppShell() {
         {RIGHT.map(railItem)}
         <Link
           to="/post"
-          className="mt-2 flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
+          className="mt-2 flex w-20 flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold text-ink hover:bg-canvas"
         >
           <span className="flex size-11 items-center justify-center rounded-full bg-star text-sky">
             <Plus size={22} strokeWidth={2.2} aria-hidden />
@@ -137,7 +137,7 @@ export default function AppShell() {
         <NavLink
           to="/profile"
           className={({ isActive }) =>
-            `flex w-[76px] flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold ${isActive ? 'bg-canvas text-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
+            `flex w-20 flex-col items-center gap-1 rounded-2xl py-2 text-[13px] font-semibold ${isActive ? 'bg-canvas text-ink' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`
           }
         >
           <Avatar profile={me} size={32} />
@@ -146,7 +146,7 @@ export default function AppShell() {
         <button
           type="button"
           onClick={demoMenu.open}
-          className="mt-1 w-[76px] rounded-2xl py-2 text-[12px] leading-tight font-semibold text-ink-muted hover:bg-canvas hover:text-ink"
+          className="mt-1 w-20 rounded-2xl py-2 text-[12px] leading-tight font-semibold text-ink-muted hover:bg-canvas hover:text-ink"
         >
           {getMode() === 'live' ? 'Account' : 'Viewing as'}
           <span className="block truncate text-[13px] text-ink">{me.name}</span>
