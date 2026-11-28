@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { useEffect, useReducer, useState } from 'react'
 import { Link } from 'react-router'
 import { journey, JOURNEY_STEPS, type Journey, type JourneyStep } from '../lib/journey'
@@ -78,14 +78,14 @@ export function JourneyGuide({ pickedInterest = false, onPickInterest, only, spa
     writeFlag(dismissedKey(me.id))
     refresh()
   }
-  const actionClass = 'inline-flex items-center gap-0.5 font-semibold text-lavender-ink underline-offset-2 hover:underline'
+  const actionClass = 'inline-flex items-center font-semibold text-lavender-ink underline-offset-2 hover:underline'
   const actionEl = copy.action?.to ? (
     <Link to={copy.action.to} className={actionClass}>
-      {copy.action.label} <ArrowRight size={14} aria-hidden />
+      {copy.action.label}
     </Link>
   ) : copy.action?.onClick ? (
     <button type="button" onClick={copy.action.onClick} className={actionClass}>
-      {copy.action.label} <ArrowRight size={14} aria-hidden />
+      {copy.action.label}
     </button>
   ) : null
 

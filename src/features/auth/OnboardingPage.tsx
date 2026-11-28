@@ -103,7 +103,7 @@ export default function OnboardingPage() {
           </label>
           <label className="block">
             <span className="font-semibold">Neighborhood</span>
-            <select value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT} min-h-[46px]`}>
+            <select value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT} min-h-12`}>
               <option value="" disabled>
                 Choose…
               </option>

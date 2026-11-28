@@ -385,7 +385,7 @@ export function InterestsCanvas() {
                       className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-2 bg-surface px-3 text-sm font-semibold hover:bg-canvas ${styleFor(root).border} ${styleFor(root).text}`}
                     >
                       {interestName(root)}
-                      <span className="rounded-full bg-canvas px-1.5 text-[12px] text-ink tabular-nums">{count([focusId, root])}</span>
+                      <span className="rounded-full bg-canvas px-1.5 text-xs text-ink tabular-nums">{count([focusId, root])}</span>
                     </button>
                   ))}
                 </div>

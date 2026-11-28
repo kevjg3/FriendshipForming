@@ -114,7 +114,7 @@ export function MomentSheet() {
                   <button type="button" className="block w-full text-left" onClick={() => sheet.open(other.id)}>
                     <Photo photo={other.photo} alt="" width={140} ratio={1} className="rounded-xl" />
                     <span className="mt-1 block truncate text-sm font-medium">{getProfile(db, other.ownerId)?.name}</span>
-                    <span className="block truncate text-[13px] text-ink-muted">{other.place}</span>
+                    <span className="block truncate text-sm text-ink-muted">{other.place}</span>
                   </button>
                 </li>
               ))}

@@ -47,7 +47,7 @@ export function AddMomentSheet({ open, onClose, title, hint, moments, onPick }: 
                 >
                   <Photo photo={moment.photo} alt="" width={180} ratio={1} className="rounded-xl" />
                   <span className="mt-1.5 block truncate text-sm font-semibold">{moment.place}</span>
-                  <span className="block truncate text-[13px] text-ink-muted">{moment.ownerId === me.id ? 'Your moment' : `Saved from ${owner?.name ?? 'someone'}`}</span>
+                  <span className="block truncate text-sm text-ink-muted">{moment.ownerId === me.id ? 'Your moment' : `Saved from ${owner?.name ?? 'someone'}`}</span>
                 </button>
               </li>
             )

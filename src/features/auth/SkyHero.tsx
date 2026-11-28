@@ -37,7 +37,7 @@ const SPECKS = Array.from({ length: 46 }, (_, index) => ({
 }))
 
 const STAR_SIZE: Record<Layout, string> = {
-  band: 'size-16 [&>svg]:size-4 text-[13px]',
+  band: 'size-16 [&>svg]:size-4 text-xs',
   panel: 'size-[clamp(5rem,9vw,7.5rem)] [&>svg]:size-[clamp(1.1rem,1.6vw,1.5rem)] text-[clamp(1rem,1.5vw,1.35rem)]',
 }
 

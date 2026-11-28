@@ -239,7 +239,7 @@ export default function PostPage() {
               </label>
               <label className="block">
                 <span className="font-semibold">Neighborhood</span>
-                <select id="post-neighborhood" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT} min-h-[46px] ${border('neighborhood')}`}>
+                <select id="post-neighborhood" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT} min-h-12 ${border('neighborhood')}`}>
                   {NEIGHBORHOODS.map((name) => (
                     <option key={name}>{name}</option>
                   ))}
@@ -261,7 +261,7 @@ export default function PostPage() {
                 }}
                 aria-invalid={Boolean(errors.date)}
                 aria-describedby={errors.date ? 'post-date-error' : undefined}
-                className={`${INPUT} min-h-[46px] ${border('date')}`}
+                className={`${INPUT} min-h-12 ${border('date')}`}
               />
               {errorText('date')}
             </label>

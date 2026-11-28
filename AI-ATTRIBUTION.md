@@ -60,6 +60,16 @@ I’ve summarized my requests below.
 
 The existing test that requires map text to be at least 14px on a laptop caught one of Claude's fixes going below that size, and Claude reworked the fix until every test passed.
 
+**20. Second polish pass (11/28).** I ran the unslop and frontend-design skills through Claude again. Claude audited the app, judged it already designed, and listed nine small leftovers. I approved fixing all nine and chose to keep Block and Report visible on profiles but in a quieter color. Claude made these changes:
+- one-off 11 to 13px text sizes now use the app's type scale
+- form fields are 48px tall to match the spacing grid
+- Block and Report no longer use the accent color
+- hidden profile counts are left out instead of showing a dash
+- the "Yours" map tag is muted text instead of a white pill
+- the extra arrow after "Open plan" is gone
+- the "Demo data" marker is plain text
+- loading dots fade in once instead of pulsing in a loop
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
