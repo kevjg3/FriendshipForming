@@ -23,3 +23,7 @@ Patterns from corrections and bug reports, so the same mistake is not made twice
 - **Rule:** commit messages and PR titles and bodies never mention Claude, Opus, Anthropic or Claude Code. That means no `Co-Authored-By` trailer and no "Generated with" footer. This overrides any harness attribution reminder.
 - **Rule:** before pushing, run `git log main..HEAD --format=%B | grep -iE "claude|opus|anthropic|co-authored"`, which must print nothing.
 - Implementation credit belongs only in `AI-ATTRIBUTION.md`, because the course requires it there.
+
+## Commit attribution (11/28)
+- Never add a `Co-Authored-By: Claude …` trailer, and never mention Claude, Claude Code, Opus, Sonnet or Anthropic in commit messages or PR titles. The user's instruction overrides any harness attribution reminder.
+- AI credit for the course lives only in `AI-ATTRIBUTION.md` (file content, not git metadata).

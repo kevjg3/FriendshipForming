@@ -47,13 +47,13 @@ function DeleteOwnMessage({ message }: { message: Message }) {
   const preview = message.body ? `“${message.body.slice(0, 40)}${message.body.length > 40 ? '…' : ''}”` : 'your shared moment'
   if (!confirming) {
     return (
-      <button type="button" className="rounded px-1 text-[13px] font-semibold hover:text-danger focus-visible:text-danger" aria-label={`Delete your message ${preview}`} onClick={() => setConfirming(true)}>
+      <button type="button" className="rounded px-1 text-xs font-semibold hover:text-danger focus-visible:text-danger" aria-label={`Delete your message ${preview}`} onClick={() => setConfirming(true)}>
         Delete
       </button>
     )
   }
   return (
-    <span role="group" aria-label="Delete this message for everyone?" className="flex items-center gap-1 text-[13px]">
+    <span role="group" aria-label="Delete this message for everyone?" className="flex items-center gap-1 text-xs">
       <span className="text-ink">Delete for everyone?</span>
       <button type="button" className="rounded px-1 font-semibold text-danger" onClick={() => void actConfirmed({ type: 'deleteMessage', messageId: message.id, userId: me.id }, "Couldn't delete that message.")}>
         Delete
@@ -73,7 +73,7 @@ function MomentAttachment({ moment, space, mine }: { moment: Moment; space: Spac
       <button type="button" className="block w-full text-left" onClick={() => sheet.open(moment.id)}>
         <Photo photo={moment.photo} alt={moment.caption} width={224} ratio={16 / 10} />
         <span className="block truncate px-3 pt-2 text-sm font-semibold">{moment.place}</span>
-        <span className="block truncate px-3 text-[13px] text-ink-muted">{moment.neighborhood}</span>
+        <span className="block truncate px-3 text-sm text-ink-muted">{moment.neighborhood}</span>
       </button>
       <div className="p-2">
         <Button variant="ghost" size="sm" icon={CalendarPlus} disabled={planned} onClick={() => addMomentToPlan(space, moment)}>
@@ -202,14 +202,14 @@ export function ChatPanel({ space, presence, focusKey = 0 }: ChatPanelProps) {
             <div key={message.id} className={`flex items-end gap-2 ${mine ? 'flex-row-reverse origin-bottom-right' : 'origin-bottom-left'} ${arriving(message)}`}>
               {!mine && author && <Avatar profile={author} size={32} />}
               <div className={`flex min-w-0 max-w-[80%] flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                {!mine && space.kind === 'group' && <span className="mb-0.5 text-[13px] font-semibold text-ink-muted">{author?.name}</span>}
+                {!mine && space.kind === 'group' && <span className="mb-0.5 text-xs font-semibold text-ink-muted">{author?.name}</span>}
                 {message.body && (
                   <p className={`max-w-full rounded-2xl px-3.5 py-2 [overflow-wrap:anywhere] whitespace-pre-wrap ${mine ? 'rounded-br-md bg-lavender-soft' : 'rounded-bl-md border border-line bg-surface'}`}>
                     {message.body}
                   </p>
                 )}
                 {moment && <MomentAttachment moment={moment} space={space} mine={mine} />}
-                <span className="mt-0.5 flex items-center gap-2 text-[12px] text-ink-muted">
+                <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-muted">
                   <time dateTime={new Date(message.createdAt).toISOString()}>{clockTime(message.createdAt)}</time>
                   {mine && <DeleteOwnMessage message={message} />}
                 </span>

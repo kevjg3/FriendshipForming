@@ -26,7 +26,7 @@ export function SpaceRow({ space }: { space: Space }) {
         <span className="flex items-center gap-2">
           <span className="truncate font-semibold">{spaceTitle(db, space, me.id)}</span>
           {unread > 0 && <span className="shrink-0 rounded-full bg-lavender-soft px-2 text-sm font-semibold text-lavender-ink">{unread} unread</span>}
-          {space.kind === 'group' && <span className="shrink-0 rounded-full bg-canvas px-2 text-[13px] font-semibold text-ink-muted">{space.memberIds.length} people</span>}
+          {space.kind === 'group' && <span className="shrink-0 rounded-full bg-canvas px-2 text-xs font-semibold text-ink-muted">{space.memberIds.length} people</span>}
         </span>
         <span className="block truncate text-sm text-lavender-ink">{formatInterests(space.interestIds, 2)}</span>
         {last && (
@@ -37,7 +37,7 @@ export function SpaceRow({ space }: { space: Space }) {
         )}
       </span>
       {planLabel && (
-        <span className={`hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold sm:flex ${planLabel === 'Plan set' ? 'bg-star-soft text-star-ink' : 'bg-lavender-soft text-lavender-ink'}`}>
+        <span className={`hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold sm:flex ${planLabel === 'Plan set' ? 'bg-star-soft text-star-ink' : 'bg-lavender-soft text-lavender-ink'}`}>
           <CalendarCheck size={14} aria-hidden /> {planLabel}
         </span>
       )}

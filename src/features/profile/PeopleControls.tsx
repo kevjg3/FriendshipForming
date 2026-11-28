@@ -7,6 +7,9 @@ import type { Profile } from '../../data/types'
 import { actConfirmed } from '../../lib/act'
 import { newId, useDb, useMe } from '../../lib/store'
 
+// Safety actions stay one tap away but in muted ink: the accent belongs to Connect.
+const QUIET = 'text-ink-muted! hover:bg-canvas! hover:text-ink!'
+
 /** What blocking or unblocking does, said the same way wherever it is offered. */
 export const blockExplainer = (blocked: boolean): string => blocked
   ? 'Their posts can appear in your discovery again. Unblocking does not restore old requests.'
@@ -32,8 +35,8 @@ export function PeopleControls({ person }: { person: Profile }) {
   }
   return <>
     <div className="mt-4 flex flex-wrap gap-2">
-      <Button variant="ghost" size="sm" icon={ShieldBan} onClick={() => setOpen('block')}>{blocked ? 'Unblock' : 'Block'} {person.name}</Button>
-      <Button variant="ghost" size="sm" icon={Flag} onClick={() => setOpen('report')}>Report</Button>
+      <Button variant="ghost" size="sm" icon={ShieldBan} className={QUIET} onClick={() => setOpen('block')}>{blocked ? 'Unblock' : 'Block'} {person.name}</Button>
+      <Button variant="ghost" size="sm" icon={Flag} className={QUIET} onClick={() => setOpen('report')}>Report</Button>
     </div>
     <Sheet open={open !== null} onClose={() => { if (!busy) setOpen(null) }} title={open === 'report' ? `Report ${person.name}` : `${blocked ? 'Unblock' : 'Block'} ${person.name}?`} desktop="center"
       footer={<Button full variant={open === 'block' && !blocked ? 'danger' : 'primary'} disabled={busy || open === 'report' && !reason.trim()} onClick={() => void submit()}>{busy ? 'Saving…' : open === 'report' ? 'Submit report' : blocked ? 'Unblock person' : 'Block person'}</Button>}>

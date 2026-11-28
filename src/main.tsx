@@ -23,7 +23,7 @@ const StylesPage = lazy(() => import('./routes/styles/StylesPage'))
 function Loading() {
   return (
     <div className="flex h-full min-h-40 items-center justify-center" role="status" aria-label="Loading">
-      <span className="size-8 animate-pulse rounded-full bg-star" />
+      <span className="fallback-in size-8 rounded-full bg-star" />
     </div>
   )
 }

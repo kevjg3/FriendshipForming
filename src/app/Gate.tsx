@@ -13,7 +13,7 @@ const RecoveryPage = lazy(() => import('../features/auth/RecoveryPage'))
 function Splash({ children }: { children?: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-canvas p-6 text-center">
-      <span className="animate-pulse">
+      <span className="fallback-in">
         <Logo size={56} />
       </span>
       {children}

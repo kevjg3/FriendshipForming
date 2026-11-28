@@ -254,9 +254,10 @@ export default function ProfilePage() {
               ['Moments', posted.length],
               [own ? 'Friends' : 'Visible connections', connected ? friends.length : null],
               [own ? 'Groups' : 'Visible groups', connected ? groups.length : null],
-            ].map(([label, value]) => (
+              // Counts hidden until you connect are left out; the line under the name already says why.
+            ].filter(([, value]) => value !== null).map(([label, value]) => (
               <div key={label}>
-                <dd className="font-display text-2xl">{value ?? '–'}</dd>
+                <dd className="font-display text-2xl">{value}</dd>
                 <dt className="text-ink-muted">{label}</dt>
               </div>
             ))}

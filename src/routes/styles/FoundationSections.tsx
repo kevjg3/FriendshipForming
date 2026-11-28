@@ -94,7 +94,7 @@ export function TypographySection() {
           <Label>Page title · Bricolage narrow 720 · 24px</Label>
         </div>
         <div>
-          <p className="text-xl font-bold">Bring two moments together</p>
+          <p className="text-xl font-semibold">Bring two moments together</p>
           <Label>Heading · Bricolage 700 · 20px</Label>
         </div>
         <div>
@@ -155,7 +155,7 @@ export function IconSection() {
           <div key={name} className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-4 text-center">
             <Icon size={24} strokeWidth={1.75} aria-hidden />
             <p className="text-sm font-medium">{name}</p>
-            <p className="text-[13px] text-ink-muted">{use}</p>
+            <p className="text-sm text-ink-muted">{use}</p>
           </div>
         ))}
       </div>

@@ -155,7 +155,7 @@ function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
       </button>
       {/* Hidden on the open interest: its topic pills ring the top of the circle, and its sheet names it. */}
       {data.mine && !data.active && (
-        <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-ink px-2 py-0.5 text-sm leading-tight font-semibold text-canvas" aria-hidden>
+        <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-canvas px-1.5 text-sm leading-tight font-medium text-ink-muted" aria-hidden>
           Yours
         </span>
       )}

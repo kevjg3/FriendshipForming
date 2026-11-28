@@ -61,11 +61,11 @@ export const PlanTray = forwardRef<HTMLDivElement, PlanTrayProps>(function PlanT
                 {moment ? (
                   <img src={photoUrl(moment.photo, 72, 72)} alt="" className="size-9 rounded-full object-cover" />
                 ) : (
-                  <span className="flex size-9 items-center justify-center rounded-full bg-lavender-soft text-[13px] font-semibold text-lavender-ink">+</span>
+                  <span className="flex size-9 items-center justify-center rounded-full bg-lavender-soft text-xs font-semibold text-lavender-ink">+</span>
                 )}
                 <span className="min-w-0 leading-tight">
                   <span className="block max-w-36 truncate text-sm font-semibold">{stop.title}</span>
-                  <span className="block text-[13px] text-ink-muted tabular-nums">{formatTime(stop.time)}</span>
+                  <span className="block text-xs text-ink-muted tabular-nums">{formatTime(stop.time)}</span>
                 </span>
               </li>
             )

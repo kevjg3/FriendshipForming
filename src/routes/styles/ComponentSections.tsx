@@ -66,7 +66,7 @@ function ClusterNode({ className, label }: { className: string; label: string })
       <div className={`flex size-24 flex-col items-center justify-center rounded-full border-4 bg-surface text-books transition ${className}`}>
         <BookOpen size={22} aria-hidden />
         <span className="text-sm font-semibold text-ink">Books</span>
-        <span className="text-[13px] text-ink-muted">18 nearby</span>
+        <span className="text-xs text-ink-muted">18 nearby</span>
       </div>
       <Label>{label}</Label>
     </div>

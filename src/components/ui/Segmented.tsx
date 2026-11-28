@@ -52,7 +52,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
             {Icon && <Icon size={16} strokeWidth={2} aria-hidden />}
             {option.label}
             {option.badge ? (
-              <span className={`rounded-full px-1.5 text-[13px] ${selected ? 'bg-canvas/20' : 'bg-lavender-soft text-lavender-ink'}`}>{option.badge}</span>
+              <span className={`rounded-full px-1.5 text-xs ${selected ? 'bg-canvas/20' : 'bg-lavender-soft text-lavender-ink'}`}>{option.badge}</span>
             ) : null}
           </button>
         )

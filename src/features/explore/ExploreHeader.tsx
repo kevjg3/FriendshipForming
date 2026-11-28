@@ -59,7 +59,7 @@ export function ExploreHeader() {
             type="button"
             onClick={demoMenu.open}
             title="Sample people and posts, saved only in this browser"
-            className="hidden rounded-full border border-dashed border-ink/30 px-2.5 py-1 text-[12px] font-semibold text-ink-muted hover:bg-surface md:inline-block"
+            className="hidden rounded-lg px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink md:inline-block"
           >
             Demo data
           </button>
@@ -78,7 +78,7 @@ export function ExploreHeader() {
         >
           <Avatar profile={me} size={36} />
           {demo && (
-            <span aria-hidden className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-dashed border-ink/40 bg-canvas px-1 text-[11px] leading-tight font-semibold text-ink-muted">
+            <span aria-hidden className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-line bg-canvas px-1 text-xs leading-tight font-semibold text-ink-muted">
               Demo
             </span>
           )}
