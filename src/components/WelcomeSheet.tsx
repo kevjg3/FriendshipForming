@@ -73,7 +73,7 @@ export function WelcomeSheet({ open, onClose }: WelcomeSheetProps) {
         <p className="mt-2 max-w-sm text-ink-muted">{step.body}</p>
         <div className="mt-5 flex gap-1.5" aria-hidden>
           {STEPS.map((item, dot) => (
-            <span key={item.title} className={`h-2 rounded-full transition-all ${dot === index ? 'w-6 bg-ink' : 'w-2 bg-line'}`} />
+            <span key={item.title} className={`h-2 rounded-full transition-colors ${dot === index ? 'w-6 bg-ink' : 'w-2 bg-line'}`} />
           ))}
         </div>
       </div>

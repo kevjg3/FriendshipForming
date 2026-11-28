@@ -251,8 +251,13 @@ textarea {
   background: transparent;
 }
 
-/* A halo in the sky colour keeps a node's label readable where lines cross it. */
+/* A plate and halo in the sky colour keep a node's label readable where lines pass behind it. */
 .node-label {
+  /* content-box: the plate's padding sits outside the label's width cap, so it never costs text room. */
+  box-sizing: content-box;
+  padding-inline: 4px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-canvas) 85%, transparent);
   text-shadow: 0 0 3px var(--color-canvas), 0 0 6px var(--color-canvas), 0 0 10px var(--color-canvas);
 }
 

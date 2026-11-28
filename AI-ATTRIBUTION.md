@@ -50,6 +50,16 @@ I’ve summarized my requests below.
 
 **18. Reconnects and transitions before the demo (11/24).** Before presenting, I checked the feedback to make the realtime connection robust to reconnects, and asked Claude whether the app already handled that. It found that rejoining and catching up were in place but that a message sent while offline waited for a manual "Retry saving" tap. I asked for a plan that fixed the gaps and added smooth transitions without overdoing it, then approved it. Claude made saves that failed offline retry by themselves once the connection returns (`src/lib/live/backend.ts`), and added tests for the reconnect backoff and the offline retry. For motion, it added a fade between screens, a sliding tab marker, chat messages that rise in as they arrive, plan stops that glide when reordered, and a slight button press, all following the reduced-motion setting. It also found and fixed a bug where a dragged plan stop stayed in place, and wrote a demo-day checklist in `docs/DELIVERABLES.md`.
 
+**19. Visual polish and readable text (11/28).** I ran the "unslop" design-review skill through Claude on the whole app in polish mode, and Claude found only a few issues. It capped text weight at semibold and stopped the welcome pager dots from animating their width. I then asked that all text be visible and never covered by circles or boxes. Claude wrote a script that checks every screen at phone and laptop sizes for clipped or covered text, and fixed what it found:
+- the moment count inside interest circles was cut off ("5 moments" instead of "15 moments")
+- map lines ran through moment labels
+- the "Yours" tag was hidden under topic pills
+- the "Connections" sidebar label overflowed its tile
+- long plan stop names were cut off mid-word
+- profile tabs wrapped onto two lines
+
+The existing test that requires map text to be at least 14px on a laptop caught one of Claude's fixes going below that size, and Claude reworked the fix until every test passed.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
