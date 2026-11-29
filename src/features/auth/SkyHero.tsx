@@ -4,7 +4,10 @@ import { interestName } from '../../lib/interests'
 
 type Layout = 'band' | 'panel'
 
-/** A star in the drawing: an interest, placed in percent of the band (phone) or panel (laptop). */
+/**
+ * A star in the drawing: an interest. `band` (phone) is a percent of the whole sky. `panel` (laptop) is a
+ * percent of the space between the wordmark and the headline, from edge to edge of where a centre can go.
+ */
 interface Star {
   id: string
   band: [number, number]
@@ -12,11 +15,11 @@ interface Star {
 }
 
 const STARS: Star[] = [
-  { id: 'books', band: [22, 58], panel: [22, 30] },
-  { id: 'coffee', band: [62, 28], panel: [52, 18] },
-  { id: 'music', band: [87, 54], panel: [80, 34] },
-  { id: 'art', band: [65, 82], panel: [66, 62] },
-  { id: 'food', band: [39, 86], panel: [32, 60] },
+  { id: 'books', band: [22, 58], panel: [12, 27] },
+  { id: 'coffee', band: [62, 28], panel: [53, 0] },
+  { id: 'music', band: [87, 54], panel: [91, 36] },
+  { id: 'art', band: [65, 82], panel: [72, 100] },
+  { id: 'food', band: [39, 86], panel: [25, 95] },
 ]
 
 /* Faint lines between neighbouring interests; the starlight line is the connection being made. */
@@ -38,7 +41,7 @@ const SPECKS = Array.from({ length: 46 }, (_, index) => ({
 
 const STAR_SIZE: Record<Layout, string> = {
   band: 'size-16 [&>svg]:size-4 text-xs',
-  panel: 'size-[clamp(5rem,9vw,7.5rem)] [&>svg]:size-[clamp(1.1rem,1.6vw,1.5rem)] text-[clamp(1rem,1.5vw,1.35rem)]',
+  panel: 'size-(--star) [&>svg]:size-[calc(var(--star)*0.2)] text-[max(0.875rem,calc(var(--star)*0.18))]',
 }
 
 function point(id: string, layout: Layout): [number, number] {
@@ -62,7 +65,7 @@ function Line({ from, to, layout, className }: LineProps) {
 
 function Constellation({ layout, className }: { layout: Layout; className: string }) {
   return (
-    <div className={`absolute inset-0 ${className}`}>
+    <div className={`absolute ${className}`}>
       <svg className="absolute inset-0 size-full">
         {LINES.map(([from, to]) => (
           <Line key={`${from}-${to}`} from={from} to={to} layout={layout} className="stroke-line [stroke-width:1.5]" />
@@ -89,8 +92,8 @@ function Constellation({ layout, className }: { layout: Layout; className: strin
 }
 
 /**
- * The sign-in page's sky: the starter interests drawn as a constellation, with the line between two
- * of them drawing in once. Decorative only; the headline carries the message.
+ * The sign-in page's sky: specks, and on a phone the starter interests drawn as a constellation, with
+ * the line between two of them drawing in once. Decorative only; the headline carries the message.
  */
 export function SkyHero() {
   return (
@@ -98,8 +101,23 @@ export function SkyHero() {
       {SPECKS.map((speck, index) => (
         <span key={index} className="absolute rounded-full bg-white/40" style={{ left: `${speck.x}%`, top: `${speck.y}%`, width: speck.size, height: speck.size }} />
       ))}
-      <Constellation layout="band" className="md:hidden" />
-      <Constellation layout="panel" className="hidden md:block" />
+      <Constellation layout="band" className="inset-0 md:hidden" />
+    </div>
+  )
+}
+
+/**
+ * The same constellation on a laptop. It fills the space between the wordmark and the headline, and the
+ * stars are sized from that space, so they can't end up behind the text on a short screen. Insetting by
+ * half a star keeps them whole. On a screen too short for five stars, the drawing is left out.
+ */
+export function SkyConstellation() {
+  return (
+    <div className="pointer-events-none relative my-6 hidden min-h-0 flex-1 [container-type:size] md:block" aria-hidden>
+      <Constellation
+        layout="panel"
+        className="inset-[calc(var(--star)/2)] [--star:clamp(4.5rem,min(9vw,30cqh),7.5rem)] [@container_(max-height:12.5rem)]:hidden"
+      />
     </div>
   )
 }
