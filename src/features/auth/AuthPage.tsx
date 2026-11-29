@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Segmented } from '../../components/ui/Segmented'
 import { sendPasswordReset, signIn, signUp } from '../../lib/live/backend'
 import { describeError } from '../../lib/live/client'
-import { SkyHero, SkyWordmark } from './SkyHero'
+import { SkyConstellation, SkyHero, SkyWordmark } from './SkyHero'
 
 type Mode = 'signIn' | 'signUp'
 const MIN_PASSWORD = 8
@@ -84,6 +84,7 @@ export default function AuthPage() {
         <div className="relative">
           <SkyWordmark />
         </div>
+        <SkyConstellation />
         <div className="relative hidden max-w-xl md:block">
           <Pitch />
         </div>
