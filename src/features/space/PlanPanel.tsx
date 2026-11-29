@@ -187,7 +187,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
   if (plan.status === 'draft') return null
   if (plan.status === 'cancelled') return <div className="rounded-card border border-line bg-surface p-3" role="status"><p className="font-semibold">Plan cancelled</p><p className="mt-1 text-sm text-ink-muted">This plan is no longer going ahead. You can reschedule or keep it in your history.</p><Button variant="secondary" size="sm" className="mt-3" onClick={() => act({ type: 'reopenPlan', planId: plan.id })}>Reschedule</Button></div>
   return (
-    <div className={`rounded-card border p-3 ${set ? 'border-star bg-star-soft' : 'border-lavender bg-lavender-soft'}`} aria-live="polite">
+    <div aria-live="polite">
       <p className={`flex items-center gap-2 font-semibold ${set ? 'text-star-ink' : 'text-lavender-ink'}`}>
         {set ? <CalendarCheck size={18} aria-hidden /> : <Send size={18} aria-hidden />}
         {set
@@ -221,7 +221,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
                 icon={chosen ? Check : undefined}
                 aria-pressed={chosen}
                 onClick={() => {
-                  if (!act({ type: 'setRsvp', planId: plan.id, userId: me.id, rsvp: choice.value })) return
+                  if (!act({ type: 'setRsvp', planId: plan.id, userId: me.id, rsvp: chosen ? null : choice.value })) return
                   if (!chosen) announce(space, `${me.name}: ${choice.label.toLowerCase()} for “${plan.title}”`)
                 }}
               >
@@ -291,9 +291,11 @@ export function PlanPanel({ space }: PlanPanelProps) {
     <div className="h-full overflow-y-auto">
       <div className="space-y-4 px-4 py-4">
         {plan ? (
-          <>
+          <section aria-label={plan.title} className={plan.status === 'proposed'
+            ? `space-y-4 rounded-card border p-3 ${planIsSet(plan, space) ? 'border-star bg-star-soft' : 'border-lavender bg-lavender-soft'}`
+            : 'space-y-4'}>
             <div>
-              <p className="text-sm font-semibold text-ink-muted">Your plan</p>
+              <p className="text-sm font-semibold text-ink-muted">{plan.status === 'proposed' ? (planIsSet(plan, space) ? 'Confirmed plan' : 'Plan proposed') : 'Your plan'}</p>
               {locked ? (
                 <h2 className="font-display text-2xl">{plan.title}</h2>
               ) : (
@@ -337,11 +339,6 @@ export function PlanPanel({ space }: PlanPanelProps) {
               </div>
             )}
 
-            <Status plan={plan} space={space} members={members} firstTime={stops[0]?.time ?? null} />
-            {(planIsSet(plan, space) || plan.status === 'cancelled') && <Button variant="secondary" full onClick={async () => {
-              if (await actConfirmed({ type: 'archivePlan', planId: plan.id })) toast.success('Plan saved in your history. Start another whenever you’re ready.')
-            }}>Archive and make another plan</Button>}
-
             {stops.length === 0 ? (
               <p className="rounded-card border-2 border-dashed border-line p-5 text-center text-ink-muted">
                 No stops yet. Drag a moment into the plan tray, or add one below.
@@ -361,6 +358,11 @@ export function PlanPanel({ space }: PlanPanelProps) {
               </>
             )}
 
+            <Status plan={plan} space={space} members={members} firstTime={stops[0]?.time ?? null} />
+            {(planIsSet(plan, space) || plan.status === 'cancelled') && <Button variant="secondary" full onClick={async () => {
+              if (await actConfirmed({ type: 'archivePlan', planId: plan.id })) toast.success('Plan saved in your history. Start another whenever you’re ready.')
+            }}>Archive and make another plan</Button>}
+
             {plan.status === 'draft' && (
               <div>
                 <Button full icon={Send} disabled={stops.length === 0} onClick={propose}>
@@ -369,7 +371,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
                 {stops.length === 0 && <p className="mt-1 text-center text-sm text-ink-muted">Add at least one stop to propose it.</p>}
               </div>
             )}
-          </>
+          </section>
         ) : (
           <div className="rounded-card border-2 border-dashed border-line p-6 text-center">
             <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-lavender-soft text-lavender-ink">

@@ -403,7 +403,13 @@ export async function signIn(email: string, password: string): Promise<string | 
 
 /** Returns an error, or whether the person must confirm their email before signing in. */
 export async function signUp(email: string, password: string): Promise<{ error: string | null; confirmEmail: boolean }> {
-  const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}${window.location.search}` } })
+  const destination = new URL('https://friendship-forming-app.vercel.app/')
+  const { pathname, search } = window.location
+  if (/^\/connect\/[^/]+$/.test(pathname)) {
+    destination.pathname = pathname
+    destination.search = search
+  }
+  const { data, error } = await supabase().auth.signUp({ email, password, options: { emailRedirectTo: destination.href } })
   if (error) return { error: /registered/i.test(error.message) ? 'There is already an account with that email. Sign in instead.' : error.message, confirmEmail: false }
   return { error: null, confirmEmail: !data.session }
 }

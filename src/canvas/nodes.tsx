@@ -1,5 +1,5 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
-import { CalendarCheck, Check, Users } from 'lucide-react'
+import { CalendarCheck, Check, Link2, Users } from 'lucide-react'
 import { createContext, useContext, type CSSProperties, type MouseEvent } from 'react'
 import { interestName } from '../lib/interests'
 import { styleFor } from '../lib/interestStyle'
@@ -18,6 +18,7 @@ interface NodeState extends Record<string, unknown> {
 }
 
 interface InterestData extends NodeState {
+  matchCount?: number
   interestId: string
   count: number
   /** Shown instead of the count, e.g. for an interest only you have posted in so far. */
@@ -49,6 +50,7 @@ interface TopicData extends NodeState {
   count: number
 }
 interface MomentData extends NodeState {
+  match?: boolean
   photo: string
   /** Read by screen readers; also shown under the node unless `quiet`. */
   title: string
@@ -70,6 +72,7 @@ interface MomentData extends NodeState {
   ariaLabel?: string
 }
 interface PersonData extends NodeState {
+  match?: boolean
   name: string
   avatar: string
   me?: boolean
@@ -138,6 +141,14 @@ function stateClass(data: NodeState): string {
 
 const BUTTON = 'flex size-full cursor-[inherit] flex-col items-center justify-center rounded-full outline-offset-4'
 
+function MatchBadge({ count }: { count?: number }) {
+  return (
+    <span aria-hidden className={`map-steady pointer-events-none absolute left-1/2 z-[1] inline-flex w-max -translate-x-1/2 items-center gap-1 rounded-full border border-lavender bg-surface px-1.5 text-sm leading-tight font-semibold text-lavender-ink ${count === undefined ? 'bottom-[8%]' : 'top-full -mt-1 origin-top'}`}>
+      <Link2 size={13} aria-hidden /> {count === undefined ? 'Match' : `${count} ${count === 1 ? 'match' : 'matches'}`}
+    </span>
+  )
+}
+
 /** Top-level interest: a labelled circle with its icon and how many moments are nearby. */
 function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   const style = styleFor(data.interestId)
@@ -146,13 +157,14 @@ function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
   const countLabel = data.note ?? `${data.count} ${data.count === 1 ? 'moment' : 'moments'}`
   return (
     <div className={`${stateClass(data)} node-fit size-full rounded-full border-4 bg-surface shadow-soft ${style.border}`}>
-      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${countLabel}${data.mine ? ', one of your interests' : ''}`} aria-pressed={Boolean(data.active)}>
+      <button type="button" className={BUTTON} onClick={useActivate(id)} aria-label={`${interestName(data.interestId)} ${countLabel}${data.mine ? ', one of your interests' : ''}${data.matchCount ? `, ${data.matchCount} ${data.matchCount === 1 ? 'match' : 'matches'}` : ''}`} aria-pressed={Boolean(data.active)}>
         {/* The icon is pinned near the top so the name and count centre together; the count then sits where
             the circle is wide enough for 15cqw ("16 moments" inside the ring, and at least 14px on a laptop). */}
         <Icon size={16} className={`absolute top-[10%] left-1/2 -translate-x-1/2 ${style.text}`} aria-hidden />
         <span className="map-text line-clamp-2 max-w-full px-1 font-display leading-tight break-words" style={fit(name.base, name.cap)}>{interestName(data.interestId)}</span>{' '}
         <span className="map-text whitespace-nowrap text-ink-muted" style={fit('10px', '15cqw')}>{countLabel}</span>
       </button>
+      {Boolean(data.matchCount) && !data.active && <MatchBadge count={data.matchCount} />}
       {/* Hidden on the open interest: its topic pills ring the top of the circle, and its sheet names it. */}
       {data.mine && !data.active && (
         <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-canvas px-1.5 text-sm leading-tight font-medium text-ink-muted" aria-hidden>
@@ -225,12 +237,13 @@ function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
       <button
         type="button"
         onClick={useActivate(id)}
-        aria-label={data.ariaLabel ?? `${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
+        aria-label={data.ariaLabel ?? `${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.match ? ', Match' : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
         className={`${BUTTON} overflow-hidden border-[3px] bg-line shadow-soft`}
         style={{ ...(data.compactCaption ? { width: '78%', height: '78%', marginLeft: '11%' } : {}), borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
       >
         <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
       </button>
+      {data.match && <MatchBadge />}
       {data.tag && (
         <span className="map-steady pointer-events-none absolute -top-1 -right-1 origin-bottom-left rounded-full bg-ink px-1.5 py-0.5 text-sm font-semibold text-canvas">{data.tag}</span>
       )}
@@ -263,7 +276,7 @@ function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
   const relation = data.me ? 'you' : data.relation === 'friend' ? 'connected' : data.relation === 'pending' ? 'request pending' : 'not connected yet'
   return (
     <div className={`${stateClass(data)} size-full rounded-full`}>
-      <button type="button" onClick={useActivate(id)} aria-label={`${data.name}, ${relation}${data.picked ? ', selected' : ''}`} className={`${BUTTON} ${ring} bg-line`}>
+      <button type="button" onClick={useActivate(id)} aria-label={`${data.name}, ${relation}${data.match ? ', Match' : ''}${data.picked ? ', selected' : ''}`} className={`${BUTTON} ${ring} bg-line`}>
         {data.avatar ? (
           <img src={avatarUrl(data.avatar, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
         ) : (
@@ -272,6 +285,7 @@ function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
           </span>
         )}
       </button>
+      {data.match && !data.picked && <MatchBadge />}
       {data.picked && (
         <span className="pointer-events-none absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full bg-lavender-ink text-surface">
           <Check size={14} strokeWidth={3} aria-hidden />

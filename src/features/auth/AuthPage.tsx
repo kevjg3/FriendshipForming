@@ -53,7 +53,7 @@ export default function AuthPage() {
     } else {
       const result = await signUp(parsed.data.email, parsed.data.password)
       if (result.error) setError(result.error)
-      else if (result.confirmEmail) setNotice(`We sent a link to ${parsed.data.email}. Open it to confirm your account, then sign in here.`)
+      else if (result.confirmEmail) setNotice(`We sent a link to ${parsed.data.email}. Open it to confirm your account and continue on Moment.`)
     }
     } catch (error) { setError(describeError(error)) }
     finally { setBusy(false) }

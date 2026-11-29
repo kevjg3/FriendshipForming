@@ -25,7 +25,7 @@ const MODES = [
  */
 const MODE_CAPTIONS: Record<ExploreMode, string | null> = {
   feed: null,
-  constellation: 'See how interests overlap. Drag one onto another.',
+  constellation: 'Look for a match to connect one of your moments.',
   stream: 'One photo at a time. Swipe, or use the arrow keys.',
 }
 
