@@ -167,6 +167,8 @@ Group (one per team):
 - [ ] Synopsis Google Doc, due 12/7: schedule/scope reflection paragraph; user summaries + representations; group sketches labeled by author; lo-fi prototype images/link; every AI prompt + what it was used for. Links: narrated hi-res demo video, slides, GitHub repo (PUBLIC, with AI attribution).
 
 Individual:
+- [x] Case study built 11/28 in `~/stuff/moment-case-study` (details in `docs/DELIVERABLES.md`)
+- [ ] Case study: Kevin reviews the text, then publish it on Vercel, test the link while signed out, and submit it
 - [ ] Portfolio case study (website or PDF) on Gradescope, due 12/7. Editorial story, not a README: project + why → problem → my role → evolution → key decisions → how 11/11 critique changed direction → final app → design/tech collaboration → tradeoffs, learning, next steps. Constellation visual language, but separate from product UI. Contributions only from evidence (commits, docs); placeholders where evidence missing.
 - [ ] Team dynamics questionnaire, due 12/7 11:59pm.
 
