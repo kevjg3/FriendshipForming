@@ -21,6 +21,7 @@ import { isBlocked, momentsBy, overlapCount } from '../../lib/selectors'
 import { useSeen } from '../../lib/seen'
 import { useInterestRing } from './useInterestRing'
 import { useDb, useMe } from '../../lib/store'
+import { useMapMatches } from './useMapMatches'
 import { MapCoach } from './MapCoach'
 import { postInterestHref, useExplore, useMomentSheet } from './useExplore'
 
@@ -93,6 +94,8 @@ export function InterestsCanvas() {
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
 
+  const matches = useMapMatches(db, me.id)
+  const matchedPosts = useMemo(() => Array.from(matches.values(), (match) => match.target), [matches])
   const selected = explore.interests
   const selectedKey = selected.join(',')
   const pairRoots = selected.length === 2 ? selected.map(rootOf) : null
@@ -143,7 +146,7 @@ export function InterestsCanvas() {
       result.push({
         id: root, type: 'interest', position: layout[root], width: nodeSize, height: nodeSize, className: '',
         draggable: ringIds.length > 1, zIndex: drag?.id === root ? 30 : 3,
-        data: { interestId: root, count: count([root]), note: noteFor(root), mine: mine.has(root), active: focusRoot === root, drop: dropFor(root), dim: focusing && root !== focusRoot },
+        data: { interestId: root, count: count([root]), matchCount: matchedPosts.filter((post) => matchesAll(post.interestIds, [root])).length, note: noteFor(root), mine: mine.has(root), active: focusRoot === root, drop: dropFor(root), dim: focusing && root !== focusRoot },
       })
     }
 
@@ -188,7 +191,7 @@ export function InterestsCanvas() {
     return result
     // `selectedKey` stands in for `selected`, `pair`, `focusId` and `focusRoot`, which derive from it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedKey, layout, nodeSize, drag, count, noteFor, ringIds, mineKey])
+  }, [selectedKey, layout, nodeSize, drag, count, noteFor, ringIds, mineKey, matchedPosts])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
@@ -257,14 +260,25 @@ export function InterestsCanvas() {
     [focusId, setInterests],
   )
 
+  const selectedMatches = matchedPosts.filter((post) => matchesAll(post.interestIds, selected))
+  const matchedOwners = new Set(selectedMatches.map((post) => post.ownerId))
   const peopleCount = db.profiles.filter((profile) =>
-    profile.id !== me.id && !isBlocked(db, me.id, profile.id) && selected.every((id) => expand(profile.interestIds).has(id)),
+    profile.id !== me.id && !isBlocked(db, me.id, profile.id) && (matchedOwners.has(profile.id) || selected.every((id) => expand(profile.interestIds).has(id))),
   ).length
   const peopleLabel = `${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`
   const moments = count(selected)
   const ownMoment = focusId && moments === 0
     ? momentsBy(db, me.id).find((moment) => matchesAll(moment.interestIds, selected))
     : undefined
+  const sentHere = db.connections.some((request) => {
+    if (request.status !== 'pending' || request.fromUserId !== me.id) return false
+    const target = db.moments.find((post) => post.id === request.toMomentId)
+    return target && matchesAll(target.interestIds, selected)
+  })
+  const matchSummary = selectedMatches.length
+    ? `${selectedMatches.length} ${selectedMatches.length === 1 ? 'moment matches' : 'moments match'} one of yours.`
+    : sentHere ? 'Request sent. No other matches here yet.' : 'No available matches here yet.'
+  const needsPost = moments > 0 && !sentHere && !selectedMatches.length && !momentsBy(db, me.id).some((post) => matchesAll(post.interestIds, selected))
   const sheet = useMomentSheet()
   const cardKey = pair ? `pair-${selectedKey}` : focusId
   const focusStyle = focusId ? styleFor(focusId) : null
@@ -312,7 +326,7 @@ export function InterestsCanvas() {
             ? drag.target?.ok
               ? `Release to combine with ${interestName(drag.target.id)}`
               : 'Drop it on another interest'
-            : ringIds.length === 1 ? 'Tap the interest to see its moments.' : 'Tap an interest to see its moments and people. Lines count the posts two interests share.'}
+            : 'Tap an interest to explore. A match is a moment you can connect to one of yours.'}
         </CanvasHint>
       )}
 
@@ -326,6 +340,8 @@ export function InterestsCanvas() {
                 ? 'No moments from other people match both interests yet.'
                 : `${moments} ${moments === 1 ? 'moment from someone else matches' : 'moments from other people match'} both interests.`}
             </p>
+            {moments > 0 && <p className="mt-1 font-medium">{matchSummary}</p>}
+            {needsPost && <Link className="inline-flex min-h-11 items-center font-semibold text-lavender-ink underline" to={postInterestHref(selected)}>Post about both</Link>}
             <div className="mt-3 flex flex-wrap gap-2">
               {moments === 0 ? (
                 <>
@@ -355,8 +371,9 @@ export function InterestsCanvas() {
             </p>
             <h2 className="pr-8 font-display text-2xl">{interestName(focusId)}</h2>
             <p className="mt-1 text-ink-muted">
-              {ownMoment ? 'Only yours so far' : `${moments} ${moments === 1 ? 'moment' : 'moments'}`} · {peopleLabel} into this
+              {moments > 0 ? matchSummary : ownMoment ? 'Only yours so far' : 'No moments here yet.'}
             </p>
+            {needsPost && <Link className="inline-flex min-h-11 items-center font-semibold text-lavender-ink underline" to={postInterestHref(selected)}>Post about {interestName(focusId)}</Link>}
             <div className="mt-3 grid grid-cols-2 gap-2">
               {ownMoment ? (
                 <Button full onClick={() => sheet.open(ownMoment.id)}>View your moment</Button>

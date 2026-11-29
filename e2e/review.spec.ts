@@ -169,7 +169,20 @@ test('a proposed plan stays as proposed until someone chooses to change it', asy
   // Nia answers. Nothing on the plan can be edited by accident while answers are being collected.
   await page.goto('/space/s-maya-nia?tab=plan&as=nia')
   await expect(page.getByText('Maya proposed this plan')).toBeVisible()
-  await page.getByRole('button', { name: "I'm in" }).click()
+  const proposal = page.getByRole('region', { name: 'First Friday loop' })
+  await expect(proposal.getByRole('list', { name: 'Stops, in order' })).toBeVisible()
+  await expect(proposal.getByText('Plan proposed', { exact: true })).toBeVisible()
+  for (const name of ["I'm in", 'Maybe', "Can't make it"]) {
+    const answer = proposal.getByRole('button', { name, exact: true })
+    await answer.click()
+    await expect(answer).toHaveAttribute('aria-pressed', 'true')
+    await answer.click()
+    await expect(answer).toHaveAttribute('aria-pressed', 'false')
+    await expect(proposal.getByText('Waiting', { exact: true })).toBeVisible()
+  }
+  await page.reload()
+  await expect(proposal.getByText('Waiting', { exact: true })).toBeVisible()
+  await proposal.getByRole('button', { name: "I'm in" }).click()
   await expect(page.getByRole('combobox', { name: /Start time for/ })).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'Plan title' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0)

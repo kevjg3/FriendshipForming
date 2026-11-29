@@ -19,13 +19,14 @@ import { Photo } from '../../components/ui/Photo'
 import { toast } from '../../components/ui/Toast'
 import type { Id, Moment } from '../../data/types'
 import { useIsDesktop } from '../../lib/hooks'
-import { formatInterests, matchesAll } from '../../lib/interests'
+import { formatInterests, interestName, matchesAll } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { connectVerdict, SNAP_RADIUS, type ConnectVerdict } from '../../lib/rules'
 import { overlapScore } from '../../lib/score'
-import { discoverMoments, getMoment, getProfile, momentsBy } from '../../lib/selectors'
+import { discoverMoments, getMoment, getProfile, momentsBy, relationship } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { filterSummary } from '../../lib/momentCopy'
+import { matchHref, useMapMatches } from './useMapMatches'
 import { useExplore, useMomentSheet } from './useExplore'
 
 /** Enough of a caption to tell two moments at the same place apart when read aloud. */
@@ -86,12 +87,13 @@ export function MomentsCanvas() {
   const [emptyHeight, setEmptyHeight] = useState(0)
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
+  const matches = useMapMatches(db, me.id)
   const interestsKey = explore.interests.join(',')
 
   useEffect(() => setSelectedId(explore.focus), [explore.focus, interestsKey])
 
   const { mine, others, hiddenCount, total, yours } = useMemo(() => {
-    const all = discoverMoments(db, me, explore.interests)
+    const all = discoverMoments(db, me, explore.interests).sort((a, b) => Number(matches.has(b.id)) - Number(matches.has(a.id)))
     const focused = explore.focus ? all.find((moment) => moment.id === explore.focus) : undefined
     const top = all.slice(0, spec.maxOthers)
     const shown = focused && !top.includes(focused) ? [...top.slice(0, -1), focused] : top
@@ -112,7 +114,7 @@ export function MomentsCanvas() {
     const yours = own.filter((moment) => matchesAll(moment.interestIds, explore.interests)).length
     return { mine: sorted.slice(0, spec.maxMine), others: shown, hiddenCount: all.length - shown.length, total: all.length, yours }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, me, interestsKey, explore.focus, spec])
+  }, [db, me, interestsKey, explore.focus, spec, matches])
 
   const positions = useMemo(() => momentLayout(
     mine.map((moment) => moment.id),
@@ -174,7 +176,7 @@ export function MomentsCanvas() {
           draggable: false, zIndex: 3,
           data: {
             labelAbove: captionsAbove.has(moment.id), photo: moment.photo, title: owner?.name ?? 'Someone', subtitle: moment.place, accent: styleFor(moment.interestIds[0] ?? 'books').color,
-            active: selectedId === moment.id, halo: explore.focus === moment.id, tag: waitingOnMe.has(moment.id) ? 'Waiting' : undefined,
+            active: selectedId === moment.id, halo: explore.focus === moment.id, match: matches.has(moment.id), tag: waitingOnMe.has(moment.id) ? 'Waiting' : relationship(db, me.id, moment.ownerId).kind === 'pending-out' ? 'Request sent' : undefined,
             dim: drag ? !drag.verdicts.get(moment.id)?.ok : Boolean(selectedIsOther && !related),
             drop: dropFor(moment),
           },
@@ -185,7 +187,7 @@ export function MomentsCanvas() {
       nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.other, height: spec.other, className: '', draggable: false, zIndex: 2, data: { destination: 'feed', count: hiddenCount, dim: Boolean(drag) } })
     }
     return nodes
-  }, [db, me, mine, others, hiddenCount, positions, spec, selectedId, selectedMoment, selectedIsOther, drag, explore.focus])
+  }, [db, me, mine, others, hiddenCount, positions, spec, selectedId, selectedMoment, selectedIsOther, drag, explore.focus, matches])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
@@ -293,7 +295,11 @@ export function MomentsCanvas() {
   const focus: CanvasFocus | null =
     !isDesktop && cardKey ? { id: cardKey, lift: PHONE_CARD_LIFT } : explore.focus && explore.focus === selectedId ? { id: explore.focus, zoom: FOCUS_ZOOM } : null
   const owner = selectedMoment ? getProfile(db, selectedMoment.ownerId) : undefined
+  const match = selectedMoment && matches.get(selectedMoment.id)
   const cta = selectedMoment ? momentCta(db, me.id, selectedMoment) : null
+  const relation = selectedIsOther ? relationship(db, me.id, selectedMoment.ownerId) : null
+  const needsPost = selectedMoment && !match && relation?.kind === 'none'
+  const alreadyConnected = !match && relation?.kind === 'friends'
   const dragTarget = drag?.target ? getMoment(db, drag.target) : undefined
   const dragVerdict = drag?.target ? drag.verdicts.get(drag.target) : undefined
 
@@ -364,14 +370,21 @@ export function MomentsCanvas() {
             <p className="mt-2 line-clamp-2">{selectedMoment.caption}</p>
             <MomentConnections momentId={selectedMoment.id} mapMomentIds={fitIds} />
             {selectedIsOther ? (
+              match ? <p className="mt-2 text-sm font-medium">You and {owner.name} both posted about {formatInterests(match.shared, 2)}.</p> :
               <SharedLine mine={me.interestIds} theirs={selectedMoment.interestIds} className="mt-2" />
             ) : (
               <p className="mt-2 text-sm text-ink-muted">Tap someone else’s photo to connect, or drag this post onto a highlighted photo.</p>
             )}
             <div className="mt-3 flex flex-wrap gap-2">
-              {cta?.to && (
-                <Link to={cta.to} className={buttonClass({ variant: cta.variant })}>
-                  <cta.icon size={18} aria-hidden /> {cta.label}
+              {needsPost && (
+                <Link to={`/post?connect=${encodeURIComponent(selectedMoment.id)}`} className={buttonClass()}>
+                  Post about {selectedMoment.interestIds[0] ? interestName(selectedMoment.interestIds[0]) : 'this interest'}
+                </Link>
+              )}
+              {alreadyConnected && <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'secondary' })}>Open shared space</Link>}
+              {!needsPost && !alreadyConnected && cta?.to && (
+                <Link to={match ? matchHref(match) : cta.to} className={buttonClass({ variant: cta.variant })}>
+                  <cta.icon size={18} aria-hidden /> {match ? 'Connect moments' : cta.label}
                 </Link>
               )}
               <Button variant="secondary" icon={Expand} onClick={() => sheet.open(selectedMoment.id)}>

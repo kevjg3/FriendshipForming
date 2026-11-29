@@ -21,7 +21,7 @@ import { act } from '../../lib/act'
 import { useIsDesktop } from '../../lib/hooks'
 import { expand, formatInterests, matchesAll, sharedInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
-import { connectVerdict } from '../../lib/rules'
+import { matchHref, useMapMatches } from './useMapMatches'
 import { overlapScore, personScore } from '../../lib/score'
 import { friendIds, getProfile, isBlocked, momentsBy, relationship } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
@@ -101,6 +101,12 @@ export function PeopleCanvas() {
     setShowAll(false)
   }, [explore.focus, interestsKey, scope])
 
+  const matches = useMapMatches(db, me.id)
+  const matchesByPerson = useMemo(() => {
+    const inView = Array.from(matches.values()).filter(({ target }) => matchesAll(target.interestIds, explore.interests))
+    return new Map(inView.map((match) => [match.target.ownerId, match]))
+  }, [matches, explore.interests])
+
   const friends = useMemo(() => new Set(friendIds(db, me.id)), [db, me.id])
   const network = useMemo(() => {
     const ids = new Set<Id>(friends)
@@ -114,9 +120,9 @@ export function PeopleCanvas() {
   const { people, hiddenCount, groups } = useMemo(() => {
     const matching = db.profiles
       .filter((profile) => profile.id !== me.id && !isBlocked(db, me.id, profile.id))
-      .filter((profile) => explore.interests.every((id) => expand(profile.interestIds).has(id)))
+      .filter((profile) => matchesByPerson.has(profile.id) || explore.interests.every((id) => expand(profile.interestIds).has(id)))
       .filter((profile) => scope === 'everyone' || network.has(profile.id))
-      .sort((a, b) => Number(friends.has(b.id)) - Number(friends.has(a.id)) || personScore(me, b) - personScore(me, a))
+      .sort((a, b) => Number(matchesByPerson.has(b.id)) - Number(matchesByPerson.has(a.id)) || Number(friends.has(b.id)) - Number(friends.has(a.id)) || personScore(me, b) - personScore(me, a))
     const limit = showAll ? matching.length : spec.maxPeople
     const focused = explore.focus ? matching.find((profile) => profile.id === explore.focus) : undefined
     const top = matching.slice(0, limit)
@@ -129,7 +135,7 @@ export function PeopleCanvas() {
       .slice(0, spec.groupSlots.length)
     return { people: shown, hiddenCount: matching.length - shown.length, groups: visibleGroups }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, me, interestsKey, scope, showAll, spec, network, friends, explore.focus])
+  }, [db, me, interestsKey, scope, showAll, spec, network, friends, explore.focus, matchesByPerson])
 
   const positions = useMemo(() => {
     const map = new Map<Id, Point>([[me.id, CENTER]])
@@ -169,7 +175,7 @@ export function PeopleCanvas() {
         return {
           id: person.id, type: 'person', position: at(person.id), width: spec.person, height: spec.person, className: '', draggable: false, zIndex: 3,
           data: {
-            name: person.name, avatar: person.avatar, active: selectedId === person.id, halo: explore.focus === person.id,
+            match: matchesByPerson.has(person.id), name: person.name, avatar: person.avatar, active: selectedId === person.id, halo: explore.focus === person.id,
             relation: relation === 'friends' ? 'friend' : relation === 'none' ? 'none' : 'pending',
             picked: picked.includes(person.id), dim: dim(person.id),
           },
@@ -186,7 +192,7 @@ export function PeopleCanvas() {
     ]
     if (hiddenCount > 0) nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.person, height: spec.person, className: '', draggable: false, zIndex: 2, data: { destination: 'people', count: hiddenCount } })
     return nodes
-  }, [db, me, people, groups, hiddenCount, positions, spec, selectedId, neighbours, picked, explore.focus])
+  }, [db, me, people, groups, hiddenCount, positions, spec, selectedId, neighbours, picked, explore.focus, matchesByPerson])
 
   const { nodes, onNodesChange } = useSyncedNodes(derived)
 
@@ -266,9 +272,9 @@ export function PeopleCanvas() {
   const personCard = (person: Profile) => {
     const relation = relationship(db, me.id, person.id)
     const theirs = momentsBy(db, person.id)
-    const mine = momentsBy(db, me.id)
-    const connectable = theirs.find((moment) => mine.some((own) => connectVerdict(db, me.id, own.id, moment.id).ok)) ?? theirs[0]
-    const cta = connectable ? momentCta(db, me.id, connectable) : null
+    const match = matchesByPerson.get(person.id)
+    const target = match?.target ?? theirs.find((post) => matchesAll(post.interestIds, explore.interests)) ?? theirs[0]
+    const cta = target ? momentCta(db, me.id, target) : null
     return (
       <>
         <div className="flex items-center gap-3 pr-8">
@@ -278,7 +284,8 @@ export function PeopleCanvas() {
             <p className="truncate text-sm text-ink-muted">{person.neighborhood}</p>
           </div>
         </div>
-        <SharedLine mine={me.interestIds} theirs={person.interestIds} className="mt-2" />
+        {match ? <p className="mt-2 text-sm font-medium">You and {person.name} both posted about {formatInterests(match.shared, 2)}.</p> :
+          <SharedLine mine={me.interestIds} theirs={person.interestIds} className="mt-2" />}
         {theirs.length > 0 && (
           <ul className="mt-3 flex gap-2" aria-label={`${person.name}'s recent moments`}>
             {theirs.slice(0, 4).map((moment) => (
@@ -291,12 +298,13 @@ export function PeopleCanvas() {
           </ul>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
+          {match && cta && <Link to={matchHref(match)} className={buttonClass()}><cta.icon size={18} aria-hidden /> Connect moments</Link>}
           {relation.kind === 'friends' ? (
             <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'star' })}>
               <MessageCircle size={18} aria-hidden /> Open shared space
             </Link>
           ) : (
-            cta?.to && (
+            !match && cta?.to && (
               <Link to={cta.to} className={buttonClass({ variant: cta.variant })}>
                 <cta.icon size={18} aria-hidden /> {cta.label}
               </Link>

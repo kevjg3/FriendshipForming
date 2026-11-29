@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures'
+import type { Db } from '../src/data/types'
 import { settle } from './helpers'
 
 /** The map is a drill-down: interests first, then into one interest's moments or people, and back out. */
@@ -50,4 +51,50 @@ test('a combined pair leads in to the people who share both', async ({ page }) =
 test('a deep link with no interest says the map shows everyone', async ({ page }) => {
   await page.goto('/?view=people')
   await expect(page.getByRole('navigation', { name: 'Where you are on the map' })).toContainText('Everyone')
+})
+
+test('match cues lead to a specific pair of moments from both map views', async ({ page }) => {
+  await page.goto('/?mode=constellation')
+  const books = page.getByRole('button', { name: /^Books \d+ moments?.*\d+ match/ })
+  await books.click()
+  await expect(page.getByText(/\d+ moments? match(es)? one of yours/)).toBeVisible()
+  await page.getByRole('button', { name: /^See \d+ moments?$/ }).click()
+  await page.getByRole('button', { name: /, Match$/ }).first().click()
+  await expect(page.getByText(/both posted about/)).toBeVisible()
+  const connect = page.getByRole('link', { name: 'Connect moments' })
+  await expect(connect).toHaveAttribute('href', /\/connect\/.+\?with=.+/)
+  await connect.click()
+  await expect(page.getByRole('button', { name: /Send connection|Add to (our |the )?space/i }).first()).toBeVisible()
+  await page.goto('/?view=people&i=books')
+  await page.getByRole('button', { name: /, Match$/ }).first().click()
+  await expect(connect).toHaveAttribute('href', /\/connect\/.+\?with=.+/)
+})
+
+
+test('each eligible post counts once and sending a request removes its match', async ({ page }) => {
+  await page.goto('/?mode=constellation')
+  await page.getByRole('button', { name: 'Browse all interests' }).waitFor()
+  await page.evaluate(() => {
+    const db: Db = JSON.parse(localStorage.getItem('moment.db')!)
+    const sample = db.moments[0]
+    db.moments = [
+      { ...sample, id: 'my-coffee', ownerId: 'maya', interestIds: ['coffee'] },
+      { ...sample, id: 'my-second-coffee', ownerId: 'maya', interestIds: ['coffee'] },
+      { ...sample, id: 'their-coffee', ownerId: 'alex', interestIds: ['coffee'] },
+      { ...sample, id: 'their-music', ownerId: 'alex', interestIds: ['music'] },
+    ]
+    localStorage.setItem('moment.db', JSON.stringify(db))
+  })
+  await page.reload()
+  const coffee = page.getByRole('button', { name: /^Coffee 1 moment/ })
+  await expect(coffee).toHaveAccessibleName(/, 1 match$/)
+  await page.getByRole('button', { name: /^Music 1 moment/ }).click()
+  await expect(page.getByRole('link', { name: 'Post about Music' })).toHaveAttribute('href', '/post?i=music')
+  await page.goto('/?view=moments&i=coffee&focus=their-coffee')
+  await page.getByRole('link', { name: 'Connect moments' }).click()
+  await page.getByRole('button', { name: 'Send connection' }).click()
+  await expect(page.getByRole('heading', { name: 'Waiting for Alex' })).toBeVisible()
+  await page.goto('/?mode=constellation&i=coffee')
+  await expect(coffee).not.toHaveAccessibleName(/match/)
+  await expect(page.getByText('Request sent. No other matches here yet.')).toBeVisible()
 })

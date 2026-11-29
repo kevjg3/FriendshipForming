@@ -39,8 +39,8 @@ In **Authentication → Sign In / Providers → Email**:
 - **Confirm email**: on for real use (people click a link before their first sign-in). For quick
   classroom testing you can turn it off so new accounts can sign in immediately.
 
-In **Authentication → URL Configuration**, set **Site URL** to the app's address (for example
-`https://friendship-forming-app.vercel.app`). Under **Redirect URLs**, allow the production root,
+In **Authentication → URL Configuration**, set **Site URL** to the public app address
+`https://friendship-forming-app.vercel.app/`. Under **Redirect URLs**, allow the production root,
 `/reset-password`, and the `/connect/**` paths used when confirming an account from a connection
 link. Add any other specific entry routes you support. For local development, allow
 `http://localhost:5173/**` (and `http://127.0.0.1:5173/**` if you use that host).

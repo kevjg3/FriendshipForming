@@ -37,7 +37,7 @@ export type Action =
   | { type: 'removeStop'; stopId: Id }
   | { type: 'reorderStops'; planId: Id; orderedIds: Id[] }
   | { type: 'proposePlan'; planId: Id; userId: Id }
-  | { type: 'setRsvp'; planId: Id; userId: Id; rsvp: Rsvp }
+  | { type: 'setRsvp'; planId: Id; userId: Id; rsvp: Rsvp | null }
   | { type: 'reopenPlan'; planId: Id }
   | { type: 'archivePlan'; planId: Id }
   | { type: 'cancelPlan'; planId: Id }
@@ -438,11 +438,13 @@ export function reduce(db: Db, action: Action): Db {
     case 'setRsvp':
       return {
         ...db,
-        plans: db.plans.map((plan) =>
-          plan.id === action.planId && plan.status === 'proposed'
-            ? { ...plan, revision: (plan.revision ?? 0) + 1, rsvps: { ...plan.rsvps, [action.userId]: action.rsvp } }
-            : plan,
-        ),
+        plans: db.plans.map((plan) => {
+          if (plan.id !== action.planId || plan.status !== 'proposed') return plan
+          const rsvps = { ...plan.rsvps }
+          if (action.rsvp === null) delete rsvps[action.userId]
+          else rsvps[action.userId] = action.rsvp
+          return { ...plan, revision: (plan.revision ?? 0) + 1, rsvps }
+        }),
       }
 
     case 'reopenPlan':
