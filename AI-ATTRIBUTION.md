@@ -76,14 +76,6 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **21. Sign-in headline (11/29).** On shorter laptop screens, the interest circles on the sign-in page overlapped the headline. A user test found this while checking the live app, and I had to fix it before the demo. I chose to give the circles their own space between the logo and the headline, sized them to fit, and added tests at ten screen sizes.
 
-**22. Possible connections, Unlink and the People map (11/30).** While using the app with a real connection, I noticed that the map showed "Match" on the other person's post without showing which of my posts it could connect to. I suggested a dotted line and asked for other options. I also asked whether people should be able to unlink posts, how the People tab worked, and why I couldn't see someone I was connected with. My prompts were:
-
-- "before they were connected it wasnt that clear what i was possibly able to connect in the map, there was just a link that said match on the other persons post, but not showing which of mine it could connect with - how should i make this easier for users to know theres a possible connection, a dotted line or other suggestions"
-- "also should there be a way to unlink/unmatch something"
-- "also how does the people tab work, why cant i see the person im connected with"
-
-From the options AI suggested, I chose to show the best dotted lines first and every possible pair after a tap, and to add Unlink with Undo to the map card and post details. I then approved the full plan. AI found the causes in the code, wrote the tests and changes, and checked screens at phone and laptop sizes. That included fixing a filter that could hide connected people from the People map.
-
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
