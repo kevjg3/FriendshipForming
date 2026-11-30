@@ -10,10 +10,6 @@ export function fromMinutes(total: number): string {
   return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
 }
 
-export function addMinutes(time: string, minutes: number): string {
-  return fromMinutes(toMinutes(time) + minutes)
-}
-
 /** "14:00" → "2:00 PM" */
 export function formatTime(time: string): string {
   const total = toMinutes(time)

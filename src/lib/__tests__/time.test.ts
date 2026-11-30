@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMinutes, dateOptions, formatDate, formatDuration, formatTime, nextSaturday, TIME_OPTIONS, timeAgo } from '../time'
+import { dateOptions, formatDate, formatDuration, formatTime, fromMinutes, nextSaturday, TIME_OPTIONS, timeAgo } from '../time'
 
 describe('time helpers', () => {
   it('formats 24h times for display', () => {
@@ -8,9 +8,8 @@ describe('time helpers', () => {
     expect(formatTime('12:30')).toBe('12:30 PM')
   })
 
-  it('adds minutes and wraps at midnight', () => {
-    expect(addMinutes('14:00', 90)).toBe('15:30')
-    expect(addMinutes('23:30', 60)).toBe('00:30')
+  it('wraps at midnight', () => {
+    expect(fromMinutes(24 * 60 + 30)).toBe('00:30')
   })
 
   it('formats durations', () => {
