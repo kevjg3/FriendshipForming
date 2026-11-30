@@ -68,7 +68,10 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
       <div className="flex flex-1 flex-col gap-3 p-3.5">
         <p>{moment.caption}</p>
         {owner.id !== me.id && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
-        {cta?.hint && <ConnectionTip hint={cta.hint} />}
+        {cta?.hint && (
+          // Below the button on phones, so the first one stays above the bottom navigation.
+          <div className="max-md:order-last"><ConnectionTip hint={cta.hint} /></div>
+        )}
         <div className="mt-auto flex items-center gap-2 pt-1">
           {cta?.to ? (
             <Link to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
