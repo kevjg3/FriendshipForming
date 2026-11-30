@@ -2,25 +2,41 @@
 
 Moment helps people meet through the things they already do. It was built for CIS 4120 with young adults in mind, especially people settling into a new city, school, or job. A moment is a photo post with a caption, a place, and interest tags. When two posts share an interest, one can become the starting point for a connection request. Accepting the request opens a private space where people can chat, collect moments, and plan something to do together.
 
-[Open Moment](https://friendship-forming-app.vercel.app)
+**[Open Moment](https://friendship-forming-app.vercel.app)** · **[Read the case study](https://moment-case-study-site.vercel.app)**
 
-## Explore and connect
+Moment was a team project by Kevin Jiang, Jonathan Cheng and Luke Mei, Fall 2026. Kevin designed and built the app, using AI coding tools to write much of the code.
 
-- **Feed** is the starting view. Signup interests help rank posts, and topic filters narrow what appears. **Stream** shows one photo at a time.
-- **Map** shows how interests, moments, and people relate. Combine two interests to see posts that match both, or open a post directly from its photo on the map.
-- **Shared spaces** keep connected moments, chat, and plans together. Members can add moments to an itinerary, change the order and timing of stops, and propose the plan.
+## What you can do
+
+- **Explore:** **Feed** is the starting view and uses your interests to help rank posts. **Map** shows how interests, posts, and people relate, and counts the posts that match one of yours. You can also combine two interests to see posts that match both. **Stream** shows one photo at a time.
+- **Post:** Share a photo with a caption, place, date, and interests. If an interest isn’t there yet, you can create it.
+- **Connect:** Answer someone’s post with one of yours that shares an interest. They have to accept before your shared space opens. You can also invite people to a group.
+- **Make a plan:** Shared spaces keep posts, chat, and plans together. Add stops from posts or suggested ideas, set the times, and propose the plan. Everyone can respond or suggest a change. Once it’s confirmed, you can add it to your calendar. Suggestions follow set rules, including for interests people create, and don’t use AI.
 
 ## Design process
 
-Interviews pointed to two gaps. People often found activities they wanted to try but had no one to go with, and reaching out to a stranger felt awkward even when they had something in common. That led to the decision to connect through a pair of posts and give people a way to turn those posts into a plan.
+1. **Research:** We interviewed six people. Several found it awkward to message a stranger, even when they had something in common. One saved lots of posts about places but rarely went to any of them. This led to the idea of connecting through a pair of posts, then making a plan.
+2. **Sketches and prototypes:** We explored three directions and chose the constellation, a map of shared interests. It went from sketches to wireframes to a clickable prototype.
+3. **Critique:** Feedback on November 11 led to fuller profiles, posting, Stream, subtopics, group spaces, and chat. Link and people icons replaced the star, which reminded someone of AI.
+4. **Building and iteration:** The map changed from having Books in the middle to a ring of interests. Moment also got a new look, with dark maps and light pages. As the maps filled up, keeping them readable became the priority.
+5. **User testing:** On November 18, Explore was the page that confused people most. Feed became the first view, the map was split into simpler steps, and new users got a short welcome.
+6. **Final changes:** Later updates added match counts to the map, clearer connection tips, a single card for proposed and confirmed plans, and plan ideas for interests people create.
 
-We moved from sketches and mobile wireframes to a clickable prototype, then built the working app. Critique shaped the map’s subtopics, posting flow, and group spaces. Later testing found that Explore asked people to learn too many views at once. We made Feed the entry point, clarified what each view is for, and made the first getting-started instruction visible on phones. The map supports direct manipulation, with button or keyboard paths for its core gestures.
+The [case study](https://moment-case-study-site.vercel.app) has the sketches, screenshots, and reasons behind these changes.
 
 ## How it’s built
 
-The frontend uses React, TypeScript, Vite, and Tailwind CSS. React Flow renders the maps, dnd-kit handles itinerary reordering, and Motion animates sheets and connection transitions. Shared rules govern whether two moments can connect, so the map and list paths give the same result.
+The frontend uses React, TypeScript, Vite, and Tailwind CSS. React Flow renders the maps, dnd-kit handles itinerary reordering, and Motion animates sheets and connection transitions. Dragging, tapping, and choosing from a list all use the same rules to decide whether two posts can connect, so the main feature doesn’t depend on dragging.
 
-Supabase provides email authentication, Postgres, photo storage, and live updates. The app saves chat messages through HTTPS and receives updates through Supabase Realtime over WebSockets. On reconnect, it reloads saved data to catch up on missed changes. Database access policies limit private spaces, chat, and plans to their members.
+Supabase provides email authentication, Postgres, photo storage, and live updates. The app saves chat messages through HTTPS and receives updates through Supabase Realtime over WebSockets. If a save fails because you’re offline, the app tries again when you reconnect. It also reloads saved data to catch up on missed changes. Database access policies limit private spaces, chat, and plans to their members.
+
+| Folder | What’s inside |
+| --- | --- |
+| `src/features/` | The app’s main screens |
+| `src/canvas/` | Shared pieces for the maps |
+| `src/lib/` | App logic, connection rules, plan ideas, and live sync |
+| `supabase/` | Database setup, access rules, and their tests |
+| `e2e/`, `e2e-live/` | Browser tests |
 
 ## Run locally
 
@@ -31,7 +47,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. With no Supabase configuration, the app loads sample data and saves changes in the browser. For real accounts and cross-device collaboration, follow [SETUP.md](SETUP.md).
+Open the URL Vite prints. Without Supabase set up, the app uses sample data and saves changes in the browser. To use the sample data even when Supabase is set up, run `npm run demo`. For real accounts and cross-device collaboration, follow [SETUP.md](SETUP.md).
 
 | Command | What it checks |
 | --- | --- |
