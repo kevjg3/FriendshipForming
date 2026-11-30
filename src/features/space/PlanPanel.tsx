@@ -3,6 +3,7 @@ import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, Clock, TriangleAlert, CalendarCheck, CalendarPlus, Check, Download, GripVertical, Lightbulb, MapPin, Pencil, Plus, Send, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button, buttonClass, IconButton } from '../../components/ui/Button'
 import { PillSelect } from '../../components/ui/PillSelect'
@@ -16,7 +17,7 @@ import { photoUrl } from '../../lib/photo'
 import { planTiming, stopEndLabel } from '../../lib/planTiming'
 import { getMoment, getProfile, planFor, planHistory, planIsLocked, planIsSet, spaceMoments, stopsFor } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
-import { suggestStops } from '../../lib/suggest'
+import { suggestPlanIdeas } from '../../lib/suggest'
 import { dateOptions, DURATION_OPTIONS, formatDate, formatDuration, formatTime, TIME_OPTIONS } from '../../lib/time'
 import { addBlankStop, addMomentToPlan, addTemplateToPlan, announce, changePlan, ensurePlan, reopenForChanges } from './planActions'
 
@@ -260,7 +261,7 @@ export function PlanPanel({ space }: PlanPanelProps) {
   const members = space.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
   const shared = spaceMoments(db, space.id)
   const unplanned = shared.filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
-  const ideas = suggestStops(space, members, stops, PLAN_TEMPLATES, shared.map((moment) => moment.place))
+  const ideas = suggestPlanIdeas(db, space, members, stops, PLAN_TEMPLATES, shared.map((moment) => moment.place))
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const everyone = space.memberIds.length > 2 ? 'you all' : 'you both'
   const timing = planTiming(stops)
@@ -425,16 +426,20 @@ export function PlanPanel({ space }: PlanPanelProps) {
               <Lightbulb size={16} aria-hidden /> Ideas based on what {everyone} like
             </h3>
             <ul className="mt-2 space-y-2">
-              {ideas.map(({ template, because }) => (
+              {ideas.map(({ template, because, source }) => (
                 <li key={template.id} className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-3">
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{template.title}</span>
                     <span className="block truncate text-sm text-ink-muted">
-                      {template.place} · {template.neighborhood}
+                      {[template.place, template.neighborhood].filter(Boolean).join(' · ') || 'Choose a place together'}
                     </span>
-                    <span className="block text-sm text-lavender-ink">Because {everyone} like {formatInterests(because, 2)}</span>
+                    <span className="block text-sm text-lavender-ink">
+                      {source === 'history' ? 'From a past plan in this space'
+                        : source === 'moment' ? `From a moment tagged ${formatInterests(because, 2)}`
+                        : `Because ${everyone} like ${formatInterests(because, 2)}`}
+                    </span>
                   </span>
-                  <Button variant="secondary" size="sm" icon={Plus} aria-label={`Add ${template.title} at ${template.place} to the plan`} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
+                  <Button variant="secondary" size="sm" icon={Plus} aria-label={`Add ${template.title}${template.place ? ` at ${template.place}` : ''} to the plan`} onClick={() => addTemplateToPlan(space, template) && toast.success(`Added “${template.title}”`)}>
                     Add
                   </Button>
                 </li>
@@ -448,7 +453,37 @@ export function PlanPanel({ space }: PlanPanelProps) {
             Add your own stop
           </Button>
         )}
-        {history.length > 0 && <section className="border-t border-line pt-4" aria-label="Past plans"><h3 className="font-display text-xl">Past plans</h3><ul className="mt-3 space-y-2">{history.map((past) => <li key={past.id} className="rounded-card border border-line bg-surface p-3"><p className="font-semibold">{past.title}</p><p className="text-sm text-ink-muted">{formatDate(past.date)} · {stopsFor(db, past.id).length} stops</p><Button variant="ghost" size="sm" className="mt-1" onClick={() => downloadCalendar(past, stopsFor(db, past.id))}>Export itinerary</Button></li>)}</ul></section>}
+        {history.length > 0 && (
+          <section className="border-t border-line pt-4" aria-label="Past plans">
+            <h3 className="font-display text-xl">Past plans</h3>
+            <ul className="mt-3 space-y-2">
+              {history.map(past => {
+                const pastStops = stopsFor(db, past.id)
+                return (
+                  <li key={past.id} className="rounded-card border border-line bg-surface p-3">
+                    <p className="font-semibold">{past.title}</p>
+                    <p className="text-sm text-ink-muted">{formatDate(past.date)} · {pastStops.length} stops</p>
+                    <Button variant="ghost" size="sm" className="mt-1" onClick={() => downloadCalendar(past, pastStops)}>Export itinerary</Button>
+                    {pastStops.some(stop => !stop.momentId) && (
+                      <details className="mt-2 text-sm">
+                        <summary className="cursor-pointer font-semibold">Share a stop as a moment</summary>
+                        <ul>
+                          {pastStops.filter(stop => !stop.momentId).map(stop => (
+                            <li key={stop.id}>
+                              <Link className="inline-flex min-h-11 items-center text-lavender-ink underline" to={`/post?stop=${encodeURIComponent(stop.id)}`}>
+                                {stop.title}{stop.place && ` · ${stop.place}`}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   )

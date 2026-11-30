@@ -24,17 +24,19 @@ import { momentGraphHref } from '../explore/useExplore'
 
 const CAPTION_LIMIT = 140
 const PLACE_LIMIT = 40
-const draftSchema = z.object({ photo: z.string(), caption: z.string().max(CAPTION_LIMIT), place: z.string().max(PLACE_LIMIT), neighborhood: z.string(), date: z.string(), interests: z.array(z.string()) })
+const STOP_PLACE_LIMIT = 80
+const ACTIVITY_LIMIT = 80
+const draftSchema = z.object({ activity: z.string().max(ACTIVITY_LIMIT).default(''), photo: z.string(), caption: z.string().max(CAPTION_LIMIT), place: z.string().max(STOP_PLACE_LIMIT), neighborhood: z.string(), date: z.string(), interests: z.array(z.string()) })
 
 type Field = 'photo' | 'caption' | 'place' | 'neighborhood' | 'date' | 'interests'
 
 const INPUT = 'mt-1 w-full rounded-xl border bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none'
 
-function buildSchema(today: string) {
+function buildSchema(today: string, placeLimit: number) {
   return z.object({
     photo: z.string().min(1, 'Add a photo.'),
     caption: z.string().trim().min(3, 'Say a few words about the moment.').max(CAPTION_LIMIT, `Keep it under ${CAPTION_LIMIT} characters.`),
-    place: z.string().trim().min(2, 'Where was this?').max(PLACE_LIMIT, `Keep the place under ${PLACE_LIMIT} characters.`),
+    place: z.string().trim().min(2, 'Where was this?').max(placeLimit, `Keep the place under ${placeLimit} characters.`),
     neighborhood: z.enum(NEIGHBORHOODS, { message: 'Choose a neighborhood.' }),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.').refine((value) => value <= today, 'The date cannot be in the future.'),
     interests: z.array(z.string()).min(1, 'Tag at least one interest so the right people find it.'),
@@ -90,9 +92,17 @@ export default function PostPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const sourceIds = (params.get('i') ?? '').split(',').filter((id) => getInterest(id)).slice(0, 2)
   const topic = params.get('topic')?.trim().slice(0, INTEREST_NAME_MAX) ?? ''
-  const draftContext = recipient ? target!.id : sourceIds.length ? `interest:${sourceIds.join(',')}` : topic ? `topic:${topic}` : 'new'
+  const stopId = params.get('stop')
+  const pastStop = stopId && !recipient ? db.planStops.find(stop => stop.id === stopId) : undefined
+  const pastPlan = pastStop && db.plans.find(plan => plan.id === pastStop.planId && plan.status === 'archived')
+  const pastSpace = pastPlan && db.spaces.find(space => space.id === pastPlan.spaceId && space.memberIds.includes(me.id))
+  const sharedStop = pastSpace ? pastStop : undefined
+  const placeLimit = sharedStop ? STOP_PLACE_LIMIT : PLACE_LIMIT
+  const draftContext = sharedStop ? `stop:${sharedStop.id}` : recipient ? target!.id : sourceIds.length ? `interest:${sourceIds.join(',')}` : topic ? `topic:${topic}` : 'new'
   const [draft, setDraft, clearDraft] = useSessionDraft(`moment.post-draft.${me.id}.${draftContext}`, draftSchema, {
-    photo: '', caption: '', place: '', neighborhood: me.neighborhood, date: today, interests: recipient ? target!.interestIds : [...new Set(sourceIds.flatMap(ancestorsOf))],
+    photo: '', caption: '', activity: sharedStop?.title ?? '', place: sharedStop?.place ?? '',
+    neighborhood: me.neighborhood, date: sharedStop && pastPlan && pastPlan.date < today ? pastPlan.date : today,
+    interests: recipient ? target!.interestIds : [...new Set((pastSpace?.interestIds ?? sourceIds).flatMap(ancestorsOf))],
   })
   const { photo, caption, place, neighborhood, date, interests } = draft
   const setPhoto = (photo: string) => setDraft((current) => ({ ...current, photo }))
@@ -130,7 +140,7 @@ export default function PostPage() {
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (publishing || preparing) return
-    const parsed = buildSchema(today).safeParse({ photo, caption, place, neighborhood, date, interests: tags })
+    const parsed = buildSchema(today, placeLimit).safeParse({ photo, caption, place, neighborhood, date, interests: tags })
     if (!parsed.success) {
       const next: Partial<Record<Field, string>> = {}
       for (const issue of parsed.error.issues) {
@@ -145,7 +155,7 @@ export default function PostPage() {
     }
     const moment: Moment = {
       id: newId('m'), ownerId: me.id, photo: parsed.data.photo, caption: parsed.data.caption, place: parsed.data.place,
-      neighborhood: parsed.data.neighborhood, date: parsed.data.date, interestIds: parsed.data.interests, activity: '', createdAt: Date.now(),
+      neighborhood: parsed.data.neighborhood, date: parsed.data.date, interestIds: parsed.data.interests, activity: draft.activity.trim(), createdAt: Date.now(),
     }
     const failure = demo
       ? "Couldn't post: this browser's storage is full. Try one of the sample photos, or reset the demo data."
@@ -218,13 +228,24 @@ export default function PostPage() {
               {errorText('caption')}
             </label>
 
+            <label className="block">
+              <span className="font-semibold">Activity to recommend (optional)</span>
+              <input
+                className={`${INPUT} border-line`}
+                value={draft.activity}
+                maxLength={ACTIVITY_LIMIT}
+                onChange={event => setDraft({ ...draft, activity: event.target.value })}
+                placeholder="Try a beginner climbing session"
+              />
+            </label>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className="font-semibold">Place</span>
                 <input
                   id="post-place"
                   value={place}
-                  maxLength={PLACE_LIMIT}
+                  maxLength={placeLimit}
                   onChange={(event) => {
                     setPlace(event.target.value)
                     clear('place')
