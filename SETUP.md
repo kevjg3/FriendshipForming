@@ -19,12 +19,19 @@ Time needed: about 15 minutes.
    and the `photos` storage bucket.
 3. Then apply `supabase/migrations/20261118000000_review_hardening.sql`. It adds transactional,
    retry-safe saves, server-generated events, read markers, plan history, blocking and reports.
+4. Apply the other three the same way, in this order:
+   - `supabase/migrations/20261118100000_quiet_conflicts.sql` avoids a conflict message when a saved
+     change is already in place.
+   - `supabase/migrations/20261119000000_undo_delete.sql` lets people delete moments, their own
+     messages and their account, and end connections.
+   - `supabase/migrations/20261119100000_list_own_photos.sql` lets people list their own photos, so
+     deleting an account can remove them too.
 
 **Existing project:** apply only migrations that have not already run, in timestamp order. Do not
 paste the original creation script again. If the initial schema was created through SQL Editor,
 reconcile its already-applied version with the remote migration history before using automated
 migrations. Check the installed CLI's help and the [migration repair reference](https://supabase.com/docs/reference/cli/supabase-migration-repair).
-The new frontend requires the hardening migration; coordinate the database update and frontend
+The current frontend requires all five migrations; coordinate the database update and frontend
 release, then reload old app tabs. The hardening migration was applied to the linked
 FriendshipForming project after the missing-`reports` startup error; other projects still need it.
 
