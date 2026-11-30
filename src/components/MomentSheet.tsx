@@ -1,3 +1,4 @@
+import { ConnectionTip } from './ConnectionTip'
 import { DeleteMoment } from './DeleteMoment'
 import { MomentConnections } from './MomentConnections'
 import { Bookmark, CalendarDays, MapPin, Network } from 'lucide-react'
@@ -97,7 +98,7 @@ export function MomentSheet() {
             <InterestTag key={id} id={id} />
           ))}
         </div>
-        {cta?.hint && <p className="text-sm text-ink-muted">{cta.hint}</p>}
+        {cta?.hint && <ConnectionTip hint={cta.hint} />}
         {!mine && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         <Link replace to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Network size={16} aria-hidden /> See where this sits on the map

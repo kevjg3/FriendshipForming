@@ -38,7 +38,7 @@ export function momentCta(db: Db, meId: Id, moment: Moment): MomentCta | null {
       return {
         label: `Connect with ${ownerName}`,
         hint: moment.interestIds.length
-          ? `Send a moment of your own that shares an interest with this one, like ${interestName(moment.interestIds[0])}.`
+          ? `Try sending one of your moments with a shared interest like ${interestName(moment.interestIds[0])}.`
           : 'Choose one of your moments to send with your request.',
         icon: Link2,
         to: `/connect/${moment.id}`,
