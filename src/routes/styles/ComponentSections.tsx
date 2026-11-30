@@ -121,7 +121,7 @@ export function NodeSection() {
 }
 
 const EDGES = [
-  { label: 'Suggested', stroke: 'var(--color-ink-muted)', dash: '2 6', width: 1.5, className: '' },
+  { label: 'Suggested', stroke: 'var(--color-ink)', dash: '0.1 8', width: 3, className: '' },
   { label: 'Pending', stroke: 'var(--color-lavender)', dash: '8 8', width: 2.5, className: 'edge-pending' },
   { label: 'Accepted', stroke: 'var(--color-star)', dash: undefined, width: 3, className: '' },
 ]

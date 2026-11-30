@@ -192,7 +192,7 @@ body {
 
 @keyframes dash {
   to {
-    stroke-dashoffset: -16;
+    stroke-dashoffset: var(--dash-shift, -16px);
   }
 }
 

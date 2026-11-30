@@ -19,11 +19,11 @@ import { toast } from '../../components/ui/Toast'
 import type { Id, Profile, Space } from '../../data/types'
 import { act } from '../../lib/act'
 import { useIsDesktop } from '../../lib/hooks'
-import { expand, formatInterests, matchesAll, sharedInterests } from '../../lib/interests'
+import { formatInterests, matchesAll, sharedInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
 import { matchHref, useMapMatches } from './useMapMatches'
 import { overlapScore, personScore } from '../../lib/score'
-import { friendIds, getProfile, isBlocked, momentsBy, relationship } from '../../lib/selectors'
+import { friendIds, getProfile, momentsBy, peopleInto, relationship } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { GroupSheet } from './GroupSheet'
 import { useExplore, useMomentSheet } from './useExplore'
@@ -34,7 +34,7 @@ const LEGEND = ['accepted', 'pending', 'suggested', 'friend', 'member'] as const
 const ME = 'me'
 const MORE = 'more'
 const CENTER: Point = { x: 0, y: 0 }
-const SUGGESTED_EDGES = 3
+const SUGGESTED_EDGES = 6
 const MIN_GROUP_PICKS = 2
 /** Height of the controls row that floats under the level switch. */
 const SECOND_ROW = 48
@@ -76,9 +76,9 @@ function assignSlots(groups: Space[], slots: Point[], positions: Map<Id, Point>)
 }
 
 /**
- * The people behind the moments. You are in the middle; people are placed by how much they share
- * with you, and groups sit beside their members. Select someone to see their corner of the network,
- * or pick several people to start a group.
+ * The people behind the moments. You are in the middle; your connections are placed first, then
+ * possible matches, then whoever shares the most with you, and groups sit beside their members.
+ * Select someone to see their corner of the network, or pick several people to start a group.
  */
 export function PeopleCanvas() {
   const db = useDb()
@@ -118,11 +118,9 @@ export function PeopleCanvas() {
   }, [db, friends, me.id])
 
   const { people, hiddenCount, groups } = useMemo(() => {
-    const matching = db.profiles
-      .filter((profile) => profile.id !== me.id && !isBlocked(db, me.id, profile.id))
-      .filter((profile) => matchesByPerson.has(profile.id) || explore.interests.every((id) => expand(profile.interestIds).has(id)))
+    const matching = peopleInto(db, me.id, explore.interests)
       .filter((profile) => scope === 'everyone' || network.has(profile.id))
-      .sort((a, b) => Number(matchesByPerson.has(b.id)) - Number(matchesByPerson.has(a.id)) || Number(friends.has(b.id)) - Number(friends.has(a.id)) || personScore(me, b) - personScore(me, a))
+      .sort((a, b) => Number(friends.has(b.id)) - Number(friends.has(a.id)) || Number(matchesByPerson.has(b.id)) - Number(matchesByPerson.has(a.id)) || personScore(me, b) - personScore(me, a))
     const limit = showAll ? matching.length : spec.maxPeople
     const focused = explore.focus ? matching.find((profile) => profile.id === explore.focus) : undefined
     const top = matching.slice(0, limit)
@@ -205,7 +203,8 @@ export function PeopleCanvas() {
 
     for (const person of people) {
       const relation = relationship(db, me.id, person.id)
-      const shared = sharedInterests(me.interestIds, person.interestIds)
+      // What your matching posts share, or else what your profiles do.
+      const shared = matchesByPerson.get(person.id)?.shared ?? sharedInterests(me.interestIds, person.interestIds)
       const selected = selectedId === person.id
       if (relation.kind === 'friends') {
         result.push(link(`me-${person.id}`, ME, person.id, { kind: 'accepted', label: selected ? formatInterests(relation.space.interestIds, 1) : undefined, dim: faded(me.id, person.id) }))
@@ -228,7 +227,7 @@ export function PeopleCanvas() {
       }
     }
     return result
-  }, [db, me, people, groups, neighbours, selectedId, selectedGroup])
+  }, [db, me, people, groups, neighbours, selectedId, selectedGroup, matchesByPerson])
 
   const togglePick = useCallback((id: Id) => setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id])), [])
 
@@ -263,6 +262,8 @@ export function PeopleCanvas() {
   const cardKey = !picking && (selectedId === ME || selectedPerson || selectedGroup) ? selectedId : null
   /** Nobody else to show with this filter: the map still shows you, with a docked note beside you. */
   const alone = people.length === 0 && !picking
+  /** Your network has people in it, but the selected interests hide them all. */
+  const networkFilteredOut = explore.interests.length > 0 && peopleInto(db, me.id, []).some((profile) => network.has(profile.id))
   /** Space the "just you" card takes at the bottom of the map, as measured. */
   const [aloneHeight, setAloneHeight] = useState(0)
   const focus: CanvasFocus | null =
@@ -383,7 +384,7 @@ export function PeopleCanvas() {
     <>
       <Canvas
         legend={LEGEND}
-        label="People near you. You are in the middle; people are placed by how much they share with you, and groups sit beside their members. Select a person or group for details."
+        label="People near you. You are in the middle; people you are connected with come first, then possible matches, and groups sit beside their members. Select a person or group for details."
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
@@ -417,7 +418,15 @@ export function PeopleCanvas() {
 
       {/* Docked like any other card, with the map fitted around it, so it never sits on top of you. */}
       <DockCard cardKey={alone && !cardKey ? `alone-${scope}` : null} onHeight={setAloneHeight}>
-        {scope === 'network' ? (
+        {scope === 'network' && networkFilteredOut ? (
+          <EmptyState
+            docked
+            icon={Users}
+            title="Just you so far"
+            body="Nobody in your network matches this filter."
+            action={<Button variant="secondary" onClick={() => explore.set({ interests: [], focus: null })}>Show all interests</Button>}
+          />
+        ) : scope === 'network' ? (
           <EmptyState
             docked
             icon={Users}
@@ -455,7 +464,7 @@ export function PeopleCanvas() {
 
       {!cardKey && !picking && people.length > 0 && (
         <CanvasHint>
-          Closer to you means more in common. Select someone to see who they know.
+          Your connections come first, then possible matches. Select someone to see who they know.
         </CanvasHint>
       )}
 
@@ -463,7 +472,7 @@ export function PeopleCanvas() {
         {selectedId === ME ? (
           <>
             <h2 className="pr-8 font-display text-2xl">You are here</h2>
-            <p className="mt-1 text-ink-muted">Solid lines are people you are connected with. Dotted lines suggest people who share the most with you.</p>
+            <p className="mt-1 text-ink-muted">Solid lines are people you are connected with. Dotted lines are people you could connect with.</p>
             <Link to="/profile?tab=interests" className={`${buttonClass({ variant: 'secondary' })} mt-3`}>
               <UserRoundPen size={18} aria-hidden /> Edit your interests
             </Link>

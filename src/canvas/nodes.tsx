@@ -49,7 +49,7 @@ interface TopicData extends NodeState {
   interestId: string
   count: number
 }
-interface MomentData extends NodeState {
+export interface MomentData extends NodeState {
   match?: boolean
   photo: string
   /** Read by screen readers; also shown under the node unless `quiet`. */

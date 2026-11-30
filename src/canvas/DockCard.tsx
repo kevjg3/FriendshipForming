@@ -51,11 +51,12 @@ export function DockCard({ cardKey, onClose, children, lift = 0, onHeight }: Doc
           <motion.section
             ref={measure}
             key={cardKey}
+            tabIndex={-1}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.18 }}
-            className="paper pointer-events-auto relative w-full max-w-[26rem] rounded-card border border-line bg-surface p-4 shadow-lift"
+            className="paper pointer-events-auto relative w-full max-w-[26rem] rounded-card border border-line bg-surface p-4 shadow-lift outline-none"
           >
             {onClose && (
               <button
