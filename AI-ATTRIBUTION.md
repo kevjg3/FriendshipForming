@@ -74,7 +74,7 @@ An existing test required map text to remain at least 14px on a laptop. When one
 - The "Demo data" marker is plain text.
 - Loading dots fade in once instead of pulsing in a loop.
 
-**21. Sign-in headline (11/29).** On shorter laptop screens, the interest circles on the sign-in page overlapped the headline. An AI tool found this while checking the live app, and I chose to fix it before the demo. AI gave the circles their own space between the logo and the headline, sized them to fit, and added tests at ten screen sizes.
+**21. Sign-in headline (11/29).** On shorter laptop screens, the interest circles on the sign-in page overlapped the headline. A user test found this while checking the live app, and I had to fix it before the demo. I chose to give the circles their own space between the logo and the headline, sized them to fit, and added tests at ten screen sizes.
 
 ## Code and assets from other sources
 
