@@ -37,6 +37,39 @@ test('unlinking two moments in a space can be undone', async ({ page }) => {
   expect(await storedCount(page, 'spaceLinks')).toBe(before)
 })
 
+test('two linked posts can be unlinked from the map card, keeping the keyboard there, and undone', async ({ page }) => {
+  await page.goto('/?view=moments&focus=nia-firstfriday')
+  await settle(page)
+  const before = await storedCount(page, 'spaceLinks')
+  const spaces = await storedCount(page, 'spaces')
+  const possible = page.getByTestId('rf__edge-suggested-maya-gallery-nia-firstfriday')
+  await expect(possible).toHaveCount(0)
+  await page.getByRole('button', { name: 'Unlink from Half Light Gallery' }).press('Enter')
+  // The link goes, the space stays, and the pair is a possible connection again.
+  expect(await storedCount(page, 'spaceLinks')).toBe(before - 1)
+  expect(await storedCount(page, 'spaces')).toBe(spaces)
+  await expect(possible).toHaveCount(1)
+  const card = page.locator('section.paper').filter({ hasText: 'Nia\'s moment' })
+  expect(await card.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(await storedCount(page, 'spaceLinks')).toBe(before)
+  await expect(possible).toHaveCount(0)
+  await expect(page.getByText(/This moment is linked to your post at/)).toBeVisible()
+})
+
+test('two linked posts can be unlinked from the post’s details, keeping the keyboard there', async ({ page }) => {
+  await page.goto('/?m=nia-firstfriday')
+  const detail = page.getByRole('dialog')
+  const before = await storedCount(page, 'spaceLinks')
+  await detail.getByRole('button', { name: 'Unlink from Half Light Gallery' }).press('Enter')
+  expect(await storedCount(page, 'spaceLinks')).toBe(before - 1)
+  await expect(detail.getByText(/This moment is linked to/)).toHaveCount(0)
+  expect(await detail.evaluate((element) => element.contains(document.activeElement))).toBe(true)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(await storedCount(page, 'spaceLinks')).toBe(before)
+  await expect(detail.getByText(/This moment is linked to your post at/)).toBeVisible()
+})
+
 test('removing a plan stop can be undone', async ({ page }) => {
   await page.goto('/space/s-maya-nia?tab=plan')
   const before = await storedCount(page, 'planStops')

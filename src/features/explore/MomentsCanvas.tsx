@@ -4,12 +4,14 @@ import type { OnNodeDrag } from '@xyflow/react'
 import { Expand, UserRoundPen } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Canvas, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
+import { Canvas, EDGE_PADDING, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
 import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
+import { placeLineLabels } from './momentLabels'
 import { momentLayout } from './momentLayout'
 import { nearest, type Point } from '../../canvas/geometry'
+import { labelScaleStepAt } from '../../canvas/labelScale'
 import type { CanvasNode, DropState } from '../../canvas/nodes'
 import { useSyncedNodes } from '../../canvas/useSyncedNodes'
 import { momentCta } from '../../components/momentCta'
@@ -33,8 +35,22 @@ import { useExplore, useMomentSheet } from './useExplore'
 const CAPTION_WORDS = 6
 function shortCaption(caption: string): string {
   const words = caption.trim().split(/\s+/)
-  return words.length > CAPTION_WORDS ? `${words.slice(0, CAPTION_WORDS).join(' ')}…` : words.join(' ')
+  return words.length > CAPTION_WORDS ? `${words.slice(0, CAPTION_WORDS).join(' ').replace(/[.,;:!?]+$/, '')}…` : words.join(' ')
 }
+
+const momentTitle = (moment: Moment): string => shortCaption(moment.caption) || moment.place
+
+const MAX_NAMED = 3
+const ANY_OF = new Intl.ListFormat('en', { type: 'disjunction' })
+const ALL_OF = new Intl.ListFormat('en', { type: 'conjunction' })
+/** "A or B", or "A, B, C, and 2 more". */
+function nameSome(names: readonly string[]): string {
+  const unique = [...new Set(names)]
+  return unique.length > MAX_NAMED ? ALL_OF.format([...unique.slice(0, MAX_NAMED), `${unique.length - MAX_NAMED} more`]) : ANY_OF.format(unique)
+}
+
+/** The same key whichever end a line starts from. */
+const pairKey = (a: Id, b: Id): string => [a, b].sort().join('|')
 
 /* Lines this map draws, for the map key. */
 const LEGEND = ['mine', 'suggested', 'pending', 'accepted'] as const
@@ -42,10 +58,15 @@ const LEGEND = ['mine', 'suggested', 'pending', 'accepted'] as const
 const ME = 'me'
 const MORE = 'more'
 const CENTER: Point = { x: 0, y: 0 }
-const SUGGESTED_EDGES = 3
+/** Possible connections drawn before anything is tapped: the best pair for each of this many posts. */
+const RESTING_LINES = 6
+/** With this many other posts or fewer, the map is zoomed in enough to show every caption in full. */
+const FEW_POSTS = 6
+/** Extra room (px) a two-line caption above a photo needs on such a map. */
+const CAPTION_ROOM = 12
 /** Height of the summary row that floats under the level switch. */
 const SECOND_ROW = 44
-/** How far up (px) a selected node is moved on a phone so the docked card does not cover it. */
+/** The least a selected node is moved up (px) on a phone, so the docked card does not cover it. */
 const PHONE_CARD_LIFT = 120
 
 /*
@@ -85,6 +106,10 @@ export function MomentsCanvas() {
   const [drag, setDrag] = useState<DragState | null>(null)
   /** Space the "nothing here" card takes at the bottom of the map, as measured. */
   const [emptyHeight, setEmptyHeight] = useState(0)
+  /** Space the open card takes at the bottom of the map, as measured. */
+  const [cardHeight, setCardHeight] = useState(0)
+  /** How much the map's text is enlarged at this zoom, which decides where line labels fit. */
+  const [labelScale, setLabelScale] = useState(1)
   const dragRef = useRef<DragState | null>(null)
   dragRef.current = drag
   const matches = useMapMatches(db, me.id)
@@ -105,9 +130,12 @@ export function MomentsCanvas() {
       if (visibleOthers.has(a)) linked.add(b)
       if (visibleOthers.has(b)) linked.add(a)
     }
+    // Then your best post for each match, so its dotted line has somewhere to start.
+    const bestFits = new Set(shown.map((moment) => matches.get(moment.id)?.ownId))
     const priority = (moment: Moment) => {
-      if (moment.id === explore.focus) return 3
-      if (linked.has(moment.id)) return 2
+      if (moment.id === explore.focus) return 4
+      if (linked.has(moment.id)) return 3
+      if (bestFits.has(moment.id)) return 2
       return Number(matchesAll(moment.interestIds, explore.interests))
     }
     const sorted = [...own].sort((a, b) => priority(b) - priority(a))
@@ -126,7 +154,27 @@ export function MomentsCanvas() {
   const selectedMoment = selectedId && selectedId !== ME ? getMoment(db, selectedId) : undefined
   const selectedIsOther = selectedMoment !== undefined && selectedMoment.ownerId !== me.id
 
+  /** Every possible connection between two posts on this map, each match's closest fit first. */
+  const possible = useMemo(() => {
+    const shown = new Set(mine.map((moment) => moment.id))
+    return others.flatMap((target) => (matches.get(target.id)?.pairs ?? []).filter((pair) => shown.has(pair.ownId)).map((pair) => ({ ...pair, target })))
+  }, [mine, others, matches])
+
+  /** What the selected post could connect to on this map, and what it is already joined to by a line. */
+  const { partners, joined } = useMemo(() => {
+    const ends = (a: Id, b: Id) => (a === selectedId ? [b] : b === selectedId ? [a] : [])
+    return {
+      partners: new Set(possible.flatMap((pair) => ends(pair.ownId, pair.target.id))),
+      joined: new Set([
+        ...db.spaceLinks.flatMap((item) => ends(item.a, item.b)),
+        ...db.connections.filter((item) => item.status === 'pending').flatMap((item) => ends(item.fromMomentId, item.toMomentId)),
+      ]),
+    }
+  }, [possible, db.spaceLinks, db.connections, selectedId])
+
   const derived = useMemo<CanvasNode[]>(() => {
+    // With possible connections to show, everything that is not one end of a line steps back.
+    const stepsBack = (id: Id) => partners.size > 0 && id !== selectedId && !partners.has(id) && !joined.has(id)
     const at = (id: Id) => positions.get(id) ?? CENTER
     const dropFor = (moment: Moment): DropState | undefined => {
       if (!drag) return undefined
@@ -157,15 +205,16 @@ export function MomentsCanvas() {
         draggable: true, zIndex: drag?.id === moment.id ? 40 : 5,
         data: {
           photo: moment.photo,
-          title: shortCaption(moment.caption) || moment.place,
+          title: momentTitle(moment),
           ariaLabel: `Your moment at ${moment.place}: ${shortCaption(moment.caption)}`,
           accent: 'var(--color-ink)',
           mine: true,
           compactCaption: compactCaptions,
           labelWidth: compactCaptions ? spec.mine + 8 : spec.mine * 1.6,
           active: selectedId === moment.id,
+          dim: !drag && stepsBack(moment.id),
           // When someone else's moment is selected, show which of yours could connect to it.
-          drop: !drag && selectedIsOther && selectedMoment && connectVerdict(db, me.id, moment.id, selectedMoment.id).ok ? 'candidate' : undefined,
+          drop: !drag && partners.has(moment.id) ? 'candidate' : undefined,
         },
       })),
       ...others.map<CanvasNode>((moment) => {
@@ -177,8 +226,8 @@ export function MomentsCanvas() {
           data: {
             labelAbove: captionsAbove.has(moment.id), photo: moment.photo, title: owner?.name ?? 'Someone', subtitle: moment.place, accent: styleFor(moment.interestIds[0] ?? 'books').color,
             active: selectedId === moment.id, halo: explore.focus === moment.id, match: matches.has(moment.id), tag: waitingOnMe.has(moment.id) ? 'Waiting' : relationship(db, me.id, moment.ownerId).kind === 'pending-out' ? 'Request sent' : undefined,
-            dim: drag ? !drag.verdicts.get(moment.id)?.ok : Boolean(selectedIsOther && !related),
-            drop: dropFor(moment),
+            dim: drag ? !drag.verdicts.get(moment.id)?.ok : partners.size > 0 ? stepsBack(moment.id) : Boolean(selectedIsOther && !related),
+            drop: drag ? dropFor(moment) : partners.has(moment.id) ? 'candidate' : undefined,
           },
         }
       }),
@@ -187,59 +236,61 @@ export function MomentsCanvas() {
       nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.other, height: spec.other, className: '', draggable: false, zIndex: 2, data: { destination: 'feed', count: hiddenCount, dim: Boolean(drag) } })
     }
     return nodes
-  }, [db, me, mine, others, hiddenCount, positions, spec, selectedId, selectedMoment, selectedIsOther, drag, explore.focus, matches])
+  }, [db, me, mine, others, hiddenCount, positions, spec, selectedId, selectedMoment, selectedIsOther, drag, explore.focus, matches, partners, joined])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
   const edges = useMemo<LinkEdge[]>(() => {
     const visible = new Set([...mine, ...others].map((moment) => moment.id))
     const mineIds = new Set(mine.map((moment) => moment.id))
-    const result: LinkEdge[] = mine.map((moment) => link(`mine-${moment.id}`, ME, moment.id, { kind: 'mine', dim: Boolean(drag) }))
-    const taken = new Set<Id>()
+    // With possible connections to show, lines that do not touch the selected post step back.
+    const stepsBack = (a: Id, b: Id) => !drag && partners.size > 0 && selectedId !== a && selectedId !== b
+    const branches = mine.map((moment) => link(`mine-${moment.id}`, ME, moment.id, { kind: 'mine', dim: Boolean(drag) || (stepsBack(ME, moment.id) && !partners.has(moment.id) && !joined.has(moment.id)) }))
+    const result: LinkEdge[] = []
+    /** Pairs that already have a line. Only the pair is taken: either post can still connect to others. */
+    const drawn = new Set<string>()
     // Reasons on lines appear once you select either end, so the map stays readable.
     const isEnd = (a: Id, b: Id) => selectedId === a || selectedId === b
 
     const obstacles = nodes.map((node) => ({ id: node.id, ...node.position, radius: (node.width ?? spec.other) / 2 + 14 }))
+    const clearOf = (a: Id, b: Id) => obstacles.filter((node) => node.id !== a && node.id !== b)
     for (const item of db.spaceLinks) {
       const [own, theirs] = mineIds.has(item.a) ? [item.a, item.b] : [item.b, item.a]
       if (!mineIds.has(own) || mineIds.has(theirs) || !visible.has(theirs)) continue
-      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', obstacles: obstacles.filter((node) => node.id !== own && node.id !== theirs), label: isEnd(own, theirs) || (!selectedId && visible.size <= 6) ? formatInterests(item.reasonIds, 1) || undefined : undefined }))
-      taken.add(theirs)
+      result.push(link(`accepted-${item.id}`, own, theirs, { kind: 'accepted', dim: stepsBack(own, theirs), obstacles: clearOf(own, theirs), label: isEnd(own, theirs) || (!selectedId && visible.size <= 6) ? formatInterests(item.reasonIds, 1) || undefined : undefined }))
+      drawn.add(pairKey(own, theirs))
     }
     for (const request of db.connections) {
       if (request.status !== 'pending' || !visible.has(request.fromMomentId) || !visible.has(request.toMomentId)) continue
       if (request.fromUserId !== me.id && request.toUserId !== me.id) continue
       const waitingOnMe = request.toUserId === me.id
       const otherName = getProfile(db, waitingOnMe ? request.fromUserId : request.toUserId)?.name ?? 'them'
-      result.push(link(`pending-${request.id}`, request.fromMomentId, request.toMomentId, { kind: 'pending', label: isEnd(request.fromMomentId, request.toMomentId) ? (waitingOnMe ? `${otherName} is waiting for you` : `Waiting for ${otherName}`) : undefined }))
-      taken.add(request.fromMomentId)
-      taken.add(request.toMomentId)
+      result.push(link(`pending-${request.id}`, request.fromMomentId, request.toMomentId, { kind: 'pending', dim: stepsBack(request.fromMomentId, request.toMomentId), label: isEnd(request.fromMomentId, request.toMomentId) ? (waitingOnMe ? `${otherName} is waiting for you` : `Waiting for ${otherName}`) : undefined }))
+      drawn.add(pairKey(request.fromMomentId, request.toMomentId))
     }
 
     if (drag?.target && drag.verdicts.get(drag.target)?.ok) {
       result.push(link('preview', drag.id, drag.target, { kind: 'pending' }))
     } else if (!drag) {
-      let suggested = 0
-      for (const moment of others) {
-        if (suggested >= SUGGESTED_EDGES) break
-        if (taken.has(moment.id)) continue
-        const best = mine
-          .map((own) => ({ own, verdict: connectVerdict(db, me.id, own.id, moment.id) }))
-          .filter((entry) => entry.verdict.ok)
-          .sort((a, b) => overlapScore(b.own.interestIds, moment.interestIds) - overlapScore(a.own.interestIds, moment.interestIds))[0]
-        if (!best || !best.verdict.ok) continue
+      const available = possible.filter((pair) => !drawn.has(pairKey(pair.ownId, pair.target.id)))
+      const best = new Map<Id, (typeof available)[number]>()
+      for (const pair of available) if (best.size < RESTING_LINES && !best.has(pair.target.id)) best.set(pair.target.id, pair)
+      for (const pair of available) {
+        const { ownId, target, shared } = pair
+        const selected = isEnd(ownId, target.id)
+        if (!selected && best.get(target.id) !== pair) continue
         result.push(
-          link(`suggested-${moment.id}`, best.own.id, moment.id, {
+          link(`suggested-${ownId}-${target.id}`, ownId, target.id, {
             kind: 'suggested',
-            label: isEnd(moment.id, best.own.id) ? formatInterests(best.verdict.shared, 1) : undefined,
-            dim: Boolean(selectedId && selectedId !== moment.id && selectedId !== best.own.id),
+            obstacles: clearOf(ownId, target.id),
+            label: selected ? formatInterests(shared, 1) : undefined,
+            dim: Boolean(selectedMoment) && !selected,
           }),
         )
-        suggested += 1
       }
     }
-    return result
-  }, [db, me.id, mine, others, drag, selectedId, nodes, spec.other])
+    return [...branches, ...placeLineLabels(result, nodes, labelScale)]
+  }, [db, me.id, mine, others, drag, selectedId, selectedMoment, nodes, spec.other, possible, partners, joined, labelScale])
 
   const onNodeDragStart = useCallback<OnNodeDrag>(
     (_, node) => {
@@ -292,14 +343,26 @@ export function MomentsCanvas() {
   }
   const cardKey = !drag && (selectedId === ME || selectedMoment) ? selectedId : null
   // On a phone the card covers the lower part of the map, so the selected node is lifted clear of it.
+  // A tall card needs more: enough to centre the node between the bars at the top and the card.
+  const lift = Math.max(PHONE_CARD_LIFT, (cardHeight - EDGE_PADDING.top - SECOND_ROW) / 2)
   const focus: CanvasFocus | null =
-    !isDesktop && cardKey ? { id: cardKey, lift: PHONE_CARD_LIFT } : explore.focus && explore.focus === selectedId ? { id: explore.focus, zoom: FOCUS_ZOOM } : null
+    !isDesktop && cardKey ? { id: cardKey, lift } : explore.focus && explore.focus === selectedId ? { id: explore.focus, zoom: FOCUS_ZOOM } : null
   const owner = selectedMoment ? getProfile(db, selectedMoment.ownerId) : undefined
   const match = selectedMoment && matches.get(selectedMoment.id)
   const cta = selectedMoment ? momentCta(db, me.id, selectedMoment) : null
   const relation = selectedIsOther ? relationship(db, me.id, selectedMoment.ownerId) : null
   const needsPost = selectedMoment && !match && relation?.kind === 'none'
   const alreadyConnected = !match && relation?.kind === 'friends'
+  const hasDotted = edges.some((edge) => edge.data?.kind === 'suggested')
+  // Yours are named even when they are not on this map; other people's only when they are.
+  const couldConnect = !selectedMoment
+    ? []
+    : selectedIsOther
+      ? (match?.pairs ?? []).flatMap(({ ownId, shared }) => {
+          const own = getMoment(db, ownId)
+          return own ? [`${momentTitle(own)} (${formatInterests(shared, 1)})`] : []
+        })
+      : possible.filter((pair) => pair.ownId === selectedMoment.id).map(({ target, shared }) => `${getProfile(db, target.ownerId)?.name ?? 'someone'} (${formatInterests(shared, 1)})`)
   const dragTarget = drag?.target ? getMoment(db, drag.target) : undefined
   const dragVerdict = drag?.target ? drag.verdicts.get(drag.target) : undefined
 
@@ -307,7 +370,7 @@ export function MomentsCanvas() {
     <>
       <Canvas
         legend={LEGEND}
-        label="Your constellation of moments. Your posts branch out from you. Gold lines join linked posts. Select a photo to see its details or connect."
+        label={`Your constellation of moments. Your posts branch out from you. Gold lines join linked posts.${hasDotted ? ' Dotted lines show posts you could connect.' : ''} Select a photo to see its details or connect.`}
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
@@ -316,6 +379,8 @@ export function MomentsCanvas() {
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         onBackgroundClick={closeCard}
+        roomAbove={others.length <= FEW_POSTS && derived.some((node) => node.data.labelAbove) ? CAPTION_ROOM : 0}
+        onZoom={(zoom) => setLabelScale(labelScaleStepAt(zoom))}
         fitKey={`${isDesktop}|${interestsKey}|${others.length}|${mine.length}`}
         fitIds={fitIds}
         focus={focus}
@@ -336,7 +401,9 @@ export function MomentsCanvas() {
           {!drag
             ? explore.interests.length === 2
               ? 'Other people’s posts here match both interests. Connect two posts that share an interest.'
-              : 'Tap a photo to explore. Gold lines join connected posts.'
+              : hasDotted
+                ? 'Dotted lines show posts you could connect. Tap a photo to see why.'
+                : 'Tap a photo to explore. Gold lines join connected posts.'
             : dragTarget && dragVerdict?.ok
               ? `Release to connect: you both like ${formatInterests(dragVerdict.shared, 2)}`
               : dragTarget && dragVerdict && !dragVerdict.ok
@@ -345,7 +412,7 @@ export function MomentsCanvas() {
         </CanvasHint>
       )}
 
-      <DockCard cardKey={cardKey} onClose={closeCard}>
+      <DockCard cardKey={cardKey} onClose={closeCard} onHeight={setCardHeight}>
         {selectedId === ME ? (
           <>
             <h2 className="pr-8 font-display text-2xl">You are here</h2>
@@ -372,9 +439,15 @@ export function MomentsCanvas() {
             {selectedIsOther ? (
               match ? <p className="mt-2 text-sm font-medium">You and {owner.name} both posted about {formatInterests(match.shared, 2)}.</p> :
               <SharedLine mine={me.interestIds} theirs={selectedMoment.interestIds} className="mt-2" />
-            ) : (
-              <p className="mt-2 text-sm text-ink-muted">Tap someone else’s photo to connect, or drag this post onto a highlighted photo.</p>
-            )}
+            ) : null}
+            {couldConnect.length > 0 ? (
+              <p className="mt-1 text-sm text-ink-muted">
+                <span>Could connect with {selectedIsOther ? 'your ' : ''}{nameSome(couldConnect)}.</span>
+                {!selectedIsOther && ' Tap an outlined photo, or drag this post onto it.'}
+              </p>
+            ) : !selectedIsOther && joined.size === 0 ? (
+              <p className="mt-2 text-sm text-ink-muted">No one on this map has a post that fits this one yet.</p>
+            ) : null}
             <div className="mt-3 flex flex-wrap gap-2">
               {needsPost && (
                 <Link to={`/post?connect=${encodeURIComponent(selectedMoment.id)}`} className={buttonClass()}>

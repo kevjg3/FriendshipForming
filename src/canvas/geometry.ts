@@ -65,35 +65,64 @@ export function concentric(center: Point, count: number, rings: ReadonlyArray<{ 
 
 export interface MapObstacle extends Point { radius: number }
 
-/** Choose the shallowest clear quadratic arc. The bend is the sideways offset at its midpoint. */
-export function routeMomentLink(start: Point, end: Point, obstacles: MapObstacle[]) {
+/** A rectangle around its centre. */
+export interface Box extends Point { width: number; height: number }
+
+export function boxesOverlap(a: Box, b: Box): boolean {
+  return Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height
+}
+
+/** The size of a line's label, and what it must not cover. */
+export interface LabelRoom { width: number; height: number; avoid: Box[] }
+
+const BENDS = [0, 32, -32, 64, -64, 96, -96, 144, -144, 208, -208]
+/** Where along a line its label may sit, the middle first. */
+const LABEL_SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7]
+/** A line only takes a gentle detour for its label's sake; deeper arcs are for getting around photos. */
+const MAX_LABEL_BEND = 64
+
+/**
+ * Choose the shallowest clear quadratic arc, and with `room`, one whose label also has a free spot.
+ * The bend is the sideways offset at its midpoint. Returns the path, where the label goes, and
+ * whether it is free there (if not, the arc and its middle are the same as without `room`).
+ */
+export function routeMomentLink(start: Point, end: Point, obstacles: MapObstacle[], room?: LabelRoom) {
   const dx = end.x - start.x
   const dy = end.y - start.y
   const length = Math.hypot(dx, dy) || 1
   const normal = { x: -dy / length, y: dx / length }
   const steps = Math.max(16, Math.ceil(length / 8))
+  const pointAt = (bend: number, t: number): Point => {
+    const offset = 4 * t * (1 - t) * bend
+    return { x: start.x + t * dx + offset * normal.x, y: start.y + t * dy + offset * normal.y }
+  }
+  const routed = (bend: number, label: Point, fits: boolean) => {
+    const control = { x: (start.x + end.x) / 2 + 2 * bend * normal.x, y: (start.y + end.y) / 2 + 2 * bend * normal.y }
+    return [`M ${start.x},${start.y} Q ${control.x},${control.y} ${end.x},${end.y}`, label.x, label.y, fits] as const
+  }
+  const freeSpot = (bend: number) =>
+    room && LABEL_SPOTS.map((t) => pointAt(bend, t)).find((point) => !room.avoid.some((box) => boxesOverlap({ ...point, width: room.width, height: room.height }, box)))
   let bestClearance = -Infinity
   let bestBend = 0
-  for (const bend of [0, 32, -32, 64, -64, 96, -96, 144, -144, 208, -208]) {
+  for (const bend of BENDS) {
     let clearance = Infinity
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps
-      const offset = 4 * t * (1 - t) * bend
-      const point = { x: start.x + t * dx + offset * normal.x, y: start.y + t * dy + offset * normal.y }
+      const point = pointAt(bend, i / steps)
       for (const obstacle of obstacles) {
         clearance = Math.min(clearance, distance(point, obstacle) - obstacle.radius)
       }
     }
-    if (clearance > bestClearance) {
+    // Once an arc is clear, deeper ones are only tried to find room for the label.
+    if (clearance > bestClearance && bestClearance < 0) {
       bestBend = bend
       bestClearance = clearance
     }
-    if (clearance >= 0) break
+    if (clearance < 0) continue
+    if (!room || (bend !== bestBend && Math.abs(bend) > MAX_LABEL_BEND)) break
+    const spot = freeSpot(bend)
+    if (spot) return routed(bend, spot, true)
   }
-  const midX = (start.x + end.x) / 2
-  const midY = (start.y + end.y) / 2
-  const x = normal.x * bestBend
-  const y = normal.y * bestBend
-  const path = `M ${start.x},${start.y} Q ${midX + 2 * x},${midY + 2 * y} ${end.x},${end.y}`
-  return [path, midX + x, midY + y] as const
+  // No arc is clear, or none of the clear ones has room: the best arc may still have a free spot.
+  const spot = freeSpot(bestBend)
+  return routed(bestBend, spot ?? pointAt(bestBend, 0.5), !room || spot !== undefined)
 }

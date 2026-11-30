@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
+import type { Db } from '../src/data/types'
 
 /** Time for a canvas to finish fitting its content after a navigation or layout change. */
 const SETTLE_MS = 900
@@ -27,6 +28,41 @@ export async function storedCount(page: Page, table: 'connections' | 'spaceLinks
   // Demo data now loads in its own chunk; navigation can finish before the store is installed.
   await page.locator('main#main').waitFor({ state: 'visible' })
   return page.evaluate((name) => JSON.parse(localStorage.getItem('moment.db') ?? '{}')[name]?.length ?? 0, table)
+}
+
+interface Scene {
+  /** Newest first. The viewer is Maya. */
+  posts: { id: string; owner: string; interests: string[]; caption?: string }[]
+  /** People Maya is connected with, and which posts are linked in their shared space. */
+  connected?: { with: string; links?: [string, string][] }[]
+  /** What someone picked for their profile, when it matters. */
+  picked?: Record<string, string[]>
+}
+
+/** Replaces the sample posts and connections with a small map. Go to a page afterwards to see it. */
+export async function arrange(page: Page, scene: Scene): Promise<void> {
+  await page.goto('/?mode=constellation')
+  await page.getByRole('button', { name: 'Browse all interests' }).waitFor()
+  await page.evaluate(({ posts, connected = [], picked = {} }) => {
+    const db: Db = JSON.parse(localStorage.getItem('moment.db')!)
+    const sample = db.moments[0]
+    const now = Date.now()
+    const interestsOf = (id: string) => posts.find((post) => post.id === id)!.interests
+    const next: Db = {
+      ...db,
+      profiles: db.profiles.map((profile) => ({ ...profile, interestIds: picked[profile.id] ?? profile.interestIds })),
+      moments: posts.map((post, i) => ({ ...sample, id: post.id, ownerId: post.owner, interestIds: post.interests, caption: post.caption ?? post.id, place: `${post.id} place`, createdAt: now - (i + 1) * 3_600_000 })),
+      spaces: connected.map((item) => ({
+        id: `s-${item.with}`, kind: 'pair', name: '', ownerId: 'maya', memberIds: ['maya', item.with], invitedIds: [], requestedIds: [],
+        interestIds: [], isPublic: false, createdAt: now,
+      })),
+      spaceLinks: connected.flatMap((item) => (item.links ?? []).map(([a, b]) => ({
+        id: `link-${a}-${b}`, spaceId: `s-${item.with}`, a, b, createdBy: 'maya', reasonIds: interestsOf(a).filter((id) => interestsOf(b).includes(id)),
+      }))),
+      connections: [], spaceNodes: [], saves: [], messages: [], plans: [], planStops: [], readMarkers: [],
+    }
+    localStorage.setItem('moment.db', JSON.stringify(next))
+  }, scene)
 }
 
 /**

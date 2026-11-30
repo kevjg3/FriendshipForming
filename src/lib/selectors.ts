@@ -96,6 +96,19 @@ export function overlapCount(db: Db, viewerId: Id, selected: readonly Id[]): num
 
 export const isBlocked = (db: Db, a: Id, b: Id): boolean => db.blocks.some((block) => (block.blockerId === a && block.blockedId === b) || (block.blockerId === b && block.blockedId === a))
 
+/**
+ * Everyone else who is into every selected interest: one they picked, or one they posted about.
+ * It does not depend on whether you can still connect, so connecting never makes someone disappear.
+ */
+export function peopleInto(db: Db, viewerId: Id, selected: readonly Id[]): Profile[] {
+  const posted = new Map<Id, Id[]>()
+  for (const { ownerId, interestIds } of db.moments) posted.set(ownerId, [...(posted.get(ownerId) ?? []), ...interestIds])
+  return db.profiles.filter((profile) => {
+    if (profile.id === viewerId || isBlocked(db, viewerId, profile.id)) return false
+    return matchesAll([...profile.interestIds, ...(posted.get(profile.id) ?? [])], selected)
+  })
+}
+
 export function pairSpace(db: Db, a: Id, b: Id): Space | undefined {
   if (a === b) return undefined
   return db.spaces.find((space) => space.kind === 'pair' && space.memberIds.includes(a) && space.memberIds.includes(b))

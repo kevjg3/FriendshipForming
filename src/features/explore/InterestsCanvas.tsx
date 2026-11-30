@@ -14,10 +14,10 @@ import { Button, buttonClass } from '../../components/ui/Button'
 import { toast } from '../../components/ui/Toast'
 import type { Id } from '../../data/types'
 import { useIsDesktop } from '../../lib/hooks'
-import { ancestorsOf, childrenOf, expand, formatInterests, getInterest, interestName, matchesAll, rootOf, rootsOf } from '../../lib/interests'
+import { ancestorsOf, childrenOf, formatInterests, getInterest, interestName, matchesAll, rootOf, rootsOf } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { mergeVerdict } from '../../lib/rules'
-import { isBlocked, momentsBy, overlapCount } from '../../lib/selectors'
+import { momentsBy, overlapCount, peopleInto } from '../../lib/selectors'
 import { useSeen } from '../../lib/seen'
 import { useInterestRing } from './useInterestRing'
 import { useDb, useMe } from '../../lib/store'
@@ -261,10 +261,7 @@ export function InterestsCanvas() {
   )
 
   const selectedMatches = matchedPosts.filter((post) => matchesAll(post.interestIds, selected))
-  const matchedOwners = new Set(selectedMatches.map((post) => post.ownerId))
-  const peopleCount = db.profiles.filter((profile) =>
-    profile.id !== me.id && !isBlocked(db, me.id, profile.id) && (matchedOwners.has(profile.id) || selected.every((id) => expand(profile.interestIds).has(id))),
-  ).length
+  const peopleCount = peopleInto(db, me.id, selected).length
   const peopleLabel = `${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}`
   const moments = count(selected)
   const ownMoment = focusId && moments === 0

@@ -1,6 +1,7 @@
 import { AlertCircle, Check, Info, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { waitForSaves } from '../../lib/store'
 
 type ToastKind = 'success' | 'error' | 'info'
@@ -64,7 +65,8 @@ function subscribe(listener: () => void): () => void {
 
 export function Toaster() {
   const current = useSyncExternalStore(subscribe, () => items)
-  return (
+  // Beside the sheets in <body>: inside the app's own layer, an open sheet would cover it and block Undo.
+  return createPortal(
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] md:pt-4" aria-live="polite">
       <AnimatePresence>
         {current.map((item) => {
@@ -99,6 +101,7 @@ export function Toaster() {
           )
         })}
       </AnimatePresence>
-    </div>
+    </div>,
+    document.body,
   )
 }

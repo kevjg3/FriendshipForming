@@ -158,6 +158,25 @@ Review: unit + DB rules 154 passed, e2e 167 passed (8 skipped), tsc/lint/build c
 - [x] `src/lib/seen.ts` one-time flags (JourneyGuide uses it); e2e `fixtures.ts` marks them seen
 - Review: unit 163 pass; e2e full suite green after fixes (new `map-drilldown`, `welcome` specs on laptop + phone); screenshots checked at 390×844 and 1440×900
 
+## Possible connections, unlink and People visibility (branch `feat/map-possible-connections`)
+- [x] One list of possible pairs (`mapMatches`) behind badges, dotted lines, outlines and card text
+- [x] Moments map: bright dotted lines for up to 6 matches; tapping a post shows all its pairs with reasons
+- [x] A linked or pending pair no longer hides a post's other possible pairs
+- [x] Line labels avoid photos, captions and each other
+- [x] Unlink, with Undo, on the map card and in post details (shared helper with the space graph)
+- [x] People map: someone stays under an interest they picked or posted about, before and after connecting (`peopleInto`)
+- [x] People map: connections first; honest empty "My network" message; matched people get a dotted line
+- [x] Unit, e2e (laptop + phone), mocked live, lint and build; screenshots at 1440×900 and 390×844
+- [x] Found while checking: toasts sat under open sheets, so Undo could not be clicked (now added to `<body>`, like sheets)
+- [x] Found while checking: the phone card hid the tapped photo (the map now uses the card's measured height)
+- [x] Found while checking: a name above a photo was cut off on small laptop maps (already on `main`)
+- [x] Code review: no critical or high findings. Fixed: Unlink on the map card lost keyboard focus; matching checked pairs with nothing in common. Left: Undo over an open sheet can be clicked but not reached with Tab
+- [ ] After it is live: check Jean shows on Kevin's People map, and unlink + Undo between two real accounts
+
+Changed from the plan: labels that do not fit are left out on gold and pending lines too, not just dotted ones. Sliding a label along a straight line could not fix the reported overlap, so a line may bend gently (up to 64) to make room. The button shows "Unlink" and is read out as "Unlink from {place}".
+
+Review: unit 190 passed, e2e 241 passed (8 skipped), mocked live 17 passed, lint and build clean. Each bug was reproduced by a failing test first. Line thickness is measured on screen, because `vector-effect: non-scaling-stroke` does nothing under React Flow's CSS zoom.
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

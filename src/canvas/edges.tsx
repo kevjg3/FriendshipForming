@@ -1,6 +1,7 @@
-import { BaseEdge, EdgeLabelRenderer, getStraightPath, type Edge, type EdgeProps } from '@xyflow/react'
-
-import { routeMomentLink, type MapObstacle } from './geometry'
+import { BaseEdge, EdgeLabelRenderer, getStraightPath, useStore, type Edge, type EdgeProps } from '@xyflow/react'
+import type { CSSProperties } from 'react'
+import { routeMomentLink, type LabelRoom, type MapObstacle } from './geometry'
+import { labelScaleStepAt } from './labelScale'
 
 export type LinkKind = 'tree' | 'overlap' | 'mine' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
 
@@ -11,6 +12,8 @@ export interface LinkData extends Record<string, unknown> {
   onLabelClick?: () => void
   labelHint?: string
   obstacles?: MapObstacle[]
+  /** Set when the label has a free spot: the line bends if it must to reach it. */
+  room?: LabelRoom
   weight?: number
   dim?: boolean
 }
@@ -19,14 +22,15 @@ export type LinkEdge = Edge<LinkData, 'link'>
 
 const MAX_OVERLAP_WIDTH = 7
 
-export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean }> = {
+/** `steady` lines keep their thickness on screen as the map zooms out, like its text does. */
+export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean; steady?: boolean }> = {
   tree: { stroke: 'var(--color-line)', width: 1.5 },
   overlap: { stroke: 'color-mix(in srgb, var(--color-line) 70%, var(--color-ink-muted))', width: 2 },
   mine: { stroke: 'var(--color-line)', width: 1.5 },
   member: { stroke: 'var(--color-line)', width: 1.5, dash: '2 6' },
-  suggested: { stroke: 'var(--color-ink-muted)', width: 1.5, dash: '2 7' },
-  pending: { stroke: 'var(--color-lavender)', width: 3, dash: '9 8', animated: true },
-  accepted: { stroke: 'var(--color-star)', width: 3.5 },
+  suggested: { stroke: 'var(--color-ink)', width: 3, dash: '0.1 8', steady: true },
+  pending: { stroke: 'var(--color-lavender)', width: 3, dash: '9 8', animated: true, steady: true },
+  accepted: { stroke: 'var(--color-star)', width: 3.5, steady: true },
   friend: { stroke: 'var(--color-star)', width: 2 },
 }
 
@@ -36,7 +40,7 @@ export const LINK_MEANING: Record<LinkKind, string> = {
   overlap: 'Interests that share moments (the number says how many)',
   mine: 'Your moments',
   member: 'Belongs to this group',
-  suggested: 'Something in common',
+  suggested: 'Possible connection (something in common)',
   pending: 'Request waiting for a reply',
   accepted: 'Connected',
   friend: 'Connected with each other',
@@ -49,10 +53,13 @@ export const LINK_MEANING: Record<LinkKind, string> = {
 function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
   const kind = data?.kind ?? 'tree'
   const style = LINK_STYLE[kind]
-  const [path, labelX, labelY] = data?.obstacles
-    ? routeMomentLink({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.obstacles)
+  const [path, labelX, labelY] = data?.obstacles || data?.room
+    ? routeMomentLink({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.obstacles ?? [], data.room)
     : getStraightPath({ sourceX, sourceY, targetX, targetY })
   const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.5 + (data?.weight ?? 1) * 0.9) : style.width
+  const zoomScale = useStore((state) => labelScaleStepAt(state.transform[2]))
+  const scale = style.steady ? zoomScale : 1
+  const dash = style.dash?.split(' ').map((part) => Number(part) * scale)
   const label = data?.label
 
   return (
@@ -63,12 +70,14 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
         className={style.animated ? 'edge-pending' : undefined}
         style={{
           stroke: style.stroke,
-          strokeWidth: width,
-          strokeDasharray: style.dash,
+          strokeWidth: width * scale,
+          strokeDasharray: dash?.join(' '),
           strokeLinecap: 'round',
           opacity: data?.dim ? 0.18 : 1,
           transition: 'opacity 200ms ease',
-        }}
+          // One full dash and gap, so the moving dashes loop without a jump.
+          '--dash-shift': dash && `${-dash.reduce((sum, part) => sum + part, 0)}px`,
+        } as CSSProperties}
         interactionWidth={0}
       />
       {label && !data?.dim && (

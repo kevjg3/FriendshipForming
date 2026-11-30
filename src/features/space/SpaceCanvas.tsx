@@ -10,6 +10,7 @@ import { useSyncedNodes } from '../../canvas/useSyncedNodes'
 import { Button } from '../../components/ui/Button'
 import { Photo } from '../../components/ui/Photo'
 import { toast } from '../../components/ui/Toast'
+import { unlinkMoments } from '../../components/unlinkMoments'
 import type { Id, Moment, Space } from '../../data/types'
 import { act } from '../../lib/act'
 import { useIsDesktop } from '../../lib/hooks'
@@ -289,10 +290,7 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
                   const otherId = item.a === selected.id ? item.b : item.a
                   const other = getMoment(db, otherId)
                   return (
-                    <Button key={item.id} variant="ghost" size="sm" icon={Unlink} onClick={() => act({ type: 'removeLink', linkId: item.id }) && toast.info('Link removed', {
-                      label: 'Undo',
-                      run: () => act({ type: 'linkMoments', linkId: item.id, spaceId: item.spaceId, a: item.a, b: item.b, createdBy: item.createdBy, reasonIds: item.reasonIds }),
-                    })}>
+                    <Button key={item.id} variant="ghost" size="sm" icon={Unlink} onClick={() => unlinkMoments(item)}>
                       Unlink from {other?.place ?? 'moment'}
                     </Button>
                   )

@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures'
+import type { Page } from '@playwright/test'
 import type { Db } from '../src/data/types'
-import { settle } from './helpers'
+import { arrange, settle } from './helpers'
 
 /** The map is a drill-down: interests first, then into one interest's moments or people, and back out. */
 
@@ -99,4 +100,171 @@ test('each eligible post counts once and sending a request removes its match', a
   await page.goto('/?mode=constellation&i=coffee')
   await expect(coffee).not.toHaveAccessibleName(/match/)
   await expect(page.getByText('Request sent. No other matches here yet.')).toBeVisible()
+})
+
+/* ── Possible connections on the moments map ─────────────────────────────────────────────────── */
+
+const line = (page: Page, id: string) => page.getByTestId(`rf__edge-${id}`)
+const lines = (page: Page, kind: string) => page.locator(`[data-testid^="rf__edge-${kind}-"]`)
+const photo = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`)
+/** The dashed outline on a post you could connect. */
+const outlined = (page: Page, id: string) => photo(page, id).locator('.outline-dashed.outline-lavender')
+const faded = (page: Page, id: string) => photo(page, id).locator('.opacity-30')
+const tap = (page: Page, id: string) => photo(page, id).getByRole('button').click()
+
+const TWO_FITS = [
+  { id: 'my-drake', owner: 'maya', interests: ['music'], caption: 'Drake concert' },
+  { id: 'my-raves', owner: 'maya', interests: ['music'], caption: 'John Summit' },
+  { id: 'my-chess', owner: 'maya', interests: ['art'], caption: 'Chess club' },
+  { id: 'their-show', owner: 'alex', interests: ['music'] },
+  { id: 'their-food', owner: 'leo', interests: ['food'] },
+]
+
+test('linking one pair leaves the post’s other possible pair on the map', async ({ page }) => {
+  await arrange(page, { posts: TWO_FITS, connected: [{ with: 'alex', links: [['my-raves', 'their-show']] }] })
+  await page.goto('/?view=moments')
+  await settle(page)
+  await expect(page.getByRole('button', { name: /^Alex.*, Match$/ })).toBeVisible()
+  await expect(lines(page, 'accepted')).toHaveCount(1)
+  await expect(line(page, 'suggested-my-drake-their-show')).toHaveCount(1)
+  await expect(line(page, 'suggested-my-raves-their-show')).toHaveCount(0)
+})
+
+test('tapping either post shows every pair it could make, and the card names them', async ({ page }) => {
+  await arrange(page, { posts: TWO_FITS })
+  await page.goto('/?view=moments')
+  await settle(page)
+  await expect(page.getByText('Dotted lines show posts you could connect. Tap a photo to see why.')).toBeVisible()
+  await expect(lines(page, 'suggested')).toHaveCount(1)
+
+  await tap(page, 'their-show')
+  await expect(lines(page, 'suggested')).toHaveCount(2)
+  await expect(page.getByText('Could connect with your Drake concert (Music) or John Summit (Music).')).toBeVisible()
+  for (const id of ['my-drake', 'my-raves']) await expect(outlined(page, id)).toHaveCount(1)
+  await expect(outlined(page, 'my-chess')).toHaveCount(0)
+  for (const id of ['my-chess', 'their-food']) await expect(faded(page, id)).toHaveCount(1)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await tap(page, 'my-raves')
+  await expect(line(page, 'suggested-my-raves-their-show')).toHaveCount(1)
+  await expect(page.getByText('Could connect with Alex (Music).')).toBeVisible()
+  await expect(outlined(page, 'their-show')).toHaveCount(1)
+  await expect(faded(page, 'their-food')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+
+  await tap(page, 'my-chess')
+  await expect(page.getByText('No one on this map has a post that fits this one yet.')).toBeVisible()
+  await expect(faded(page, 'their-food')).toHaveCount(0)
+})
+
+test('tapping yourself leaves the possible connections as they were', async ({ page }) => {
+  await arrange(page, { posts: TWO_FITS })
+  await page.goto('/?view=moments')
+  await settle(page)
+  await tap(page, 'me')
+  await expect(page.getByRole('heading', { name: 'You are here' })).toBeVisible()
+  // Lines fade over 200ms, so give them time to have faded.
+  await settle(page)
+  await expect(lines(page, 'suggested').locator('.react-flow__edge-path')).toHaveCSS('opacity', '1')
+})
+
+test('a busy map starts with six dotted lines, and tapping your post shows the rest', async ({ page }) => {
+  const others = ['alex', 'leo', 'zoe', 'nia', 'sam', 'kai', 'tess', 'ruth']
+  await arrange(page, { posts: [TWO_FITS[0], ...others.map((owner) => ({ id: `${owner}-show`, owner, interests: ['music'] }))] })
+  await page.goto('/?view=moments')
+  await settle(page)
+  await expect(lines(page, 'suggested')).toHaveCount(6)
+  await tap(page, 'my-drake')
+  await expect(lines(page, 'suggested')).toHaveCount(8)
+  await expect(page.getByText(/^Could connect with .+ \(Music\), .+ \(Music\), .+ \(Music\), and 5 more\.$/)).toBeVisible()
+})
+
+test('dotted and gold lines stay easy to see when a busy map is zoomed out, gold the thicker', async ({ page }) => {
+  await page.goto('/?view=moments')
+  await settle(page)
+  const onScreen = (kind: string) => lines(page, kind).first().locator('.react-flow__edge-path').evaluate((path) => {
+    const zoom = new DOMMatrix(getComputedStyle(path.closest('.react-flow__viewport')!).transform).a
+    const [dot, gap] = getComputedStyle(path).strokeDasharray.split(',').map(parseFloat)
+    return { zoom, width: parseFloat(getComputedStyle(path).strokeWidth) * zoom, period: (dot + gap) * zoom }
+  })
+  const dotted = await onScreen('suggested')
+  expect(dotted.zoom).toBeLessThan(0.9)
+  expect(dotted.width).toBeGreaterThanOrEqual(2.9)
+  // The dots stay separate, rather than running together into a solid line.
+  expect(dotted.period).toBeGreaterThan(dotted.width * 2)
+  expect((await onScreen('accepted')).width).toBeGreaterThan(dotted.width)
+})
+
+test('your best post for a match gets a place on the map, even when it is an old one', async ({ page }) => {
+  const newer = Array.from({ length: 7 }, (_, i) => ({ id: `my-art-${i}`, owner: 'maya', interests: ['art'] }))
+  await arrange(page, { posts: [...newer, TWO_FITS[0], TWO_FITS[3]] })
+  await page.goto('/?view=moments')
+  await settle(page)
+  await expect(line(page, 'suggested-my-drake-their-show')).toHaveCount(1)
+})
+
+test('under a filter, your post’s card only names posts on this map', async ({ page }) => {
+  await arrange(page, { posts: [{ id: 'my-both', owner: 'maya', interests: ['music', 'food'] }, TWO_FITS[3], TWO_FITS[4]] })
+  await page.goto('/?view=moments&i=music')
+  await settle(page)
+  await tap(page, 'my-both')
+  await expect(page.getByText('Could connect with Alex (Music).')).toBeVisible()
+})
+
+test('a map with nothing to connect does not mention dotted lines', async ({ page }) => {
+  await arrange(page, { posts: [TWO_FITS[2], TWO_FITS[3]] })
+  await page.goto('/?view=moments')
+  await settle(page)
+  await expect(page.getByText('Tap a photo to explore. Gold lines join connected posts.')).toBeVisible()
+  await expect(lines(page, 'suggested')).toHaveCount(0)
+})
+
+/* ── Who is on the people map ────────────────────────────────────────────────────────────────── */
+
+/** Alex posted about music but picked only food, and their one pair with Maya is already linked. */
+const POSTED_NOT_PICKED = {
+  posts: [TWO_FITS[0], TWO_FITS[3]],
+  connected: [{ with: 'alex', links: [['my-drake', 'their-show']] as [string, string][] }],
+}
+const noMusic = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, ['food']]))
+const EVERYONE = ['alex', 'leo', 'zoe', 'nia', 'sam', 'kai', 'tess', 'ruth', 'taylor', 'jordan', 'priya', 'hana', 'mei', 'diego', 'ben']
+
+test('someone you connected with stays under the interest you connected through', async ({ page }) => {
+  await arrange(page, { ...POSTED_NOT_PICKED, picked: noMusic(EVERYONE) })
+  await page.goto('/?mode=constellation&i=music')
+  await page.getByRole('button', { name: 'See 1 person' }).click()
+  await settle(page)
+  await expect(photo(page, 'alex')).toBeVisible()
+  await expect(line(page, 'me-alex').locator('.react-flow__edge-path')).toHaveCSS('stroke', 'rgb(255, 214, 107)')
+  await page.getByRole('tab', { name: 'My network' }).click()
+  await expect(photo(page, 'alex')).toBeVisible()
+})
+
+test('My network says when the filter, not your network, is why nobody shows', async ({ page }) => {
+  await arrange(page, { ...POSTED_NOT_PICKED, picked: noMusic(EVERYONE) })
+  await page.goto('/?view=people&i=art')
+  await page.getByRole('tab', { name: 'My network' }).click()
+  await expect(page.getByText('Nobody in your network matches this filter.')).toBeVisible()
+  await page.getByRole('button', { name: 'Show all interests' }).click()
+  await expect(page.getByRole('tab', { name: 'My network', selected: true })).toBeVisible()
+  await expect(photo(page, 'alex')).toBeVisible()
+
+  await arrange(page, { posts: [TWO_FITS[0]] })
+  await page.goto('/?view=people&i=art')
+  await page.getByRole('tab', { name: 'My network' }).click()
+  await expect(page.getByText(/Nobody in your network yet/)).toBeVisible()
+})
+
+test('connections are shown before matches, and a match has a dotted line even if your profiles share nothing', async ({ page }) => {
+  const matched = EVERYONE.slice(1, 9)
+  await arrange(page, {
+    posts: [TWO_FITS[0], TWO_FITS[3], ...matched.map((owner) => ({ id: `${owner}-show`, owner, interests: ['music'] }))],
+    connected: POSTED_NOT_PICKED.connected,
+    picked: { ...noMusic(EVERYONE), maya: ['books'] },
+  })
+  await page.goto('/?view=people')
+  await settle(page)
+  await expect(photo(page, 'alex')).toBeVisible()
+  await expect(page.getByText('Your connections come first, then possible matches. Select someone to see who they know.')).toBeVisible()
+  await expect(line(page, 'me-leo')).toHaveCount(1)
 })

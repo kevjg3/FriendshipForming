@@ -6,6 +6,7 @@ import { IconButton } from '../components/ui/Button'
 import { useElementSize } from '../lib/hooks'
 import { CanvasLegend } from './CanvasLegend'
 import { EDGE_TYPES, type LinkKind } from './edges'
+import { labelScaleAt, MIN_FIT_ZOOM } from './labelScale'
 import { CanvasContext, NODE_TYPES, type CanvasNode } from './nodes'
 
 export interface CanvasFocus {
@@ -36,6 +37,8 @@ interface CanvasProps {
   focus?: CanvasFocus | null
   /** Pixels covered by a docked card or tray, kept clear when fitting the view. */
   inset?: { top?: number; bottom?: number; left?: number }
+  /** Extra room (px) above the top photo when fitting, for a two-line caption over it. */
+  roomAbove?: number
   /** Reports the zoom level as it changes (for revealing detail when zoomed in). */
   onZoom?: (zoom: number) => void
   /** Kinds of line on this map, explained by a "Map key" button beside the zoom controls. */
@@ -44,7 +47,7 @@ interface CanvasProps {
 }
 
 /* Space kept clear around the content for the controls that float over the canvas. */
-const EDGE_PADDING = { top: 64, left: 36, right: 68, bottom: 44 }
+export const EDGE_PADDING = { top: 64, left: 36, right: 68, bottom: 44 }
 /* On a phone the left margin is small, but the right keeps the zoom buttons' column clear (44px + margin). */
 const NARROW = { width: 640, left: 14, right: 62 }
 /*
@@ -52,10 +55,8 @@ const NARROW = { width: 640, left: 14, right: 62 }
  * this much extra room when fitting so edge labels never fall into the clipped margin.
  */
 const LABEL_ROOM = { top: 40, bottom: 40, side: 40 }
-const MIN_FIT_ZOOM = 0.5
 /* Labels keep their on-screen size down to the smallest fitted zoom (zooming out further by hand
    shrinks them), and drop their second line below DETAIL_ZOOM unless hovered, focused or selected. */
-const MAX_LABEL_SCALE = 1 / MIN_FIT_ZOOM
 const DETAIL_ZOOM = 0.9
 const MAX_FIT_ZOOM = 1.15
 /** Zoom used when jumping to a moment or person from another screen. */
@@ -83,13 +84,13 @@ function LabelZoom({ target }: { target: RefObject<HTMLDivElement | null> }) {
   useEffect(() => {
     const element = target.current
     if (!element) return
-    element.style.setProperty('--label-scale', String(Math.min(MAX_LABEL_SCALE, Math.max(1, 1 / zoom))))
+    element.style.setProperty('--label-scale', String(labelScaleAt(zoom)))
     element.toggleAttribute('data-zoomed-out', zoom < DETAIL_ZOOM)
   }, [zoom, target])
   return null
 }
 
-function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, onZoom, legend, children }: CanvasProps) {
+function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, roomAbove = 0, onZoom, legend, children }: CanvasProps) {
   const flow = useReactFlow()
   const wrapper = useRef<HTMLDivElement>(null)
   const size = useElementSize(wrapper)
@@ -97,6 +98,8 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
   fitTargets.current = fitIds
   const insetRef = useRef(inset)
   insetRef.current = inset
+  const roomAboveRef = useRef(roomAbove)
+  roomAboveRef.current = roomAbove
   const sizeRef = useRef(size)
   sizeRef.current = size
   const actions = useMemo(() => ({ activate: onActivate }), [onActivate])
@@ -105,7 +108,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
     const targets = everything ? undefined : fitTargets.current?.map((id) => ({ id }))
     const narrow = sizeRef.current.width < NARROW.width
     const padding = {
-      top: `${EDGE_PADDING.top + LABEL_ROOM.top + (insetRef.current?.top ?? 0)}px`,
+      top: `${EDGE_PADDING.top + LABEL_ROOM.top + roomAboveRef.current + (insetRef.current?.top ?? 0)}px`,
       left: `${(narrow ? NARROW.left : EDGE_PADDING.left) + LABEL_ROOM.side + (insetRef.current?.left ?? 0)}px`,
       right: `${(narrow ? NARROW.right : EDGE_PADDING.right) + LABEL_ROOM.side}px`,
       bottom: `${EDGE_PADDING.bottom + LABEL_ROOM.bottom + (insetRef.current?.bottom ?? 0)}px`,
@@ -119,7 +122,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
     return () => window.clearTimeout(timer)
     // Refit only when the layout changes meaningfully, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, size.width, size.height, inset?.top, inset?.bottom, inset?.left])
+  }, [fitKey, size.width, size.height, inset?.top, inset?.bottom, inset?.left, roomAbove])
 
   const focusNodeId = focus?.id
   const focusLift = focus?.lift ?? 0
