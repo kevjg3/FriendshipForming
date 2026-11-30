@@ -92,3 +92,30 @@ test('the details sheet keeps ending a connection two steps away, with a way bac
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page).toHaveURL(/\/space\/s-maya-nia/)
 })
+
+test('a connection can be ended from the person’s profile, after a confirm, and you stay on their profile', async ({ page }) => {
+  await page.goto('/profile/nia')
+  const end = page.getByRole('button', { name: 'End connection' })
+  const confirm = page.getByRole('dialog', { name: 'End your connection with Nia?' })
+
+  // Backing out changes nothing and returns to the profile, not to the space's details.
+  await end.click()
+  await expect(confirm).toContainText('closes for both of you')
+  await confirm.getByRole('button', { name: 'Keep it' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Open shared space' })).toBeVisible()
+
+  await end.click()
+  await confirm.getByRole('button', { name: 'End connection' }).click()
+  await expect(page.getByText('Connection with Nia ended')).toBeVisible()
+  await expect(page).toHaveURL(/\/profile\/nia$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Open shared space' })).toHaveCount(0)
+  await expect(end).toHaveCount(0)
+})
+
+test('someone you are not connected with has no End connection button', async ({ page }) => {
+  await page.goto('/profile/alex')
+  await expect(page.getByRole('heading', { name: 'Alex', level: 2 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'End connection' })).toHaveCount(0)
+})

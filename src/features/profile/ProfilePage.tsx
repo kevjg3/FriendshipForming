@@ -1,4 +1,4 @@
-import { Bookmark, Camera, CircleHelp, Images, LoaderCircle, Lock, MapPin, MessageCircle, Pencil, Plus, Settings2, Shapes, UserRound, Users, UsersRound } from 'lucide-react'
+import { Bookmark, Camera, CircleHelp, Images, LoaderCircle, Lock, MapPin, MessageCircle, Pencil, Plus, Settings2, Shapes, UserMinus, UserRound, Users, UsersRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { demoMenu } from '../../app/ui'
@@ -16,7 +16,7 @@ import { Segmented } from '../../components/ui/Segmented'
 import { Sheet } from '../../components/ui/Sheet'
 import { toast } from '../../components/ui/Toast'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
-import type { Moment, Profile } from '../../data/types'
+import type { Moment, Profile, Space } from '../../data/types'
 import { act, actConfirmed } from '../../lib/act'
 import { expand, formatInterests, interestName, rootOf, rootsOf, sharedInterests } from '../../lib/interests'
 import { connectVerdict } from '../../lib/rules'
@@ -24,6 +24,7 @@ import { friendIds, getProfile, groupsFor, linkedWith, momentsBy, pairSpace, rel
 import { getMode, useDb, useMe } from '../../lib/store'
 import { AVATAR_EDGE } from '../../lib/photo'
 import { preparePhoto } from '../../lib/upload'
+import { ConnectionSheet } from '../space/ConnectionSheet'
 import { PeopleControls } from './PeopleControls'
 
 type Tab = 'moments' | 'saved' | 'interests' | 'friends' | 'groups'
@@ -125,6 +126,23 @@ function InterestSummary({ ids }: { ids: readonly string[] }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** Mounted only while you are connected, so a save that fails and rolls back cannot reopen the confirmation. */
+function ConnectedActions({ space }: { space: Space }) {
+  const [ending, setEnding] = useState(false)
+  return (
+    // Stacked on tablets, where side by side would squeeze the name and bio.
+    <div className="flex flex-wrap gap-2 sm:max-lg:flex-col">
+      <Link to={`/space/${space.id}`} className={buttonClass({ variant: 'star' })}>
+        <MessageCircle size={18} aria-hidden /> Open shared space
+      </Link>
+      <Button variant="danger" icon={UserMinus} onClick={() => setEnding(true)}>
+        End connection
+      </Button>
+      <ConnectionSheet space={space} open={ending} onClose={() => setEnding(false)} endOnly />
     </div>
   )
 }
@@ -236,9 +254,7 @@ export default function ProfilePage() {
                   <WelcomeSheet open={showIntro} onClose={() => setShowIntro(false)} />
                 </>
               ) : relation.kind === 'friends' ? (
-                <Link to={`/space/${relation.space.id}`} className={buttonClass({ variant: 'star' })}>
-                  <MessageCircle size={18} aria-hidden /> Open shared space
-                </Link>
+                <ConnectedActions key={relation.space.id} space={relation.space} />
               ) : (
                 cta?.to && (
                   <Link to={cta.to} className={buttonClass({ variant: cta.variant })}>
