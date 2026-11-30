@@ -15,6 +15,8 @@ interface ConnectionSheetProps {
   space: Space
   open: boolean
   onClose: () => void
+  /** Opened from their profile: only the confirmation to end, and you stay on the profile after. */
+  endOnly?: boolean
 }
 
 /** Which page of the sheet is showing: the overview, or one of its two confirmations. */
@@ -25,16 +27,17 @@ type Step = 'details' | 'end' | 'block'
  * (their profile) comes first; the ones that cost something sit below a divider in red, and each
  * goes through its own confirming page, so nothing is ended in one tap.
  */
-export function ConnectionSheet({ space, open, onClose }: ConnectionSheetProps) {
+export function ConnectionSheet({ space, open, onClose, endOnly = false }: ConnectionSheetProps) {
   const db = useDb()
   const me = useMe()
-  const [step, setStep] = useState<Step>('details')
+  const firstStep: Step = endOnly ? 'end' : 'details'
+  const [step, setStep] = useState<Step>(firstStep)
   const [busy, setBusy] = useState(false)
   const other = getProfile(db, space.memberIds.find((id) => id !== me.id) ?? '')
   const close = () => {
     if (busy) return
     onClose()
-    setStep('details')
+    setStep(firstStep)
   }
 
   if (!other) return null
@@ -45,7 +48,7 @@ export function ConnectionSheet({ space, open, onClose }: ConnectionSheetProps) 
 
   return (
     <Sheet open={open} onClose={close} title={title} desktop="center"
-      footer={step === 'details' ? undefined : <Confirm step={step} other={other} space={space} blocked={blocked} busy={busy} setBusy={setBusy} onBack={() => setStep('details')} onDone={close} />}>
+      footer={step === 'details' ? undefined : <Confirm step={step} other={other} space={space} blocked={blocked} busy={busy} setBusy={setBusy} leaveSpace={!endOnly} onBack={endOnly ? close : () => setStep('details')} onDone={close} />}>
       {step === 'details' && <Details other={other} blocked={blocked} onStep={setStep} />}
       {step === 'end' && (
         <ul className="list-disc space-y-1.5 pl-5 text-ink-muted">
@@ -89,11 +92,13 @@ interface ConfirmProps {
   blocked: boolean
   busy: boolean
   setBusy: (busy: boolean) => void
+  /** The space's own page has nothing left to show once the connection ends. */
+  leaveSpace: boolean
   onBack: () => void
   onDone: () => void
 }
 
-function Confirm({ step, other, space, blocked, busy, setBusy, onBack, onDone }: ConfirmProps) {
+function Confirm({ step, other, space, blocked, busy, setBusy, leaveSpace, onBack, onDone }: ConfirmProps) {
   const me = useMe()
   const navigate = useNavigate()
   const run = async () => {
@@ -102,7 +107,7 @@ function Confirm({ step, other, space, blocked, busy, setBusy, onBack, onDone }:
     try {
       if (step === 'end') {
         if (!await actConfirmed({ type: 'endConnection', spaceId: space.id, userId: me.id }, "Couldn't end the connection. Please try again.")) return
-        navigate('/chats', { replace: true })
+        if (leaveSpace) navigate('/chats', { replace: true })
         toast.info(`Connection with ${other.name} ended`)
       } else {
         if (!await actConfirmed({ type: 'blockPerson', userId: me.id, otherId: other.id, blocked: !blocked })) return
