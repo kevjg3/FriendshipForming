@@ -60,7 +60,7 @@ export function MomentDiscussion({ moment, compact = false }: { moment: Moment; 
           {!compact && kind} {matching.length}
         </Button>
       })}
-      {compact && <Button size="sm" variant="secondary" icon={MessageCircle} aria-label={`Comments (${comments.length})`}
+      {compact && <Button size="sm" variant="secondary" icon={MessageCircle} aria-label={`Comments ${comments.length}`}
         title="Comments" aria-haspopup="dialog" onClick={() => setOpen(true)}>{comments.length}</Button>}
     </div>
     {compact ? open && <Sheet open onClose={() => setOpen(false)} title={`Comments (${comments.length})`}>{thread}</Sheet> : <>
