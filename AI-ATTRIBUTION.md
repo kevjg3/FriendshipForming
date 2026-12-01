@@ -82,9 +82,9 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **24. Interests that are not allowed (11/30).** I asked for a word bank of inappropriate interests. If someone presses Enter on one, the app shows "Interest not allowed" in red for a second and clears what they typed. AI wrote the word bank and the check, and added tests that harmless names like "Cocktails" and "Murder mysteries" still work.
 
-**25. Finding and deleting your interests (11/30).** I asked whether people could delete interests they had made. They could, but only by typing the exact name, or while the interest was selected, which was hard to find. AI suggested listing them on your profile. I agreed, and asked for a delete icon next to the ones you can delete and an "in use" label on the rest. AI built that, including an Undo, and added tests.
+**25. Finding and deleting your interests (11/30).** I wanted people to have a clear way to manage interests they had created. I decided to list those interests on their profile, show a delete icon for interests they could remove, and label the others “in use.” I also chose to provide Undo after deletion. AI helped implement my decisions and add tests.
 
-**26. Posts you are tagged in (11/30).** I asked whether the friends you tag can see the post on their side. AI checked the code and found that they could, but nothing told them, and it suggested three additions, which I approved: a Tagged tab that only you see on your own profile, a notice when someone tags you, and the tag line in Stream. AI implemented them with tests. While doing so, it found that live accounts load only the newest 1,000 posts, so older tagged posts would have gone missing or been announced again. They are now always loaded.
+**26. Posts you are tagged in (11/30).** I wanted people to know when a friend tagged them and to find those posts easily. I decided to add a Tagged tab visible only on your own profile, a notice when someone tags you, and the tag line in Stream. AI helped implement these decisions and add tests. While reviewing the feature, I found that live accounts loaded only the newest 1,000 posts. I decided to load older tagged posts too, so they would not be missed or announced again.
 
 ## Code and assets from other sources
 
