@@ -82,6 +82,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **24. Interests that are not allowed (11/30).** I asked for a word bank of inappropriate interests. If someone presses Enter on one, the app shows "Interest not allowed" in red for a second and clears what they typed. AI wrote the word bank and the check, and added tests that harmless names like "Cocktails" and "Murder mysteries" still work.
 
+**25. Finding and deleting your interests (11/30).** I asked whether people could delete interests they had made. They could, but only by typing the exact name, or while the interest was selected, which was hard to find. AI suggested listing them on your profile. I agreed, and asked for a delete icon next to the ones you can delete and an "in use" label on the rest. AI built that, including an Undo, and added tests.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

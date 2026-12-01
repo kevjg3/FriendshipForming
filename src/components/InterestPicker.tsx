@@ -1,14 +1,15 @@
 import { InterestParentPicker } from './InterestParentPicker'
-import { Plus, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import type { Id } from '../data/types'
+import { Plus, Search, Trash2, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Id, InterestRecord } from '../data/types'
 import { interestInUse } from '../lib/actions'
 import { act, actConfirmed } from '../lib/act'
 import { allRoots, ancestorsOf, childrenOf, getInterest, interestNameProblem, interestPath, isBlockedInterest, searchInterests, slugify } from '../lib/interests'
 import { styleFor } from '../lib/interestStyle'
 import { getUserId, useDb } from '../lib/store'
-import { Button } from './ui/Button'
+import { Button, IconButton } from './ui/Button'
 import { InterestChip } from './ui/Chip'
+import { toast } from './ui/Toast'
 
 interface InterestPickerProps {
   value: readonly string[]
@@ -16,6 +17,8 @@ interface InterestPickerProps {
   /** Top-level interests to list first (for example the ones in use most); the rest follow. */
   initialQuery?: string
   suggested?: readonly string[]
+  /** List every interest you created (your profile), not only the ones chosen or typed here. */
+  listCreated?: boolean
 }
 
 /** Every id beneath this one. */
@@ -46,8 +49,9 @@ const REJECTED_MS = 1000
  * Choose what something is about. Search everything people have started, or start a new interest:
  * a new top-level interest becomes its own cluster in the constellation for everyone.
  */
-export function InterestPicker({ value, onChange, suggested = [], initialQuery = '' }: InterestPickerProps) {
+export function InterestPicker({ value, onChange, suggested = [], initialQuery = '', listCreated = false }: InterestPickerProps) {
   const db = useDb()
+  const picker = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState(initialQuery)
   const [parentId, setParentId] = useState<Id>(PARENT_NONE)
   const [showAll, setShowAll] = useState(false)
@@ -92,10 +96,18 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
   const selectedLeaves = mostSpecific(value)
 
   const owned = db.interests.filter(item => item.createdBy && item.createdBy === getUserId()
-    && (selectedLeaves.includes(item.id) || exact?.id === item.id))
+    && (listCreated || selectedLeaves.includes(item.id) || exact?.id === item.id))
+  const remove = async (item: InterestRecord) => {
+    // The button is about to disappear. Not the search field: focusing that opens a phone's keyboard.
+    picker.current?.focus({ preventScroll: true })
+    if (!await actConfirmed({ type: 'deleteInterest', interestId: item.id, userId: getUserId() })) return
+    if (value.includes(item.id)) onChange(value.filter(id => id !== item.id))
+    if (parentId === item.id) setParentId(PARENT_NONE)
+    toast.info(`Deleted “${item.name}”`, { label: 'Undo', run: () => act({ type: 'createInterest', interest: item }) })
+  }
 
   return (
-    <div className="space-y-3">
+    <div ref={picker} tabIndex={-1} role="group" aria-label="Choose interests" className="space-y-3 outline-none">
       {selectedLeaves.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Chosen interests">
           {selectedLeaves.map((id) => {
@@ -117,17 +129,22 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
         </ul>
       )}
 
-      {owned.map(item => (
-        <div key={item.id} className="text-sm">
-          {interestInUse(db, item.id)
-            ? <span className="text-ink-muted">{item.name} is in use and can’t be deleted.</span>
-            : <button type="button" className="min-h-9 font-medium text-danger underline" onClick={async () => {
-                if (!await actConfirmed({ type: 'deleteInterest', interestId: item.id, userId: getUserId() })) return
-                if (value.includes(item.id)) onChange(value.filter(id => id !== item.id))
-                if (parentId === item.id) setParentId(PARENT_NONE)
-              }}>Delete interest “{item.name}”</button>}
+      {owned.length > 0 && (
+        <div className="rounded-card border border-line bg-surface p-3">
+          <p className="font-semibold">Interests you created</p>
+          <p className="text-sm text-ink-muted">You can delete one when nothing uses it.</p>
+          <ul className="mt-1 divide-y divide-line" aria-label="Interests you created">
+            {owned.map((item) => (
+              <li key={item.id} className="flex min-h-12 items-center justify-between gap-3">
+                <span className="min-w-0 truncate">{item.name}</span>
+                {interestInUse(db, item.id)
+                  ? <span className="shrink-0 text-sm text-ink-muted">In use</span>
+                  : <IconButton icon={Trash2} label={`Delete interest “${item.name}”`} tone="plain" className="-mr-2 !text-danger" onClick={() => void remove(item)} />}
+              </li>
+            ))}
+          </ul>
         </div>
-      ))}
+      )}
 
       <div className="rounded-card border border-line bg-surface p-3">
         <label className="relative block">
