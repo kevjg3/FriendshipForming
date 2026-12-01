@@ -31,7 +31,7 @@ export function buildSeed(now: number): Db {
     profiles: PEOPLE,
     interests: INTERESTS.map(({ id, name, parentId }) => ({ id, name, parentId, createdBy: null })),
     moments,
-    saves: [],
+    reactions: [], comments: [], saves: [],
     connections: [],
     spaces: [],
     spaceNodes: [],

@@ -75,6 +75,22 @@ describe('profiles and moments', () => {
   })
 })
 
+describe('moment discussion', () => {
+  it('saves reactions and comments through the app mutation path and enforces authorship', async () => {
+    const comment = { id: 'comment-1', moment_id: 'm-maya', user_id: ALEX, body: 'Great spot!', created_at: new Date().toISOString() }
+    const reaction = { moment_id: 'm-maya', user_id: ALEX, kind: 'Like' }
+    const ops = [{ table: 'comments', kind: 'insert', row: comment }, { table: 'reactions', kind: 'insert', row: reaction }]
+    await as(ALEX, () => rows("select apply_changes('discussion-1', $1)", [JSON.stringify(ops)]))
+    expect(await as(MAYA, () => count("select from comments where id='comment-1'"))).toBe(1)
+    await expect(as(MAYA, () => rows("insert into comments values ('fake-comment','m-maya',$1,'Hello',now())", [ALEX]))).rejects.toThrow(/row-level security/)
+    await as(MAYA, () => rows("delete from reactions where moment_id='m-maya'"))
+    expect(await as(ALEX, () => count("select from reactions where moment_id='m-maya'"))).toBe(1)
+    await as(ALEX, () => rows("update reactions set kind='Love' where moment_id='m-maya'"))
+    await as(ALEX, () => rows("delete from reactions where moment_id='m-maya'"))
+    expect(await as(MAYA, () => count("select from reactions where moment_id='m-maya'"))).toBe(0)
+  })
+})
+
 describe('connection requests', () => {
   it('can only be sent from your own moment to the owner of the other one', async () => {
     await expect(as(MAYA, () => rows(`insert into connections (id, from_user, to_user, from_moment, to_moment) values ('bad', $1, $2, 'm-taylor', 'm-alex')`, [MAYA, ALEX]))).rejects.toThrow(/row-level security/)
@@ -117,6 +133,16 @@ describe('connection requests', () => {
 })
 
 describe('inside a shared space', () => {
+  it('accepts friend tags and refuses tags of unconnected people', async () => {
+    const publish = (friend: string) => as(MAYA, () => rows(
+      `insert into moments (id,owner_id,photo,caption,place,neighborhood,interest_ids,date,tagged_friend_ids)
+       values ('tag-test',$1,'p','Reading','Lark','Fishtown','{books}','2026-11-16',array[$2::uuid])`, [MAYA, friend]))
+    await expect(publish(SAM)).rejects.toThrow(/Only current friends/)
+    await publish(ALEX)
+    expect(await rows("select tagged_friend_ids from moments where id='tag-test'")).toEqual([{ tagged_friend_ids: [ALEX] }])
+    await pg.exec("delete from moments where id='tag-test'")
+  })
+
   it('only members can write in the chat, and only as themselves', async () => {
     await as(MAYA, () => rows(`insert into messages (id, space_id, author_id, body) values ('m1', 's1', $1, 'Saturday?')`, [MAYA]))
     await expect(as(MAYA, () => rows(`insert into messages (id, space_id, author_id, body) values ('m2', 's1', $1, 'Pretending to be Alex')`, [ALEX]))).rejects.toThrow(/row-level security/)
