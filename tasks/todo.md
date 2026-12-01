@@ -211,7 +211,7 @@ Review: on the final code, 252 unit and 19 mocked live tests passed; e2e 288 pas
 - [x] If the server knows of a use this browser can't see, it refuses the delete and the app says so (already handled)
 - [x] Tests at both sizes: list, delete, Undo, reload, "In use" changing to a trash icon, and the shorter list on Post
 - [x] Deleting from the keyboard keeps your place (focus moves to the picker, not the search field, which would open a phone's keyboard)
-- [ ] Known limits: if you delete an interest and then its parent, Undo on the first does nothing until the parent is restored. Keyboard users may not reach Undo before its message closes (true of every Undo message). On Post and account setup, changes to the chosen interests made while a delete is saving can be lost (the old delete link had this too).
+- [ ] Known limits: if you delete an interest and then its parent, Undo on the first does nothing until the parent is restored. Keyboard users may not reach Undo before its message closes (true of every Undo message). (Interests picked while a delete was saving could also be lost; fixed in "Delete interests from their own strips".)
 
 Review, with #50 included: 252 unit and 19 mocked live tests passed; e2e 292 passed, 9 skipped, 12 failed. All 12 are the comment button issue listed under "Dark mode toggle".
 
@@ -235,6 +235,20 @@ Review: on the final code, updated to `main` after #52, 254 unit and 20 mocked l
 - [ ] Add a plan with several stops to a real Google Calendar
 
 Review: 254 unit and 20 mocked live tests passed; e2e 308 passed, 9 skipped, 0 failed.
+
+## Delete interests from their own strips (12/1)
+
+- [x] The trash icon, or "Yours · in use", is in the strip of each interest you created, on Profile, Post and account setup. The "Interests you created" box is gone
+- [x] Your interests always show, even past "Show all" or under an unticked parent. This replaces the shorter list on Post and account setup, so it is longer for someone who has created many
+- [x] If only your own profile uses an interest, the trash icon shows right away. One save unticks and deletes it (no migration), so if the server refuses, both stay. Undo restores both and keeps anything ticked since
+- [x] Interests picked while a delete is saving are kept
+- [x] If the server refuses a delete, the message also covers a profile that changed on another device
+- [x] Long names wrap beside the icon or label on phones
+- [x] Tests: the delete rule, save order and message; the one save on a real Postgres, allowed and refused; mocked live saves; browser tests at both sizes
+- [ ] Try it signed in on the live site, on a real phone and in Safari
+- [ ] Known limits: if this browser hasn't loaded something that uses an interest, the trash icon still shows, but the server refuses the delete and the app says why. If you delete an interest and then its parent, Undo on the first does nothing until the parent is restored. Undo does not pick the interest again in an unfinished post or account setup
+
+Review: on the final code, lint and build passed, along with 259 unit and 23 mocked live tests; e2e 314 passed, 9 skipped (laptop-only tests on the phone run), 0 failed. An earlier e2e run had 4 timeouts when the Mac went to sleep partway through; all 4 passed in the full rerun. Not yet tried signed in on the live site.
 
 ## Final deliverables (after app is done)
 

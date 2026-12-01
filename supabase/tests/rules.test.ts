@@ -433,3 +433,24 @@ it('only the creator can delete an unused interest and stale drafts cannot refer
   expect(await as(MAYA, () => rows("delete from interests where id='typo' returning id"))).toHaveLength(1)
   await expect(as(ALEX, () => rows("update profiles set interest_ids='{typo}' where id=$1", [ALEX]))).rejects.toThrow(/no longer exists/)
 })
+
+it('a creator can untick and delete an interest in one save, and a refusal undoes both', async () => {
+  const remove = (id: string) => as(MAYA, () => rows('select apply_changes($1, $2::jsonb)', [id, JSON.stringify([
+    { kind: 'update', table: 'profiles', key: { id: MAYA }, changes: { interest_ids: ['books'] }, expected: { interest_ids: ['books', 'kites'] } },
+    { kind: 'delete', table: 'interests', key: { id: 'kites' } },
+  ])]))
+  const state = async () => ({
+    mine: (await rows('select interest_ids from profiles where id=$1', [MAYA]))[0],
+    interests: await count("select * from interests where id='kites'"),
+  })
+  await as(MAYA, () => rows("insert into interests(id,name,created_by) values ('kites','Kites',$1)", [MAYA]))
+  await as(MAYA, () => rows("update profiles set interest_ids='{books,kites}' where id=$1", [MAYA]))
+  await as(ALEX, () => rows("update profiles set interest_ids='{books,kites}' where id=$1", [ALEX]))
+
+  await expect(remove('kites-in-use')).rejects.toMatchObject({ code: '40001', message: expect.stringMatching(/in use/) })
+  expect(await state()).toEqual({ mine: { interest_ids: ['books', 'kites'] }, interests: 1 })
+
+  await as(ALEX, () => rows("update profiles set interest_ids='{books}' where id=$1", [ALEX]))
+  await remove('kites-unused')
+  expect(await state()).toEqual({ mine: { interest_ids: ['books'] }, interests: 0 })
+})

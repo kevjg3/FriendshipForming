@@ -88,6 +88,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **27. Separate calendar events (12/1).** During user testing I found that a plan used to be added to Google Calendar as one long block event, including any breaks. Now each stop has its own button and event, so breaks stay free on your GCal. This change had been left out of the earlier pull requests. I found it while checking recent merges, and I asked for it to be tested and merged. AI added a test with several stops, which showed that long titles ran off the screen, and fixed that on the new buttons and the existing stop cards.
 
+**28. Deleting interests from their own strips (12/1).** I wanted the delete icon in each interest’s strip instead of a separate list above, so people can see right away what they can delete, without searching. AI pointed out that some strips would stay hidden, that “in use” would be unclear without the list’s heading, and that your own tick would hide the icon on an interest you had just started. It suggested always showing your interests and using the label “Yours · in use.” For your own tick, I chose to show the icon right away, so one tap unticks and deletes the interest and Undo restores both. I approved the plan. AI implemented it and added tests, which also confirmed and fixed an earlier bug where interests picked during a delete could be lost.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

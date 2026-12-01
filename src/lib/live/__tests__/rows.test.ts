@@ -44,6 +44,16 @@ describe('rows', () => {
     expect(summary(ops(seed, { type: 'removeSpaceNode', spaceId: 's-maya-nia', momentId: 'nia-studio' }))).toEqual(['delete space_links', 'delete space_nodes'])
   })
 
+  it('takes a deleted interest off your profile before deleting it, in the same save', () => {
+    const started = reduce(seed, { type: 'createInterest', interest: { id: 'chess', name: 'Chess', parentId: null, createdBy: 'maya' } })
+    const before = seed.profiles.find((profile) => profile.id === 'maya')?.interestIds ?? []
+    const ticked = reduce(started, { type: 'updateProfile', userId: 'maya', patch: { interestIds: [...before, 'chess'] } })
+    expect(ops(ticked, { type: 'deleteInterest', interestId: 'chess', userId: 'maya' })).toEqual([
+      { kind: 'update', table: 'profiles', key: { id: 'maya' }, changes: { interest_ids: before }, expected: { interest_ids: [...before, 'chess'] } },
+      { kind: 'delete', table: 'interests', key: { id: 'chess' } },
+    ])
+  })
+
   it('leaves unlinking a deleted moment to the database', () => {
     const posted = reduce(seed, { type: 'postMoment', moment: { ...seed.moments[0], id: 'mine', ownerId: 'maya' } })
     const withMessage = reduce(posted, { type: 'sendMessage', message: { id: 'att', spaceId: 's-maya-nia', authorId: 'maya', body: '', momentId: 'mine', system: false, createdAt: NOW } })

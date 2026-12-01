@@ -6,7 +6,8 @@ import { interestInUse } from '../lib/actions'
 import { act, actConfirmed } from '../lib/act'
 import { allRoots, ancestorsOf, childrenOf, getInterest, interestNameProblem, interestPath, isBlockedInterest, searchInterests, slugify } from '../lib/interests'
 import { styleFor } from '../lib/interestStyle'
-import { getUserId, useDb } from '../lib/store'
+import { getProfile } from '../lib/selectors'
+import { getDb, getUserId, useDb, useUserId } from '../lib/store'
 import { Button, IconButton } from './ui/Button'
 import { InterestChip } from './ui/Chip'
 import { toast } from './ui/Toast'
@@ -17,8 +18,6 @@ interface InterestPickerProps {
   /** Top-level interests to list first (for example the ones in use most); the rest follow. */
   initialQuery?: string
   suggested?: readonly string[]
-  /** List every interest you created (your profile), not only the ones chosen or typed here. */
-  listCreated?: boolean
 }
 
 /** Every id beneath this one. */
@@ -49,9 +48,13 @@ const REJECTED_MS = 1000
  * Choose what something is about. Search everything people have started, or start a new interest:
  * a new top-level interest becomes its own cluster in the constellation for everyone.
  */
-export function InterestPicker({ value, onChange, suggested = [], initialQuery = '', listCreated = false }: InterestPickerProps) {
+export function InterestPicker({ value, onChange, suggested = [], initialQuery = '' }: InterestPickerProps) {
   const db = useDb()
+  const userId = useUserId()
   const picker = useRef<HTMLDivElement>(null)
+  // What is chosen now, for a delete that finishes saving after more has been picked.
+  const latestValue = useRef(value)
+  useEffect(() => { latestValue.current = value }, [value])
   const [query, setQuery] = useState(initialQuery)
   const [parentId, setParentId] = useState<Id>(PARENT_NONE)
   const [showAll, setShowAll] = useState(false)
@@ -69,7 +72,11 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
     const ordered = [...new Set([...suggested, ...value.filter((id) => getInterest(id)?.level === 0), ...allRoots().map((root) => root.id)])]
     return ordered.filter((id) => getInterest(id))
   }, [suggested, value, db.interests])
-  const shownRoots = showAll ? roots : roots.slice(0, Math.max(INITIAL_ROOTS, roots.filter((id) => chosen.has(id)).length))
+  const mine = new Map(db.interests.filter((item) => item.createdBy && item.createdBy === userId).map((item) => [item.id, item]))
+  // Interests you created, and what they sit under, always show: you can delete them without searching.
+  const pinned = new Set([...mine.keys()].flatMap(ancestorsOf))
+  const shownRoots = roots.filter((id, index) => showAll || index < INITIAL_ROOTS || chosen.has(id) || pinned.has(id))
+  const shownChildren = (id: Id) => childrenOf(id).filter((child) => chosen.has(id) || pinned.has(child.id))
 
   const trimmed = query.trim()
   const matches = searchInterests(trimmed)
@@ -95,15 +102,36 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
 
   const selectedLeaves = mostSpecific(value)
 
-  const owned = db.interests.filter(item => item.createdBy && item.createdBy === getUserId()
-    && (listCreated || selectedLeaves.includes(item.id) || exact?.id === item.id))
   const remove = async (item: InterestRecord) => {
+    const onProfile = getProfile(getDb(), userId)?.interestIds.includes(item.id)
     // The button is about to disappear. Not the search field: focusing that opens a phone's keyboard.
     picker.current?.focus({ preventScroll: true })
-    if (!await actConfirmed({ type: 'deleteInterest', interestId: item.id, userId: getUserId() })) return
-    if (value.includes(item.id)) onChange(value.filter(id => id !== item.id))
+    if (!await actConfirmed({ type: 'deleteInterest', interestId: item.id, userId })) return
+    if (latestValue.current.includes(item.id)) onChange(latestValue.current.filter((id) => id !== item.id))
     if (parentId === item.id) setParentId(PARENT_NONE)
-    toast.info(`Deleted “${item.name}”`, { label: 'Undo', run: () => act({ type: 'createInterest', interest: item }) })
+    const undo = () => {
+      if (!act({ type: 'createInterest', interest: item }) || !onProfile) return
+      // Added to the profile as it is now, so anything changed since the delete is kept.
+      const current = getProfile(getDb(), userId)?.interestIds
+      if (current && !current.includes(item.id)) act({ type: 'updateProfile', userId, patch: { interestIds: toggleInterest(current, item.id) } })
+    }
+    toast.info(`Deleted “${item.name}”`, { label: 'Undo', run: undo })
+  }
+
+  /** A chip and, if you created the interest, its delete button or why it has none. */
+  const interestRow = (id: Id, size?: 'sm') => {
+    const item = mine.get(id)
+    return (
+      <div key={id} className={`flex items-center ${size ? 'max-w-full' : 'justify-between gap-1'}`}>
+        {/* The chip never shrinks inside a flex row, so this lets a long name wrap. */}
+        <div className="min-w-0 wrap-anywhere *:py-1 *:text-left [&_svg]:shrink-0">
+          <InterestChip id={id} selected={chosen.has(id)} onToggle={toggle} size={size} showIcon={size !== 'sm'} />
+        </div>
+        {item && (interestInUse(db, id, userId)
+          ? <span className="shrink-0 pl-2 text-sm text-ink-muted">Yours · in use</span>
+          : <IconButton icon={Trash2} label={`Delete interest “${item.name}”`} tone="plain" className={`-my-1 !text-danger ${size ? '' : '-mr-3'}`} onClick={() => void remove(item)} />)}
+      </div>
+    )
   }
 
   return (
@@ -127,23 +155,6 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
             )
           })}
         </ul>
-      )}
-
-      {owned.length > 0 && (
-        <div className="rounded-card border border-line bg-surface p-3">
-          <p className="font-semibold">Interests you created</p>
-          <p className="text-sm text-ink-muted">You can delete one when nothing uses it.</p>
-          <ul className="mt-1 divide-y divide-line" aria-label="Interests you created">
-            {owned.map((item) => (
-              <li key={item.id} className="flex min-h-12 items-center justify-between gap-3">
-                <span className="min-w-0 truncate">{item.name}</span>
-                {interestInUse(db, item.id)
-                  ? <span className="shrink-0 text-sm text-ink-muted">In use</span>
-                  : <IconButton icon={Trash2} label={`Delete interest “${item.name}”`} tone="plain" className="-mr-2 !text-danger" onClick={() => void remove(item)} />}
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
 
       <div className="rounded-card border border-line bg-surface p-3">
@@ -200,17 +211,15 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
       <div className="space-y-3">
         {shownRoots.map((root) => (
           <div key={root} className="rounded-card border border-line bg-surface p-3">
-            <InterestChip id={root} selected={chosen.has(root)} onToggle={toggle} />
-            {chosen.has(root) && childrenOf(root).length > 0 && (
+            {interestRow(root)}
+            {shownChildren(root).length > 0 && (
               <div className="mt-3 space-y-2 border-l-2 border-line pl-3">
-                {childrenOf(root).map((subtopic) => (
+                {shownChildren(root).map((subtopic) => (
                   <div key={subtopic.id}>
-                    <InterestChip id={subtopic.id} selected={chosen.has(subtopic.id)} onToggle={toggle} size="sm" showIcon={false} />
-                    {chosen.has(subtopic.id) && childrenOf(subtopic.id).length > 0 && (
+                    {interestRow(subtopic.id, 'sm')}
+                    {shownChildren(subtopic.id).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2 pl-4">
-                        {childrenOf(subtopic.id).map((preference) => (
-                          <InterestChip key={preference.id} id={preference.id} selected={chosen.has(preference.id)} onToggle={toggle} size="sm" showIcon={false} />
-                        ))}
+                        {shownChildren(subtopic.id).map((preference) => interestRow(preference.id, 'sm'))}
                       </div>
                     )}
                   </div>

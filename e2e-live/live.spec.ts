@@ -228,3 +228,51 @@ test('a missing space or profile never mentions the demo to someone with a real 
   await expect(page.getByText('Nobody here')).toBeVisible()
   await expect(page.locator('main#main')).not.toContainText(/demo/i)
 })
+
+const SAVE = 'https://mock.supabase.test/rest/v1/rpc/apply_changes'
+
+/** Chess is yours; Film is someone else's. */
+async function interestsBackend(page: Page, mine: string[]) {
+  const api = await backend(page)
+  api.tables.interests.push({ id: 'chess', name: 'Chess', parent_id: null, created_by: ME }, { id: 'film', name: 'Film', parent_id: null, created_by: OTHER })
+  api.tables.profiles[0].interest_ids = mine
+  const chip = (name: string) => page.getByRole('button', { name, exact: true })
+  return { api, chip, remove: chip('Delete interest “Chess”') }
+}
+
+for (const where of ['Profile', 'Post'] as const) {
+  test(`an interest picked on ${where} while another is being deleted is kept`, async ({ page }) => {
+    const { api, chip, remove } = await interestsBackend(page, where === 'Profile' ? ['books', 'chess'] : ['books'])
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.route(SAVE, async (route) => { await held; await route.fallback() })
+    await page.goto(where === 'Profile' ? '/profile?tab=interests' : '/post')
+    if (where === 'Post') await chip('Chess').click()
+    await expect(chip('Chess')).toHaveAttribute('aria-pressed', 'true')
+
+    await remove.click()
+    await expect(chip('Chess')).toHaveCount(0)
+    await chip('Film').click()
+    release()
+    await expect(page.getByText('Deleted “Chess”')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove Chess' })).toHaveCount(0)
+    await expect(chip('Film')).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => api.tables.profiles[0].interest_ids).toEqual(where === 'Profile' ? ['books', 'film'] : ['books'])
+    expect(api.tables.interests.map((row) => row.id)).toEqual(['books', 'film'])
+    // One save deletes it (and unticks it on Profile); on Profile, the other saves Film.
+    expect(api.attempts.map((attempt) => attempt.p_ops.map((op) => `${op.kind} ${op.table}`))).toEqual(
+      where === 'Profile' ? [['update profiles', 'delete interests'], ['update profiles']] : [['delete interests']],
+    )
+  })
+}
+
+test('when the server refuses to delete an interest, it comes back still ticked, with a reason', async ({ page }) => {
+  const { api, chip, remove } = await interestsBackend(page, ['books', 'chess'])
+  await page.route(SAVE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: '40001', message: 'Interest is in use' }) }))
+  await page.goto('/profile?tab=interests')
+  await remove.click()
+  await expect(page.getByText('That interest wasn’t deleted. It may be in use, or your profile may have changed.')).toBeVisible()
+  await expect(chip('Chess')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Deleted “Chess”')).toHaveCount(0)
+  expect(api.tables.profiles[0].interest_ids).toEqual(['books', 'chess'])
+})
