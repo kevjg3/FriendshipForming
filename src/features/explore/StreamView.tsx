@@ -1,4 +1,5 @@
 import { MomentDiscussion } from '../../components/MomentDiscussion'
+import { TaggedFriends } from '../../components/TaggedFriends'
 import { NoMomentsState } from '../../components/NoMomentsState'
 import { Bookmark, ChevronDown, ChevronUp, MapPin, Network, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -54,6 +55,7 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
           <button type="button" className="mt-2 block text-left" onClick={() => sheet.open(moment.id)}>
             {moment.caption}
           </button>
+          <TaggedFriends moment={moment} />
           <SharedLine mine={me.interestIds} theirs={moment.interestIds} className="mt-2" />
         <div className="mt-2"><MomentDiscussion key={me.id} moment={moment} compact /></div>
           <div className="mt-3 flex items-center gap-2">

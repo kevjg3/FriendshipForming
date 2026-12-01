@@ -84,6 +84,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **25. Finding and deleting your interests (11/30).** I asked whether people could delete interests they had made. They could, but only by typing the exact name, or while the interest was selected, which was hard to find. AI suggested listing them on your profile. I agreed, and asked for a delete icon next to the ones you can delete and an "in use" label on the rest. AI built that, including an Undo, and added tests.
 
+**26. Posts you are tagged in (11/30).** I asked whether the friends you tag can see the post on their side. AI checked the code and found that they could, but nothing told them, and it suggested three additions, which I approved: a Tagged tab that only you see on your own profile, a notice when someone tags you, and the tag line in Stream. AI implemented them with tests. While doing so, it found that live accounts load only the newest 1,000 posts, so older tagged posts would have gone missing or been announced again. They are now always loaded.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

@@ -48,7 +48,8 @@ async function fetchTable(table: Table, spaceId?: string, limit?: number): Promi
   const maximum = limit ?? order?.limit ?? Infinity
   for (let offset = 0; offset < maximum; offset += QUERY_PAGE) {
     let query = supabase().from(table).select('*')
-    if (spaceId) query = query.eq(table === 'moments' ? 'owner_id' : 'space_id', spaceId)
+    // For moments the id is a person: theirs, and the ones they are tagged in.
+    if (spaceId) query = table === 'moments' ? query.or(`owner_id.eq.${spaceId},tagged_friend_ids.cs.{${spaceId}}`) : query.eq('space_id', spaceId)
     if (order) query = query.order(order.column, { ascending: order.ascending })
     for (const key of KEYS[table]) if (key !== order?.column) query = query.order(key, { ascending: order?.ascending ?? true })
     const count = Math.min(QUERY_PAGE, maximum - offset)
@@ -85,8 +86,8 @@ async function fetchAll(tables: readonly Table[] = TABLES, messageSpaces?: Set<s
   const reads = [...wanted].filter((table) => table !== 'messages')
   await Promise.all(reads.map(async (table) => { rows[table] = await fetchTable(table) }))
   if (wanted.has('moments') && account) {
-    const own = await fetchTable('moments', account, Infinity)
-    rows.moments = [...new Map([...rows.moments, ...own].map((moment) => [moment.id, moment])).values()]
+    const personal = await fetchTable('moments', account, Infinity)
+    rows.moments = [...new Map([...rows.moments, ...personal].map((moment) => [moment.id, moment])).values()]
   }
   if (wanted.has('messages') || wanted.has('space_members') || wanted.has('spaces')) {
     const memberSpaces = rows.space_members.filter((member) => member.user_id === account && member.status === 'member').map((member) => String(member.space_id))
@@ -99,7 +100,7 @@ async function fetchAll(tables: readonly Table[] = TABLES, messageSpaces?: Set<s
     }))
     rows.messages = [...rows.messages.filter((message) => memberSpaces.includes(String(message.space_id)) && !selected.includes(String(message.space_id))), ...loaded.flat()]
   }
-  // Discovery has a bounded newest window; saved, connected and attached moments remain available.
+  // Discovery has a bounded newest window; your own, tagged, saved, connected and attached moments remain available.
   const referenced = new Set([
     ...rows.saves.map((r) => r.moment_id), ...rows.space_nodes.map((r) => r.moment_id),
     ...rows.connections.flatMap((r) => [r.from_moment, r.to_moment]),

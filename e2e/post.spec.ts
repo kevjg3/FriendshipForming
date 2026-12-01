@@ -285,6 +285,55 @@ test('an interest that is not allowed cannot be chosen with Enter even if it alr
   await expect(page.getByRole('button', { name: 'Remove Porn' })).toHaveCount(0)
 })
 
+test('a tagged friend is told straight away, and finds the post in their own Tagged tab and in Stream', async ({ page, context }) => {
+  const nia = await context.newPage()
+  await nia.goto('/profile?tab=tagged&as=nia')
+  await expect(nia.getByText('No tagged moments yet')).toBeVisible()
+  await nia.goto('/connections?as=nia')
+  await expect(nia.getByRole('heading', { name: 'Connections' }).first()).toBeVisible()
+
+  await page.goto('/post')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Upload a photo' }).click()
+  await (await chooser).setFiles({
+    name: 'photo.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64'),
+  })
+  await page.getByRole('button', { name: 'Nia', exact: true }).click()
+  await page.getByLabel("What's the moment?").fill('Found the zine shelf together.')
+  await page.getByLabel('Place').fill('Second Story Books')
+  await page.getByLabel('Neighborhood').selectOption('Old City')
+  await page.getByRole('button', { name: 'Books', exact: true }).click()
+  await page.getByRole('button', { name: 'Publish moment' }).click()
+  await expect(page.getByText('Your moment is live')).toBeVisible()
+
+  // The notice opens the post over the tab it stays in, so closing it shows where to find it again.
+  await expect(nia.getByText('Maya tagged you in a moment')).toBeVisible()
+  // Counted once: a retrying check would pass as soon as a wrong notice timed out.
+  expect(await page.getByText(/tagged you in a moment/).count()).toBe(0)
+  await nia.getByRole('button', { name: 'View', exact: true }).click()
+  const detail = nia.getByRole('dialog')
+  await expect(detail.getByText('Found the zine shelf together.')).toBeVisible()
+  await nia.keyboard.press('Escape')
+  await expect(detail).toHaveCount(0)
+  await expect(nia.getByRole('tab', { name: /^Tagged/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(nia.getByRole('button', { name: /Second Story Books/ })).toContainText('From Maya')
+
+  // Only a new post is announced, not one that was already there.
+  await nia.reload()
+  await expect(nia.getByRole('button', { name: /Second Story Books/ })).toBeVisible()
+  await expect(nia.getByText('Maya tagged you in a moment')).toHaveCount(0)
+
+  await nia.goto('/?mode=stream&as=nia')
+  const slide = nia.locator('section.snap-start').filter({ hasText: 'Found the zine shelf together.' })
+  await expect(slide.getByRole('link', { name: 'Nia', exact: true })).toHaveAttribute('href', '/profile/nia')
+
+  // The tab is only on your own profile: nobody else sees it.
+  await page.goto('/profile/nia?tab=tagged')
+  await expect(page.getByRole('tab', { name: /^Moments/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: /^Tagged/ })).toHaveCount(0)
+})
+
 test('a reader can switch reactions, remove one and leave a persistent comment', async ({ page }) => {
   const detail = page.getByRole('dialog')
   await page.goto('/?m=alex-corner')
