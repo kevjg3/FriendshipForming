@@ -11,7 +11,13 @@ test('posting a moment validates the form, then shows it in the constellation, t
   await expect(page.getByText('Tag at least one interest so the right people find it.')).toBeVisible()
   expect(await storedCount(page, 'moments')).toBe(before)
 
-  await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Upload a photo' }).click()
+  await (await chooser).setFiles({
+    name: 'gallery-photo.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64'),
+  })
+  await expect(page.getByRole('button', { name: 'Choose a different photo' })).toBeVisible()
   await page.getByLabel("What's the moment?").fill('Rainy afternoon in the poetry aisle.')
   await page.getByLabel('Place').fill('Second Story Books')
   await page.getByLabel('Neighborhood').selectOption('Old City')
@@ -49,7 +55,8 @@ test('posting about something new starts that interest for everyone, as its own 
 
   // A subtopic under it, started the same way.
   await page.getByLabel('Find or start an interest').fill('Bouldering')
-  await page.getByLabel('Where it belongs').selectOption({ label: 'Under Rock climbing' })
+  await page.getByRole('button', { name: /^Where it belongs/ }).click()
+  await page.locator('[data-id="rock-climbing"]').click()
   await page.getByRole('button', { name: 'Start it' }).click()
   await expect(page.getByRole('button', { name: 'Remove Rock climbing › Bouldering' })).toBeVisible()
 
@@ -107,4 +114,47 @@ test('when a filter matches nobody else, the message sits beside you on the map 
     await expect(page.getByText('Only yours in Rock climbing so far')).toBeVisible()
     await expect(page.getByText(/Be the first/)).toHaveCount(0)
   }
+})
+
+test('custom interests can nest under a subtopic', async ({ page }, info) => {
+  await page.goto('/post')
+  await page.getByLabel('Find or start an interest').fill('Pocket poetry')
+  const trigger = page.getByRole('button', { name: /^Where it belongs/ })
+  await trigger.click()
+  const books = page.locator('[data-id="books"]')
+  const poetry = page.getByRole('button', { name: 'Poetry & zines', exact: true })
+  await expect(poetry).toBeHidden()
+  if (info.project.name === 'phone') {
+    await books.tap()
+    await page.getByRole('button', { name: 'Back', exact: true }).last().tap()
+    await books.tap()
+  } else {
+    await books.hover()
+    await expect(poetry).toBeVisible()
+    await books.focus()
+    await books.press('ArrowRight')
+    await expect(page.getByRole('button', { name: 'Use Books' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await books.hover()
+  }
+  await poetry.click()
+  await expect(trigger).toContainText('Books › Poetry & zines')
+  await page.getByRole('button', { name: 'Start it' }).click()
+  await expect(page.getByRole('button', { name: 'Remove Books › Poetry & zines › Pocket poetry' })).toBeVisible()
+})
+
+test('a creator can delete an accidental interest after reopening the picker', async ({ page }) => {
+  await page.goto('/post')
+  const search = page.getByLabel('Find or start an interest')
+  await search.fill('Accidental interest')
+  await page.getByRole('button', { name: 'Start it' }).click()
+  await page.reload()
+  await search.fill('Accidental interest')
+  await page.getByRole('button', { name: 'Delete interest “Accidental interest”' }).click()
+  await expect(page.getByText('Start “Accidental interest”')).toBeVisible()
+  await page.reload()
+  await search.fill('Accidental interest')
+  await expect(page.getByText('Start “Accidental interest”')).toBeVisible()
 })

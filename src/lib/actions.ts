@@ -13,6 +13,7 @@ export type Action =
   | { type: 'deleteMoment'; momentId: Id }
   | { type: 'endConnection'; spaceId: Id; userId: Id }
   | { type: 'deleteMessage'; messageId: Id; userId: Id }
+  | { type: 'deleteInterest'; interestId: Id; userId: Id }
   | { type: 'createInterest'; interest: InterestRecord }
   | { type: 'createProfile'; profile: Profile }
   | { type: 'updateProfile'; userId: Id; patch: Partial<Pick<Profile, 'name' | 'avatar' | 'bio' | 'neighborhood' | 'interestIds'>> }
@@ -208,6 +209,15 @@ function endConnection(db: Db, spaceId: Id, userId: Id): Db {
   }
 }
 
+export function interestInUse(db: Db, id: Id): boolean {
+  return db.interests.some(item => item.parentId === id)
+    || db.profiles.some(item => item.interestIds.includes(id))
+    || db.moments.some(item => item.interestIds.includes(id))
+    || db.spaces.some(item => item.interestIds.includes(id))
+    || db.connections.some(item => item.sharedInterestIds.includes(id))
+    || db.spaceLinks.some(item => item.reasonIds.includes(id))
+}
+
 export function reduce(db: Db, action: Action): Db {
   switch (action.type) {
     case 'reset':
@@ -234,6 +244,12 @@ export function reduce(db: Db, action: Action): Db {
       const message = db.messages.find((item) => item.id === action.messageId)
       if (!message || message.system || message.authorId !== action.userId) return db
       return { ...db, messages: db.messages.filter((item) => item.id !== message.id) }
+    }
+
+    case 'deleteInterest': {
+      const { interestId, userId } = action
+      if (!userId || !db.interests.some(item => item.id === interestId && item.createdBy === userId) || interestInUse(db, interestId)) return db
+      return { ...db, interests: db.interests.filter(item => item.id !== interestId) }
     }
 
     case 'createInterest': {
