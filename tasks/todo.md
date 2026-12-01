@@ -215,6 +215,18 @@ Review: on the final code, 252 unit and 19 mocked live tests passed; e2e 288 pas
 
 Review, with #50 included: 252 unit and 19 mocked live tests passed; e2e 292 passed, 9 skipped, 12 failed. All 12 are the comment button issue listed under "Dark mode toggle".
 
+## Posts you are tagged in (11/30)
+
+- [x] Tagged tab on your own profile, newest first; nobody else sees it, and posts by blocked people are left out
+- [x] "Nia tagged you in a moment" notice; View opens the post over the Tagged tab
+- [x] "With Maya" line in Stream, as in Feed and the post's details
+- [x] Live accounts always load posts you are tagged in, even past the newest 1,000, so none go missing or are announced again
+- [x] Tests: selector, two-person browser flow at both sizes, live loading past the newest 1,000
+- [ ] Try it with two real accounts on the live site
+- [ ] Not included: removing a tag of yourself (needs a database change). Notices only appear while the app is open
+
+Review: on the final code, updated to `main` after #52, 254 unit and 20 mocked live tests passed; e2e 306 passed, 9 skipped (laptop-only tests on the phone run), 0 failed. Not yet tried with two real accounts.
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

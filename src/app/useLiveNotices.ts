@@ -2,13 +2,13 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from '../components/ui/Toast'
 import type { Db, Id } from '../data/types'
-import { getProfile, planFor } from '../lib/selectors'
+import { getMoment, getProfile, planFor, taggedMoments } from '../lib/selectors'
 import { useDb, useUserId } from '../lib/store'
 import type { ConnectedState } from '../features/space/ConnectedMoment'
 
 /**
  * Tells you when something happens that you did not do yourself: a request arrives or is accepted,
- * someone invites you, proposes a plan, or writes in a space you are not looking at. With two tabs
+ * someone tags or invites you, proposes a plan, or writes in a space you are not looking at. With two tabs
  * open as two people, this is what makes the other person's action show up straight away.
  */
 export function useLiveNotices(): void {
@@ -38,6 +38,11 @@ export function useLiveNotices(): void {
         const state: ConnectedState = { connected: connection.id }
         toast.success(`${name(connection.toUserId)} accepted. Your shared space is open`, { label: 'Open', run: go(`/space/${connection.spaceId}`, state) })
       }
+    }
+
+    for (const moment of taggedMoments(db, meId)) {
+      if (getMoment(before.db, moment.id)) continue
+      toast.info(`${name(moment.ownerId)} tagged you in a moment`, { label: 'View', run: go(`/profile?tab=tagged&m=${encodeURIComponent(moment.id)}`) })
     }
 
     for (const space of db.spaces) {

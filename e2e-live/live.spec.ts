@@ -54,6 +54,8 @@ async function backend(page: Page, signedIn = true) {
       let rows = [...(tables[table] ?? [])]
       for (const [column, value] of url.searchParams) {
         if (value.startsWith('eq.')) rows = rows.filter((row) => String(row[column]) === value.slice(3))
+        const mine = column === 'or' && /^\(owner_id\.eq\.([^,]+),tagged_friend_ids\.cs\.\{([^}]+)\}\)$/.exec(value)
+        if (mine) rows = rows.filter((row) => row.owner_id === mine[1] || (row.tagged_friend_ids as string[] | undefined)?.includes(mine[2]))
         if (value.startsWith('in.(')) { const ids = value.slice(4, -1).split(',').map((id) => id.replaceAll('"', '')); rows = rows.filter((row) => ids.includes(String(row[column]))) }
       }
       const orders = (url.searchParams.get('order') ?? '').split(',').filter(Boolean)
@@ -173,6 +175,27 @@ test('each space loads its own history and saved old moments survive the discove
   await page.goto('/profile?tab=saved')
   await expect(page.getByRole('button', { name: /Old Bookshop/ }).first()).toBeVisible()
   expect(api.requests.some((path) => path.includes('moments?') && path.includes('in.'))).toBe(true)
+})
+
+test('old posts of yours, and ones you are tagged in, survive the discovery window without a new notice', async ({ page }) => {
+  const api = await backend(page)
+  const post = (id: string, owner: string, place: string, created: string, tagged: string[] = []) => ({ id, owner_id: owner, photo: 'test-photo', caption: id, place, neighborhood: 'Old City', date: '2025-01-01', interest_ids: ['books'], activity: '', created_at: created, tagged_friend_ids: tagged })
+  for (let index = 0; index < 1000; index++) api.tables.moments.push(post(`recent-${index}`, OTHER, 'Bookshop', now))
+  api.tables.moments.push(post('old-mine', ME, 'My Old Corner', '2025-01-01T12:00:00Z'), post('old-tagged', OTHER, 'Our Old Bookshop', '2025-01-01T12:00:00Z', [ME]))
+  await page.goto('/profile?tab=tagged')
+  await expect(page.getByRole('button', { name: /Our Old Bookshop/ })).toBeVisible()
+
+  // Deleting a newer post brings the old one into the window; it was already here, so it is not news.
+  api.tables.moments.splice(0, 5)
+  const before = api.requests.length
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => api.requests.slice(before).some((path) => path.includes('/moments?'))).toBe(true)
+  await page.waitForTimeout(500)
+  // Counted once: a retrying check would pass as soon as a wrong notice timed out.
+  expect(await page.getByText(/tagged you in a moment/).count()).toBe(0)
+  await page.getByRole('tab', { name: /^Moments/ }).click()
+  await expect(page.getByRole('button', { name: /My Old Corner/ })).toBeVisible()
 })
 
 test('deleting an account signs out here without asking the server to sign out a login it just removed', async ({ page }) => {

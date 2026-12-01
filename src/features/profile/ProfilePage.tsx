@@ -1,4 +1,4 @@
-import { Bookmark, Camera, CircleHelp, Images, LoaderCircle, Lock, MapPin, MessageCircle, Pencil, Plus, Settings2, Shapes, UserMinus, UserRound, Users, UsersRound } from 'lucide-react'
+import { Bookmark, Camera, CircleHelp, Images, LoaderCircle, Lock, MapPin, MessageCircle, Pencil, Plus, Settings2, Shapes, SquareUserRound, UserMinus, UserRound, Users, UsersRound } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { demoMenu } from '../../app/ui'
@@ -20,14 +20,14 @@ import type { Moment, Profile, Space } from '../../data/types'
 import { act, actConfirmed } from '../../lib/act'
 import { expand, formatInterests, interestName, rootOf, rootsOf, sharedInterests } from '../../lib/interests'
 import { connectVerdict } from '../../lib/rules'
-import { friendIds, getProfile, groupsFor, linkedWith, momentsBy, pairSpace, relationship, savedMoments } from '../../lib/selectors'
+import { friendIds, getProfile, groupsFor, linkedWith, momentsBy, pairSpace, relationship, savedMoments, taggedMoments } from '../../lib/selectors'
 import { getMode, useDb, useMe } from '../../lib/store'
 import { AVATAR_EDGE } from '../../lib/photo'
 import { preparePhoto } from '../../lib/upload'
 import { ConnectionSheet } from '../space/ConnectionSheet'
 import { PeopleControls } from './PeopleControls'
 
-type Tab = 'moments' | 'saved' | 'interests' | 'friends' | 'groups'
+type Tab = 'moments' | 'tagged' | 'saved' | 'interests' | 'friends' | 'groups'
 const BIO_LIMIT = 160
 const NAME_LIMIT = 40
 
@@ -175,13 +175,17 @@ export default function ProfilePage() {
   const relation = relationship(db, me.id, profile.id)
   const connected = own || relation.kind === 'friends'
   const posted = momentsBy(db, profile.id)
+  const tagged = own ? taggedMoments(db, me.id) : []
   const saved = own ? savedMoments(db, me.id) : []
   const friends = friendIds(db, profile.id).map((id) => getProfile(db, id)).filter((person): person is Profile => Boolean(person))
   const groups = groupsFor(db, profile.id)
   const requested = params.get('tab') as Tab | null
   const tabs: Array<{ value: Tab; label: string; icon: typeof Images; badge?: number }> = [
     { value: 'moments', label: 'Moments', icon: Images, badge: posted.length },
-    ...(own ? [{ value: 'saved' as const, label: 'Saved', icon: Bookmark, badge: saved.length }] : []),
+    ...(own ? [
+      { value: 'tagged' as const, label: 'Tagged', icon: SquareUserRound, badge: tagged.length },
+      { value: 'saved' as const, label: 'Saved', icon: Bookmark, badge: saved.length },
+    ] : []),
     { value: 'interests', label: 'Interests', icon: Shapes },
     { value: 'friends', label: own ? 'Friends' : 'Connections', icon: Users, badge: connected ? friends.length : undefined },
     { value: 'groups', label: 'Groups', icon: UsersRound, badge: connected ? groups.length : undefined },
@@ -197,6 +201,8 @@ export default function ProfilePage() {
     const linked = linkedWith(db, moment.id, me.id)
     return linked ? <span className="font-medium text-star-ink">{linked}</span> : null
   }
+
+  const fromOwner = (moment: Moment) => <span className="text-ink-muted">From {getProfile(db, moment.ownerId)?.name ?? 'someone'}</span>
 
   const locked = (what: string) => (
     <EmptyState icon={Lock} title={`${profile.name}'s ${what} are private`} body={`You will see them once you and ${profile.name} are connected. Until then you see their moments and what you share.`} />
@@ -298,9 +304,16 @@ export default function ProfilePage() {
                 />
               ))}
 
+            {tab === 'tagged' &&
+              (tagged.length > 0 ? (
+                <MomentGrid moments={tagged} note={fromOwner} />
+              ) : (
+                <EmptyState icon={SquareUserRound} title="No tagged moments yet" body="When a friend tags you in a moment, it shows up here." />
+              ))}
+
             {tab === 'saved' &&
               (saved.length > 0 ? (
-                <MomentGrid moments={saved} note={(moment) => <span className="text-ink-muted">From {getProfile(db, moment.ownerId)?.name ?? 'someone'}</span>} />
+                <MomentGrid moments={saved} note={fromOwner} />
               ) : (
                 <EmptyState icon={Bookmark} title="Nothing saved yet" body="Save moments you would like to try, then bring them into a shared space." />
               ))}

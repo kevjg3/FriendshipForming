@@ -89,6 +89,13 @@ export function discoverMoments(db: Db, viewer: Profile, selected: readonly Id[]
   return rankMoments(viewer, candidates)
 }
 
+/** Other people's moments this person is tagged in, newest first. */
+export function taggedMoments(db: Db, userId: Id): Moment[] {
+  return db.moments
+    .filter((moment) => moment.taggedFriendIds?.includes(userId) && canDiscoverMoment(db, userId, moment))
+    .sort((a, b) => b.createdAt - a.createdAt)
+}
+
 /** How many discoverable moments sit under both interests: the weight of the edge between two clusters. */
 export function overlapCount(db: Db, viewerId: Id, selected: readonly Id[]): number {
   return db.moments.filter((moment) => canDiscoverMoment(db, viewerId, moment) && matchesAll(moment.interestIds, selected)).length
