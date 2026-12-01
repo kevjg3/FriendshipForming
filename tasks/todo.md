@@ -188,7 +188,7 @@ Light stays the default, even on a device set to dark. The choice is saved per b
 - [x] Style guide lists each color's dark value
 - [x] Tests: `e2e/theme.spec.ts`; the accessibility scan now runs in both themes
 - [ ] Check on a real phone
-- [ ] Not caused by dark mode, already on `main` since the comments feature: the compact comment button fails the accessibility scan (`label-content-name-mismatch`, `aria-label="Comments (0)"` in `MomentDiscussion.tsx`) on `/`, `/?mode=stream` and `/?mode=feed&m=alex-corner`
+- [x] Fixed in #52. Not caused by dark mode, already on `main` since the comments feature: the compact comment button fails the accessibility scan (`label-content-name-mismatch`, `aria-label="Comments (0)"` in `MomentDiscussion.tsx`) on `/`, `/?mode=stream` and `/?mode=feed&m=alex-corner`
 
 Review: unit 193 passed; e2e 282 passed, 9 skipped, 12 failed. All 12 are the comment button above (3 screens, 2 sizes, 2 themes); it also fails in light mode without the dark mode code. No contrast problems in either theme. Light mode is unchanged: across 228 computed values at the page root, in `.sky` and in `.sky .paper`, the only difference from `main` is the new scrim token. The stream placeholder is now the sky navy.
 
@@ -226,6 +226,15 @@ Review, with #50 included: 252 unit and 19 mocked live tests passed; e2e 292 pas
 - [ ] Not included: removing a tag of yourself (needs a database change). Notices only appear while the app is open
 
 Review: on the final code, updated to `main` after #52, 254 unit and 20 mocked live tests passed; e2e 306 passed, 9 skipped (laptop-only tests on the phone run), 0 failed. Not yet tried with two real accounts.
+
+## Separate calendar events (12/1)
+
+- [x] Each stop of a set plan has its own Google Calendar button and event, so breaks stay free (a plan with one stop still says "Add to Google Calendar")
+- [x] Long titles wrap inside the calendar buttons and the set plan's stop cards; before, they ran off the screen
+- [x] Tests: calendar events, and a plan with three stops and long titles at both sizes
+- [ ] Add a plan with several stops to a real Google Calendar
+
+Review: 254 unit and 20 mocked live tests passed; e2e 308 passed, 9 skipped, 0 failed.
 
 ## Final deliverables (after app is done)
 

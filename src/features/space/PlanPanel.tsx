@@ -11,7 +11,7 @@ import { toast } from '../../components/ui/Toast'
 import { PLAN_TEMPLATES } from '../../data/templates'
 import type { Plan, PlanStop, Profile, Rsvp, Space } from '../../data/types'
 import { act, actConfirmed } from '../../lib/act'
-import { downloadCalendar, googleCalendarUrl } from '../../lib/calendar'
+import { downloadCalendar, googleCalendarEvents } from '../../lib/calendar'
 import { formatInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
 import { planTiming, stopEndLabel } from '../../lib/planTiming'
@@ -117,7 +117,7 @@ function StopRow({ space, stop, index, count, locked, onMove }: StopRowProps) {
           </span>
         )}
         {locked ? (
-          <div className="min-w-0 flex-1 px-2 py-1">
+          <div className="min-w-0 flex-1 px-2 py-1 [overflow-wrap:anywhere]">
             <p className="font-semibold">{stop.title}</p>
             {stop.place && <p className="text-ink-muted">{stop.place}</p>}
             <p className="mt-1 text-sm font-medium tabular-nums">
@@ -160,16 +160,22 @@ const RSVP_CHOICES: Array<{ value: Rsvp; label: string }> = [
 const RSVP_LABEL: Record<Rsvp, string> = { going: 'In', maybe: 'Maybe', no: "Can't" }
 
 
-/** Google Calendar opens in a new tab with the event filled in; .ics covers Apple Calendar and Outlook. */
+/** Each stop opens in Google Calendar in a new tab, filled in; one .ics file has them all, for Apple Calendar and Outlook. */
 function CalendarActions({ plan, stops }: { plan: Plan; stops: PlanStop[] }) {
-  const googleUrl = googleCalendarUrl(plan, stops)
-  if (!googleUrl) return null
+  const events = googleCalendarEvents(plan, stops)
+  if (!events.length) return null
   return (
     <div className="mt-3">
       <div className="flex flex-wrap gap-2">
-        <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
-          <CalendarPlus size={16} strokeWidth={2} aria-hidden />Add to Google Calendar
-        </a>
+        {events.map(({ stop, url }) => (
+          <a key={stop.id} href={url} target="_blank" rel="noopener noreferrer" className={`${buttonClass({ variant: 'secondary', size: 'sm' })} max-w-full !rounded-2xl py-1.5 text-left`}>
+            <CalendarPlus size={16} strokeWidth={2} className="shrink-0" aria-hidden />
+            {/* Titles can be 80 characters, so the label wraps, even inside one long word. */}
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {events.length === 1 ? 'Add to Google Calendar' : `Add ${stop.title} · ${formatTime(stop.time)} to Google Calendar`}
+            </span>
+          </a>
+        ))}
         <Button variant="ghost" size="sm" icon={Download} onClick={() => downloadCalendar(plan, stops)}>Other calendar (.ics)</Button>
       </div>
       <p className="mt-1 text-sm text-ink-muted">Times are Eastern (ET).</p>

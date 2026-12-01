@@ -103,7 +103,7 @@ test('read markers persist and a finished plan can be exported and archived', as
     localStorage.setItem('moment.db', JSON.stringify(db))
   })
   await page.reload()
-  const google = new URL((await page.getByRole('link', { name: 'Add to Google Calendar', exact: true }).getAttribute('href'))!)
+  const google = new URL((await page.getByRole('link', { name: /to Google Calendar$/ }).first().getAttribute('href'))!)
   expect(google.hostname).toBe('calendar.google.com')
   expect(google.searchParams.get('ctz')).toBe('America/New_York')
   const download = page.waitForEvent('download')
@@ -113,6 +113,46 @@ test('read markers persist and a finished plan can be exported and archived', as
   await expect(page.getByRole('region', { name: 'Past plans' })).toBeVisible()
   await page.getByRole('button', { name: 'Start a plan', exact: true }).click()
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('moment.db')!).plans.filter((p: {spaceId: string}) => p.spaceId === 's-maya-nia').length)).toBe(2)
+})
+
+test('each stop of a plan has its own Google Calendar button, and long titles stay inside the panel', async ({ page }) => {
+  const titles = ['Bookstore', 'A long walk along the river, then back through the old market for some dumplings'.slice(0, 80), 'W'.repeat(80)]
+  await page.goto('/space/s-maya-nia?tab=plan')
+  await page.getByRole('button', { name: 'Propose plan', exact: true }).click()
+  await page.evaluate((names) => {
+    const db = JSON.parse(localStorage.getItem('moment.db')!)
+    const sample = db.planStops.find((stop: { planId: string }) => stop.planId === 'p-maya-nia')
+    db.planStops = [
+      ...db.planStops.filter((stop: { planId: string }) => stop.planId !== 'p-maya-nia'),
+      ...names.map((title, i) => ({ ...sample, id: `stop-${i}`, title, time: `${17 + i * 2}:00`, durationMin: 60 })),
+    ]
+    const plan = db.plans.find((item: { id: string }) => item.id === 'p-maya-nia')
+    for (const id of db.spaces.find((item: { id: string }) => item.id === 's-maya-nia').memberIds) plan.rsvps[id] = 'going'
+    localStorage.setItem('moment.db', JSON.stringify(db))
+  }, titles)
+  await page.reload()
+
+  const links = page.getByRole('link', { name: /to Google Calendar$/ })
+  await expect(links).toHaveCount(3)
+  await expect(links.first()).toHaveAccessibleName('Add Bookstore · 5:00 PM to Google Calendar')
+  const events = await links.evaluateAll((items) => items.map((item) => new URL((item as HTMLAnchorElement).href).searchParams.get('text')))
+  expect(events).toEqual(titles)
+  // Neither the button nor the text in it may be wider than the row it sits in.
+  const overflow = await links.evaluateAll((items) => items.map((item) => {
+    const row = item.parentElement!.getBoundingClientRect()
+    const text = document.createRange()
+    text.selectNodeContents(item)
+    return Math.round(Math.max(item.getBoundingClientRect().right, text.getBoundingClientRect().right) - row.right)
+  }))
+  expect(Math.max(...overflow)).toBeLessThanOrEqual(0)
+  const cardOverflow = await page.getByText(titles[2], { exact: true }).evaluate((item) => {
+    const text = document.createRange()
+    text.selectNodeContents(item)
+    return Math.round(text.getBoundingClientRect().right - item.closest('li')!.getBoundingClientRect().right)
+  })
+  expect(cardOverflow).toBeLessThanOrEqual(0)
+  await links.first().scrollIntoViewIfNeeded()
+  await page.screenshot({ path: test.info().outputPath('calendar-buttons.png') })
 })
 
 test('blocking hides discovery and a report remains private to its author', async ({ page }) => {
