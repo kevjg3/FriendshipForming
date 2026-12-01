@@ -167,6 +167,70 @@ test('a creator can delete an accidental interest after reopening the picker', a
   await expect(page.getByText('Start “Accidental interest”')).toBeVisible()
 })
 
+test('your profile lists the interests you created, and you can delete an unused one or undo that', async ({ page }) => {
+  const list = page.getByRole('list', { name: 'Interests you created' })
+  const openInterests = async () => {
+    await page.goto('/profile')
+    await page.getByRole('tab', { name: /^Interests/ }).click()
+    await expect(page.getByLabel('Find or start an interest')).toBeVisible()
+  }
+  await openInterests()
+  await expect(list).toHaveCount(0)
+
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('moment.db')!)
+    db.interests.push(
+      { id: 'pocket-poetry', name: 'Pocket poetry', parentId: 'books', createdBy: 'maya' },
+      { id: 'kite-flying', name: 'Kite flying', parentId: null, createdBy: 'alex' },
+    )
+    localStorage.setItem('moment.db', JSON.stringify(db))
+  })
+  await openInterests()
+  await expect(list.getByRole('listitem')).toHaveText(['Pocket poetry'])
+
+  const remove = list.getByRole('button', { name: 'Delete interest “Pocket poetry”' })
+  await remove.click()
+  await expect(list).toHaveCount(0)
+  await page.getByRole('status').filter({ hasText: 'Deleted “Pocket poetry”' }).getByRole('button', { name: 'Undo' }).click()
+  await expect(remove).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('moment.db')!).interests.find((item: { id: string }) => item.id === 'pocket-poetry')))
+    .toEqual({ id: 'pocket-poetry', name: 'Pocket poetry', parentId: 'books', createdBy: 'maya' })
+
+  // The Post form only offers the ones being used there, so Pocket poetry is left out and a long list never gets in the way.
+  await page.goto('/post')
+  await page.getByLabel('Find or start an interest').fill('Urban beekeeping')
+  await page.getByRole('button', { name: 'Start it' }).click()
+  await expect(list.getByRole('listitem')).toHaveText(['Urban beekeeping'])
+  await page.getByRole('button', { name: 'Remove Urban beekeeping' }).click()
+  await expect(list).toHaveCount(0)
+
+  // Deleting from the keyboard keeps your place, even though the button you pressed is gone.
+  await openInterests()
+  await expect(list.getByRole('listitem')).toHaveText(['Pocket poetry', 'Urban beekeeping'])
+  await remove.press('Enter')
+  await expect(list.getByRole('listitem')).toHaveText(['Urban beekeeping'])
+  await expect(page.getByRole('group', { name: 'Choose interests', exact: true })).toBeFocused()
+  await openInterests()
+  await expect(list.getByRole('listitem')).toHaveText(['Urban beekeeping'])
+})
+
+test('an interest you created says "In use" until nothing uses it', async ({ page }) => {
+  await page.goto('/profile')
+  await page.getByRole('tab', { name: /^Interests/ }).click()
+  await page.getByLabel('Find or start an interest').fill('Chess club')
+  await page.getByRole('button', { name: 'Start it' }).click()
+
+  const row = page.getByRole('list', { name: 'Interests you created' }).getByRole('listitem').filter({ hasText: 'Chess club' })
+  const remove = row.getByRole('button', { name: 'Delete interest “Chess club”' })
+  await expect(row).toContainText('In use')
+  await expect(remove).toHaveCount(0)
+
+  // Taking it off your profile frees it.
+  await page.getByRole('button', { name: 'Remove Chess club' }).click()
+  await expect(remove).toBeVisible()
+  await expect(row).not.toContainText('In use')
+})
+
 for (const how of ['Enter', 'Start it'] as const) {
   test(`an interest that is not allowed is cleared, with a one-second message (${how})`, async ({ page }) => {
     await page.goto('/post')

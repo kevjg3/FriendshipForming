@@ -203,6 +203,18 @@ Review: unit 193 passed; e2e 282 passed, 9 skipped, 12 failed. All 12 are the co
 
 Review: on the final code, 252 unit and 19 mocked live tests passed; e2e 288 passed, 9 skipped, 12 failed. All 12 are the comment button issue listed under "Dark mode toggle".
 
+## Interests you created (11/30)
+
+- [x] Profile → Interests lists every interest you created, with a trash icon or "In use"
+- [x] Post and account setup show the same rows, but only for interests chosen or typed there
+- [x] Deleting shows a message with Undo, which creates the interest again under the same parent
+- [x] If the server knows of a use this browser can't see, it refuses the delete and the app says so (already handled)
+- [x] Tests at both sizes: list, delete, Undo, reload, "In use" changing to a trash icon, and the shorter list on Post
+- [x] Deleting from the keyboard keeps your place (focus moves to the picker, not the search field, which would open a phone's keyboard)
+- [ ] Known limits: if you delete an interest and then its parent, Undo on the first does nothing until the parent is restored. Keyboard users may not reach Undo before its message closes (true of every Undo message). On Post and account setup, changes to the chosen interests made while a delete is saving can be lost (the old delete link had this too).
+
+Review, with #50 included: 252 unit and 19 mocked live tests passed; e2e 292 passed, 9 skipped, 12 failed. All 12 are the comment button issue listed under "Dark mode toggle".
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

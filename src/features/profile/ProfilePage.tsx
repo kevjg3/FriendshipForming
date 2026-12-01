@@ -309,7 +309,7 @@ export default function ProfilePage() {
               (own ? (
                 <div className="max-w-2xl">
                   <p className="mb-3 text-ink-muted">Pick what you are into, then get specific. The more specific, the better the constellation can place people and moments near you.</p>
-                  <InterestPicker value={profile.interestIds} onChange={(interestIds) => act({ type: 'updateProfile', userId: me.id, patch: { interestIds } })} />
+                  <InterestPicker listCreated value={profile.interestIds} onChange={(interestIds) => act({ type: 'updateProfile', userId: me.id, patch: { interestIds } })} />
                 </div>
               ) : connected ? (
                 <div className="max-w-2xl">
