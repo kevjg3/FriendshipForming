@@ -1,3 +1,5 @@
+import { MomentDiscussion } from './MomentDiscussion'
+import { TaggedFriends } from './TaggedFriends'
 import { ConnectionTip } from './ConnectionTip'
 import { DeleteMoment } from './DeleteMoment'
 import { MomentConnections } from './MomentConnections'
@@ -78,6 +80,8 @@ export function MomentSheet() {
           </span>
         </Link>
         <p className="text-lg">{moment.caption}</p>
+        <TaggedFriends moment={moment} />
+        <MomentDiscussion key={moment.id + me.id} moment={moment} />
         <MomentConnections momentId={moment.id} replaceOnNavigate />
         <dl className="space-y-1.5 text-ink-muted">
           <div className="flex items-center gap-2">

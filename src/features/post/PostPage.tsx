@@ -16,7 +16,7 @@ import { actConfirmed } from '../../lib/act'
 import { useSessionDraft } from '../../lib/drafts'
 import { ancestorsOf, getInterest, INTEREST_NAME_MAX } from '../../lib/interests'
 import { MOMENT_EDGE, photoUrl } from '../../lib/photo'
-import { getMoment, getProfile, rankedRoots } from '../../lib/selectors'
+import { friendIds, getMoment, getProfile, isBlocked, rankedRoots } from '../../lib/selectors'
 import { getMode, newId, useDb, useMe } from '../../lib/store'
 import { toIsoDate } from '../../lib/time'
 import { cleanupMomentPhoto, preparePhoto } from '../../lib/upload'
@@ -26,7 +26,7 @@ const CAPTION_LIMIT = 140
 const PLACE_LIMIT = 40
 const STOP_PLACE_LIMIT = 80
 const ACTIVITY_LIMIT = 80
-const draftSchema = z.object({ activity: z.string().max(ACTIVITY_LIMIT).default(''), photo: z.string(), caption: z.string().max(CAPTION_LIMIT), place: z.string().max(STOP_PLACE_LIMIT), neighborhood: z.string(), date: z.string(), interests: z.array(z.string()) })
+const draftSchema = z.object({ taggedFriendIds: z.array(z.string()).default([]), activity: z.string().max(ACTIVITY_LIMIT).default(''), photo: z.string(), caption: z.string().max(CAPTION_LIMIT), place: z.string().max(STOP_PLACE_LIMIT), neighborhood: z.string(), date: z.string(), interests: z.array(z.string()) })
 
 type Field = 'photo' | 'caption' | 'place' | 'neighborhood' | 'date' | 'interests'
 
@@ -100,7 +100,7 @@ export default function PostPage() {
   const placeLimit = sharedStop ? STOP_PLACE_LIMIT : PLACE_LIMIT
   const draftContext = sharedStop ? `stop:${sharedStop.id}` : recipient ? target!.id : sourceIds.length ? `interest:${sourceIds.join(',')}` : topic ? `topic:${topic}` : 'new'
   const [draft, setDraft, clearDraft] = useSessionDraft(`moment.post-draft.${me.id}.${draftContext}`, draftSchema, {
-    photo: '', caption: '', activity: sharedStop?.title ?? '', place: sharedStop?.place ?? '',
+    taggedFriendIds: [], photo: '', caption: '', activity: sharedStop?.title ?? '', place: sharedStop?.place ?? '',
     neighborhood: me.neighborhood, date: sharedStop && pastPlan && pastPlan.date < today ? pastPlan.date : today,
     interests: recipient ? target!.interestIds : [...new Set((pastSpace?.interestIds ?? sourceIds).flatMap(ancestorsOf))],
   })
@@ -135,6 +135,10 @@ export default function PostPage() {
     }
   }
 
+  const connected = new Set(friendIds(db, me.id))
+  const friends = db.profiles.filter(person => connected.has(person.id) && !isBlocked(db, me.id, person.id))
+  const tagged = friends.filter(person => draft.taggedFriendIds.includes(person.id))
+
   const tags = mostSpecific(interests)
 
   const onSubmit = async (event: FormEvent) => {
@@ -154,6 +158,7 @@ export default function PostPage() {
       return
     }
     const moment: Moment = {
+      taggedFriendIds: tagged.map(person => person.id),
       id: newId('m'), ownerId: me.id, photo: parsed.data.photo, caption: parsed.data.caption, place: parsed.data.place,
       neighborhood: parsed.data.neighborhood, date: parsed.data.date, interestIds: parsed.data.interests, activity: draft.activity.trim(), createdAt: Date.now(),
     }
@@ -227,6 +232,21 @@ export default function PostPage() {
               </span>
               {errorText('caption')}
             </label>
+
+            <fieldset>
+              <legend className="font-semibold">Tag friends (optional)</legend>
+              {friends.length ? <div className="mt-2 flex flex-wrap gap-2">
+                {friends.map(friend => {
+                  const selected = draft.taggedFriendIds.includes(friend.id)
+                  return <Button key={friend.id} size="sm" variant={selected ? 'primary' : 'secondary'} aria-pressed={selected}
+                    onClick={() => setDraft(current => ({ ...current, taggedFriendIds: selected
+                      ? current.taggedFriendIds.filter(id => id !== friend.id)
+                      : [...current.taggedFriendIds, friend.id] }))}>
+                    <Avatar profile={friend} size={24} />{friend.name}
+                  </Button>
+                })}
+              </div> : <p className="mt-1 text-sm text-ink-muted">Once you connect with someone, you can tag them here.</p>}
+            </fieldset>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
@@ -328,6 +348,7 @@ export default function PostPage() {
               )}
               <div className="space-y-2 p-3">
                 <p className={caption.trim() ? '' : 'text-ink-muted'}>{caption.trim() || 'Your caption'}</p>
+                {tagged.length > 0 && <p className="text-sm">With {tagged.map(person => person.name).join(', ')}</p>}
                 <div className="flex flex-wrap gap-1.5">
                   {tags.map((id) => (
                     <InterestTag key={id} id={id} />

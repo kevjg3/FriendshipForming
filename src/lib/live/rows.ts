@@ -7,7 +7,7 @@ import type { Db, Plan, Rsvp, Space } from '../../data/types'
  * so they are tested without a server.
  */
 export const TABLES = [
-  'profiles', 'profile_bios', 'interests', 'moments', 'saves', 'spaces', 'space_members', 'connections',
+  'profiles', 'profile_bios', 'interests', 'moments', 'reactions', 'comments', 'saves', 'spaces', 'space_members', 'connections',
   'space_nodes', 'space_links', 'messages', 'plans', 'plan_rsvps', 'plan_stops', 'space_reads', 'blocks', 'reports',
 ] as const
 export type Table = (typeof TABLES)[number]
@@ -17,6 +17,7 @@ export type Rows = Record<Table, Row[]>
 
 /** Columns that identify a row in each table. */
 export const KEYS: Record<Table, string[]> = {
+  reactions: ['moment_id', 'user_id'], comments: ['id'],
   profiles: ['id'], profile_bios: ['id'], interests: ['id'], moments: ['id'], saves: ['user_id', 'moment_id'], spaces: ['id'], space_members: ['space_id', 'user_id'],
   connections: ['id'], space_nodes: ['space_id', 'moment_id'], space_links: ['id'], messages: ['id'], plans: ['id'],
   plan_rsvps: ['plan_id', 'user_id'], plan_stops: ['id'],
@@ -37,8 +38,11 @@ export function dbToRows(db: Db): Rows {
     interests: db.interests.map((i) => ({ id: i.id, name: i.name, parent_id: i.parentId, created_by: i.createdBy })),
     moments: db.moments.map((m) => ({
       id: m.id, owner_id: m.ownerId, photo: m.photo, caption: m.caption, place: m.place, neighborhood: m.neighborhood,
+      ...(m.taggedFriendIds?.length ? { tagged_friend_ids: m.taggedFriendIds } : {}),
       date: m.date, interest_ids: m.interestIds, activity: m.activity, created_at: iso(m.createdAt),
     })),
+    reactions: db.reactions.map(r => ({ moment_id: r.momentId, user_id: r.userId, kind: r.kind })),
+    comments: db.comments.map(c => ({ id: c.id, moment_id: c.momentId, user_id: c.userId, body: c.body, created_at: iso(c.createdAt) })),
     saves: db.saves.map((s) => ({ user_id: s.userId, moment_id: s.momentId })),
     spaces: db.spaces.map((s) => ({ id: s.id, kind: s.kind, name: s.name, owner_id: s.ownerId, interest_ids: s.interestIds, is_public: s.isPublic, created_at: iso(s.createdAt) })),
     space_members: db.spaces.flatMap((s) => [
@@ -78,8 +82,11 @@ export function rowsToDb(rows: Rows): Db {
     interests: rows.interests.map((i) => ({ id: str(i.id), name: str(i.name), parentId: nullable(i.parent_id), createdBy: nullable(i.created_by) })),
     moments: rows.moments.map((m) => ({
       id: str(m.id), ownerId: str(m.owner_id), photo: str(m.photo), caption: str(m.caption), place: str(m.place), neighborhood: str(m.neighborhood),
+      ...(strs(m.tagged_friend_ids).length ? { taggedFriendIds: strs(m.tagged_friend_ids) } : {}),
       date: str(m.date), interestIds: strs(m.interest_ids), activity: str(m.activity), createdAt: ms(m.created_at),
     })),
+    reactions: rows.reactions.map(r => ({ momentId: str(r.moment_id), userId: str(r.user_id), kind: r.kind as Db['reactions'][number]['kind'] })),
+    comments: rows.comments.map(c => ({ id: str(c.id), momentId: str(c.moment_id), userId: str(c.user_id), body: str(c.body), createdAt: ms(c.created_at) })),
     saves: rows.saves.map((s) => ({ userId: str(s.user_id), momentId: str(s.moment_id) })),
     spaces: rows.spaces.map((s): Space => ({
       id: str(s.id), kind: s.kind === 'group' ? 'group' : 'pair', name: str(s.name), ownerId: str(s.owner_id),

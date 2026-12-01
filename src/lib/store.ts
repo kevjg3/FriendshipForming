@@ -28,7 +28,7 @@ export interface Backend {
 type Listener = () => void
 
 export const EMPTY_DB: Db = {
-  version: 0, profiles: [], interests: [], moments: [], saves: [], connections: [], spaces: [], spaceNodes: [],
+  version: 0, profiles: [], interests: [], moments: [], reactions: [], comments: [], saves: [], connections: [], spaces: [], spaceNodes: [],
   spaceLinks: [], messages: [], plans: [], planStops: [], readMarkers: [], blocks: [], reports: [],
 }
 

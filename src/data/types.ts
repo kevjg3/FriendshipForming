@@ -21,6 +21,7 @@ const interestSchema = z.object({
 })
 
 const momentSchema = z.object({
+  taggedFriendIds: z.array(id).optional(),
   id,
   ownerId: id,
   photo: z.string().min(1),
@@ -109,6 +110,8 @@ export const dbSchema = z.object({
   profiles: z.array(profileSchema),
   interests: z.array(interestSchema),
   moments: z.array(momentSchema),
+  reactions: z.array(z.object({ userId: id, momentId: id, kind: z.enum(["Like", "Love", "Celebrate"]) })).default([]),
+  comments: z.array(z.object({ id, userId: id, momentId: id, body: z.string().min(1).max(500), createdAt: z.number() })).default([]),
   saves: z.array(z.object({ userId: id, momentId: id })),
   connections: z.array(connectionSchema),
   spaces: z.array(spaceSchema),

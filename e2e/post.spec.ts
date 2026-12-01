@@ -18,6 +18,11 @@ test('posting a moment validates the form, then shows it in the constellation, t
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64'),
   })
   await expect(page.getByRole('button', { name: 'Choose a different photo' })).toBeVisible()
+  const nia = page.getByRole('button', { name: 'Nia', exact: true })
+  await nia.click()
+  await expect(nia).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(nia).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel("What's the moment?").fill('Rainy afternoon in the poetry aisle.')
   await page.getByLabel('Place').fill('Second Story Books')
   await page.getByLabel('Neighborhood').selectOption('Old City')
@@ -35,6 +40,9 @@ test('posting a moment validates the form, then shows it in the constellation, t
 
   await page.goto('/?mode=feed')
   await expect(page.getByText('Rainy afternoon in the poetry aisle.')).toBeVisible()
+
+  const post = page.getByRole('article').filter({ hasText: 'Rainy afternoon in the poetry aisle.' })
+  await expect(post.getByRole('link', { name: 'Nia' })).toHaveAttribute('href', '/profile/nia')
 
   // Still there after a refresh.
   await page.reload()
@@ -157,4 +165,19 @@ test('a creator can delete an accidental interest after reopening the picker', a
   await page.reload()
   await search.fill('Accidental interest')
   await expect(page.getByText('Start “Accidental interest”')).toBeVisible()
+})
+
+test('a reader can switch reactions, remove one and leave a persistent comment', async ({ page }) => {
+  await page.goto('/?m=alex-corner')
+  await page.getByRole('button', { name: 'Like 0', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Like 1' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Love 0' }).click()
+  await expect(page.getByRole('button', { name: 'Like 0' })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByLabel('Add a comment').fill('Saving this for Sunday!')
+  await page.getByRole('button', { name: 'Post comment' }).click()
+  await expect(page.getByText('Saving this for Sunday!', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Saving this for Sunday!', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Love 1' }).click()
+  await expect(page.getByRole('button', { name: 'Love 0' })).toHaveAttribute('aria-pressed', 'false')
 })

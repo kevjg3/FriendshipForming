@@ -8,6 +8,8 @@ import { fromMinutes, LAST_SLOT, toMinutes } from './time'
  */
 export type Action =
   | { type: 'reset'; db: Db }
+  | { type: 'react'; reaction: Db['reactions'][number]; remove: boolean }
+  | { type: 'comment'; comment: Db['comments'][number] }
   | { type: 'toggleSave'; userId: Id; momentId: Id }
   | { type: 'postMoment'; moment: Moment }
   | { type: 'deleteMoment'; momentId: Id }
@@ -182,6 +184,8 @@ function deleteMoment(db: Db, momentId: Id): Db {
   return {
     ...db,
     moments: db.moments.filter((moment) => moment.id !== momentId),
+    reactions: db.reactions.filter(r => r.momentId !== momentId),
+    comments: db.comments.filter(c => c.momentId !== momentId),
     saves: db.saves.filter((save) => save.momentId !== momentId),
     spaceNodes: db.spaceNodes.filter((node) => node.momentId !== momentId),
     spaceLinks: db.spaceLinks.filter((link) => link.a !== momentId && link.b !== momentId),
@@ -223,6 +227,18 @@ export function reduce(db: Db, action: Action): Db {
     case 'reset':
       return action.db
 
+    case 'react': {
+      const { reaction } = action
+      if (!db.moments.some(m => m.id === reaction.momentId)) return db
+      const others = db.reactions.filter(r => r.userId !== reaction.userId || r.momentId !== reaction.momentId)
+      return { ...db, reactions: action.remove ? others : [...others, reaction] }
+    }
+    case 'comment': {
+      const { comment } = action
+      const body = comment.body.trim()
+      if (!body || body.length > 500 || !db.moments.some(m => m.id === comment.momentId) || db.comments.some(c => c.id === comment.id)) return db
+      return { ...db, comments: [...db.comments, { ...comment, body }] }
+    }
     case 'toggleSave': {
       const exists = db.saves.some((save) => save.userId === action.userId && save.momentId === action.momentId)
       const saves = exists
