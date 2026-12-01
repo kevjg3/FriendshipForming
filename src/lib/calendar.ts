@@ -1,5 +1,4 @@
 import type { Plan, PlanStop } from '../data/types'
-import { formatTime } from './time'
 
 /** Every plan time is a wall-clock time in this zone, whatever the viewer's device says. */
 const PLAN_TIME_ZONE = 'America/New_York'
@@ -36,20 +35,19 @@ function timedStops(plan: Plan, stops: PlanStop[]): TimedStop[] {
   }).sort((a, b) => a.start.getTime() - b.start.getTime())
 }
 
-/** A Google Calendar "add event" link: one event from the first stop's start to the last stop's end. */
-export function googleCalendarUrl(plan: Plan, stops: PlanStop[]): string | null {
-  const timed = timedStops(plan, stops)
-  if (timed.length === 0) return null
-  const end = Math.max(...timed.map((item) => item.end.getTime()))
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: plan.title,
-    dates: `${stamp(timed[0].start)}/${stamp(new Date(end))}`,
-    ctz: PLAN_TIME_ZONE,
-    location: timed[0].stop.place,
-    details: timed.map(({ stop }) => [formatTime(stop.time), stop.title, stop.place].filter(Boolean).join(' · ')).join('\n'),
+/** Each Google template creates one event. Separate stops leave breaks free. */
+export function googleCalendarEvents(plan: Plan, stops: PlanStop[]) {
+  return timedStops(plan, stops).map(({ stop, start, end }) => {
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: stop.title || plan.title,
+      dates: `${stamp(start)}/${stamp(end)}`,
+      ctz: PLAN_TIME_ZONE,
+      location: stop.place,
+      details: plan.title,
+    })
+    return { stop, url: `${GOOGLE_CALENDAR}?${params}` }
   })
-  return `${GOOGLE_CALENDAR}?${params}`
 }
 
 /** One event per stop, in Eastern time. */

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { calendarText, easternToUtc, googleCalendarUrl } from '../calendar'
+import { calendarText, easternToUtc, googleCalendarEvents } from '../calendar'
 
 it('exports escaped events with next-day ends, stable identities and folded UTF-8 lines', () => {
   const result = calendarText({ id: 'p', spaceId: 's', title: 'Books, coffee; friends', date: '2026-11-21', status: 'proposed', proposedBy: 'maya', rsvps: {} }, [
@@ -32,18 +32,20 @@ it('writes Eastern times into the .ics file whatever the device time zone', () =
   expect(result).toContain('DTEND:20261122T050000Z')
 })
 
-it('builds one Google Calendar event spanning every stop', () => {
-  const url = new URL(googleCalendarUrl(plan, [stop('b', '21:00', 120, 'Late dessert', 'Sweet Spot'), stop('a', '19:00', 60, 'Bookstore', 'Books, Inc.')])!)
-  expect(url.origin + url.pathname).toBe('https://calendar.google.com/calendar/render')
-  expect(url.searchParams.get('action')).toBe('TEMPLATE')
-  expect(url.searchParams.get('text')).toBe('Saturday books')
-  expect(url.searchParams.get('dates')).toBe('20261122T000000Z/20261122T040000Z')
-  expect(url.searchParams.get('ctz')).toBe('America/New_York')
-  expect(url.searchParams.get('location')).toBe('Books, Inc.')
-  expect(url.searchParams.get('details')).toBe('7:00 PM · Bookstore · Books, Inc.\n9:00 PM · Late dessert · Sweet Spot')
+it('exports the proposed stops individually and leaves the break free', () => {
+  const events = googleCalendarEvents(plan, [
+    stop('b', '21:00', 120, 'Late dessert', 'Sweet Spot'),
+    stop('a', '19:00', 60, 'Bookstore', 'Books, Inc.'),
+  ]).map(event => new URL(event.url))
+  expect(events.map(url => url.searchParams.get('dates'))).toEqual([
+    '20261122T000000Z/20261122T010000Z',
+    '20261122T020000Z/20261122T040000Z',
+  ])
+  expect(events.map(url => url.searchParams.get('location'))).toEqual(['Books, Inc.', 'Sweet Spot'])
+  expect(events.map(url => url.searchParams.get('text'))).toEqual(['Bookstore', 'Late dessert'])
 })
 
-it('has no Google Calendar link when no stop has a usable time', () => {
-  expect(googleCalendarUrl(plan, [])).toBeNull()
-  expect(googleCalendarUrl({ ...plan, date: '' }, [stop('a', '19:00', 60)])).toBeNull()
+it('has no Google Calendar events without a usable date and time', () => {
+  expect(googleCalendarEvents(plan, [])).toEqual([])
+  expect(googleCalendarEvents({ ...plan, date: '' }, [stop('a', '19:00', 60)])).toEqual([])
 })
