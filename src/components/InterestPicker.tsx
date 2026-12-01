@@ -1,10 +1,10 @@
 import { InterestParentPicker } from './InterestParentPicker'
 import { Plus, Search, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Id } from '../data/types'
 import { interestInUse } from '../lib/actions'
 import { act, actConfirmed } from '../lib/act'
-import { allRoots, ancestorsOf, childrenOf, getInterest, interestNameProblem, interestPath, searchInterests, slugify } from '../lib/interests'
+import { allRoots, ancestorsOf, childrenOf, getInterest, interestNameProblem, interestPath, isBlockedInterest, searchInterests, slugify } from '../lib/interests'
 import { styleFor } from '../lib/interestStyle'
 import { getUserId, useDb } from '../lib/store'
 import { Button } from './ui/Button'
@@ -40,6 +40,7 @@ export function mostSpecific(value: readonly string[]): string[] {
 
 const INITIAL_ROOTS = 10
 const PARENT_NONE = ''
+const REJECTED_MS = 1000
 
 /**
  * Choose what something is about. Search everything people have started, or start a new interest:
@@ -50,6 +51,13 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
   const [query, setQuery] = useState(initialQuery)
   const [parentId, setParentId] = useState<Id>(PARENT_NONE)
   const [showAll, setShowAll] = useState(false)
+  // When a name was last rejected (0 when no message is showing), so a second rejection restarts the timer.
+  const [rejectedAt, setRejectedAt] = useState(0)
+  useEffect(() => {
+    if (!rejectedAt) return
+    const timer = window.setTimeout(() => setRejectedAt(0), REJECTED_MS)
+    return () => window.clearTimeout(timer)
+  }, [rejectedAt])
   const chosen = new Set(value)
   const toggle = (id: string) => onChange(toggleInterest(value, id))
 
@@ -63,7 +71,14 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
   const matches = searchInterests(trimmed)
   const exact = getInterest(slugify(trimmed))
   const problem = trimmed ? interestNameProblem(trimmed) : null
+  const blocked = isBlockedInterest(trimmed)
   const create = () => {
+    if (blocked) {
+      setQuery('')
+      setParentId(PARENT_NONE)
+      setRejectedAt(Date.now())
+      return
+    }
     if (problem || exact) return
     const id = slugify(trimmed)
     const parent = parentId || null
@@ -125,7 +140,8 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return
               event.preventDefault()
-              if (exact) {
+              // A blocked name is refused even if someone already started it.
+              if (exact && !blocked) {
                 if (!chosen.has(exact.id)) toggle(exact.id)
                 setQuery('')
               } else create()
@@ -134,6 +150,7 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
             className="min-h-11 w-full rounded-xl border border-line bg-canvas py-2 pr-3 pl-10 focus:border-lavender-ink focus:outline-none"
           />
         </label>
+        {rejectedAt > 0 && <p role="alert" className="mt-2 text-sm font-medium text-danger">Interest not allowed</p>}
 
         {trimmed && (
           <div className="mt-3 space-y-3" aria-live="polite">

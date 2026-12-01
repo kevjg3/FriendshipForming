@@ -192,6 +192,17 @@ Light stays the default, even on a device set to dark. The choice is saved per b
 
 Review: unit 193 passed; e2e 282 passed, 9 skipped, 12 failed. All 12 are the comment button above (3 screens, 2 sizes, 2 themes); it also fails in light mode without the dark mode code. No contrast problems in either theme. Light mode is unchanged: across 228 computed values at the page root, in `.sky` and in `.sky .paper`, the only difference from `main` is the new scrim token. The stream placeholder is now the sky navy.
 
+## Interests that are not allowed (11/30)
+
+- [x] Word bank in `src/data/blockedInterests.ts`: one list blocked anywhere in a name, one blocked only as the whole name ("Murder", but not "Murder mysteries")
+- [x] Enter or "Start it" on a blocked name clears it and shows "Interest not allowed" in red for one second (`InterestPicker`, so this covers Post, Profile and account setup)
+- [x] Enter cannot choose a blocked interest that already exists
+- [x] Tests: blocked names, harmless names and every built-in interest; browser tests at both sizes
+- [ ] Team reviews the word list. Hard drugs and Nazi/Hitler are blocked anywhere in a name, so "Cocaine Bear" and "Nazi Germany history" are refused too
+- [ ] Known limits: look-alike spellings ("p0rn") get through, the database does not check names, and blocked interests that already exist stay and can still be chosen by tapping them
+
+Review: on the final code, 252 unit and 19 mocked live tests passed; e2e 288 passed, 9 skipped, 12 failed. All 12 are the comment button issue listed under "Dark mode toggle".
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

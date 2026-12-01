@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildSeed } from '../../data/seed'
+import { INTERESTS } from '../../data/taxonomy'
 import { reduce } from '../actions'
 import {
   allRoots,
@@ -7,6 +8,7 @@ import {
   interestName,
   interestNameProblem,
   interestPath,
+  isBlockedInterest,
   matchesAll,
   registerInterests,
   rootOf,
@@ -78,6 +80,31 @@ describe('interests people start', () => {
     expect(styleFor('books').color).toBe('var(--color-books)')
     expect(fallbackActivity(['bouldering'])).toBe('Bouldering')
     expect(fallbackActivity(['indie-bookstores'])).toBe('Browse the shelves')
+  })
+})
+
+describe('interests that are not allowed', () => {
+  it.each(['porn', 'PORN', '  Porn!! ', 'pórn', 'Amateur porn', 'Nazis', 'Cocaine', 'Casual sex', 'casual-sex', 'School shootings', 'Sex videos', 'Sex stories', 'XXX', 'Pedo', 'Nude pics'])('blocks %j wherever the word appears', (name) => {
+    expect(isBlockedInterest(name)).toBe(true)
+  })
+
+  it.each(['Murder', 'sex', 'Drugs', 'Suicide', 'self-harm', 'Racism', 'White supremacy', 'Getting high'])('blocks %j when it is the whole name', (name) => {
+    expect(isBlockedInterest(name)).toBe(true)
+  })
+
+  it.each([
+    'Cocktails', 'Classical music', 'Analog photography', 'Grape picking', 'Basset hounds', 'Shiitake foraging', 'Essex history', 'Heroines in fiction',
+    'Murder mysteries', 'Kill Bill', 'To Kill a Mockingbird', 'Moby Dick', 'Philip K. Dick', 'John Lee Hooker', 'Maine Coon cats', "Guns N' Roses",
+    'Suicide prevention', 'Anti-racism', 'Drug policy', 'Weed identification', 'Sex and the City', 'Same-sex ballroom dancing', 'Dyke March',
+    'Pussy Riot', 'Pussy willow', 'Fighting white supremacy', 'Holocaust denial awareness', 'Getting high altitude hiking', 'One night stand-up comedy', 'Nude figure drawing',
+    'Gay book club', 'Queer cinema', 'Trans poetry', 'Film photography', '',
+  ])('allows %j', (name) => {
+    expect(isBlockedInterest(name)).toBe(false)
+  })
+
+  it('allows every built-in interest', () => {
+    expect(INTERESTS.length).toBeGreaterThan(0)
+    expect(INTERESTS.filter((interest) => isBlockedInterest(interest.name)).map((interest) => interest.name)).toEqual([])
   })
 })
 

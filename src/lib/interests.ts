@@ -1,3 +1,4 @@
+import { BLOCKED_ALONE, BLOCKED_ANYWHERE } from '../data/blockedInterests'
 import { INTERESTS as BUILT_IN, ROOT_IDS as STARTER_ROOTS } from '../data/taxonomy'
 
 /**
@@ -166,6 +167,16 @@ export function interestNameProblem(name: string): string | null {
   if (trimmed.length > INTEREST_NAME_MAX) return `Keep it under ${INTEREST_NAME_MAX} characters.`
   if (!slugify(trimmed)) return 'Use letters or numbers.'
   return null
+}
+
+const anyOf = (words: readonly string[]): string => `(?:${words.map(slugify).join('|')})s?`
+// Slugs join words with "-", so matching between dashes matches whole words only.
+// shortcut: look-alike spellings ("p0rn", "sh!t") are not caught, and the database does not check names. Add both if people get around this.
+const BLOCKED = new RegExp(`(?:^|-)${anyOf(BLOCKED_ANYWHERE)}(?:-|$)|^${anyOf(BLOCKED_ALONE)}$`)
+
+/** Whether a name is in the word bank of interests that are not allowed. */
+export function isBlockedInterest(name: string): boolean {
+  return BLOCKED.test(slugify(name))
 }
 
 /** Interests whose name contains the query, best matches first. */
