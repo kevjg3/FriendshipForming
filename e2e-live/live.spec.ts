@@ -174,3 +174,34 @@ test('each space loads its own history and saved old moments survive the discove
   await expect(page.getByRole('button', { name: /Old Bookshop/ }).first()).toBeVisible()
   expect(api.requests.some((path) => path.includes('moments?') && path.includes('in.'))).toBe(true)
 })
+
+test('deleting an account signs out here without asking the server to sign out a login it just removed', async ({ page }) => {
+  const api = await backend(page)
+  // As the hosted server answers once the account is gone.
+  await page.route('**/auth/v1/logout**', (route) => {
+    api.requests.push('/auth/v1/logout')
+    return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: 403, error_code: 'user_not_found', msg: 'User from sub claim in JWT does not exist' }) })
+  })
+  await page.route('**/storage/v1/object/list/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.goto('/profile')
+  await page.getByRole('button', { name: 'Account', exact: true }).click()
+  await page.getByRole('button', { name: 'Delete account…' }).click()
+  const confirm = page.getByRole('group', { name: 'Delete your account?' })
+  await confirm.getByLabel('Type DELETE to confirm').fill('DELETE')
+  await confirm.getByRole('button', { name: 'Delete account', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'Meet people through the things you both love.' }).filter({ visible: true })).toBeVisible()
+  expect(api.requests.some((path) => path.startsWith('/rest/v1/rpc/delete_my_account'))).toBe(true)
+  expect(await page.evaluate(() => localStorage.getItem('sb-mock-auth-token'))).toBeNull()
+  expect(api.requests.filter((path) => path.startsWith('/auth/v1/logout'))).toEqual([])
+})
+
+test('a missing space or profile never mentions the demo to someone with a real account', async ({ page }) => {
+  await backend(page)
+  await page.goto('/space/ended')
+  await expect(page.getByText('This space is closed')).toBeVisible()
+  await expect(page.locator('main#main')).not.toContainText(/demo/i)
+  await page.goto('/profile/00000000-0000-4000-8000-00000000000f')
+  await expect(page.getByText('Nobody here')).toBeVisible()
+  await expect(page.locator('main#main')).not.toContainText(/demo/i)
+})

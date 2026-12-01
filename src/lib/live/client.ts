@@ -6,12 +6,30 @@ import { SUPABASE_KEY as key, SUPABASE_URL as url } from './config'
 
 let client: SupabaseClient | null = null
 
+/** Where the login is kept. The same name Supabase uses by default: a different one would sign everyone out. */
+const sessionKey = (projectUrl: string): string => `sb-${new URL(projectUrl).hostname.split('.')[0]}-auth-token`
+
 export function supabase(): SupabaseClient {
   if (!client) {
     if (!url || !key) throw new Error('Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.')
-    client = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+    client = createClient(url, key, { auth: { storageKey: sessionKey(url), persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   }
   return client
+}
+
+/**
+ * Sign out here after the account is deleted. Even a local sign-out asks the server to end the login,
+ * which fails (403) once the login is gone. With nothing stored, Supabase skips that request and still
+ * tells every open tab.
+ */
+export async function forgetDeletedLogin(): Promise<void> {
+  const auth = supabase().auth
+  try {
+    if (url) localStorage.removeItem(sessionKey(url))
+  } catch {
+    // Site data is blocked, so the login is only in memory: signing out below still clears it.
+  }
+  await auth.signOut({ scope: 'local' })
 }
 
 interface ErrorLike {

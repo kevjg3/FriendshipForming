@@ -165,7 +165,7 @@ export default function ProfilePage() {
       <div className="flex h-full flex-col">
         <PageHeader title="Person not found" backTo="/" />
         <div className="flex flex-1 items-center p-4">
-          <EmptyState icon={UserRound} title="Nobody here" body="This profile does not exist in the demo data." action={<Link to="/" className={buttonClass({ variant: 'secondary' })}>Back to Explore</Link>} />
+          <EmptyState icon={UserRound} title="Nobody here" body="This account may have been deleted, or the link may be wrong." action={<Link to="/" className={buttonClass({ variant: 'secondary' })}>Back to Explore</Link>} />
         </div>
       </div>
     )
