@@ -80,6 +80,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **23. Dark mode (11/30).** I asked for a dark mode toggle under the Post button in the left sidebar, as a visual preference, with light staying the default. I approved a plan that reuses the maps' night colors for the rest of the app, keeps the maps as they are, and puts the same toggle in the account menu on phones, which have no sidebar. AI implemented it and added browser tests, including accessibility scans in both themes.
 
+**24. Interests that are not allowed (11/30).** I asked for a word bank of inappropriate interests. If someone presses Enter on one, the app shows "Interest not allowed" in red for a second and clears what they typed. AI wrote the word bank and the check, and added tests that harmless names like "Cocktails" and "Murder mysteries" still work.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

@@ -167,6 +167,60 @@ test('a creator can delete an accidental interest after reopening the picker', a
   await expect(page.getByText('Start “Accidental interest”')).toBeVisible()
 })
 
+for (const how of ['Enter', 'Start it'] as const) {
+  test(`an interest that is not allowed is cleared, with a one-second message (${how})`, async ({ page }) => {
+    await page.goto('/post')
+    const search = page.getByLabel('Find or start an interest')
+    await search.fill('Porn')
+    // Timed inside the page, so a busy test machine cannot miss the message or stretch how long it shows.
+    const message = page.evaluate(() => new Promise<{ shownFor: number; color: string; danger: string; role: string | null }>((resolve) => {
+      let seen: { at: number; color: string; danger: string; role: string | null } | null = null
+      const watch = new MutationObserver(() => {
+        const element = [...document.querySelectorAll('p')].find((item) => item.textContent === 'Interest not allowed')
+        if (element && !seen) {
+          const probe = document.body.appendChild(document.createElement('i'))
+          probe.style.color = 'var(--color-danger)'
+          seen = { at: performance.now(), color: getComputedStyle(element).color, danger: getComputedStyle(probe).color, role: element.getAttribute('role') }
+          probe.remove()
+        } else if (!element && seen) {
+          watch.disconnect()
+          const { at, ...rest } = seen
+          resolve({ ...rest, shownFor: performance.now() - at })
+        }
+      })
+      watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+    }))
+    if (how === 'Enter') await search.press('Enter')
+    else await page.getByRole('button', { name: 'Start it' }).click()
+
+    await expect(search).toHaveValue('')
+    const { shownFor, color, danger, role } = await message
+    expect(color).toBe(danger)
+    expect(role).toBe('alert')
+    expect(shownFor).toBeGreaterThan(900)
+    expect(shownFor).toBeLessThan(2000)
+    await expect(page.getByRole('button', { name: /^Remove Porn/ })).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('moment.db') ?? '')).not.toContain('"id":"porn"')
+  })
+}
+
+test('an interest that is not allowed cannot be chosen with Enter even if it already exists', async ({ page }) => {
+  await page.goto('/post')
+  const search = page.getByLabel('Find or start an interest')
+  await search.waitFor()
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('moment.db')!)
+    db.interests.push({ id: 'porn', name: 'Porn', parentId: null, createdBy: 'alex' })
+    localStorage.setItem('moment.db', JSON.stringify(db))
+  })
+  await page.reload()
+  await search.fill('Porn')
+  await expect(page.getByRole('list', { name: 'Matching interests' })).toContainText('Porn')
+  await search.press('Enter')
+  await expect(search).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Remove Porn' })).toHaveCount(0)
+})
+
 test('a reader can switch reactions, remove one and leave a persistent comment', async ({ page }) => {
   const detail = page.getByRole('dialog')
   await page.goto('/?m=alex-corner')
