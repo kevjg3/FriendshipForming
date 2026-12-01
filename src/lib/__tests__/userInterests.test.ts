@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildSeed } from '../../data/seed'
 import { INTERESTS } from '../../data/taxonomy'
-import { reduce } from '../actions'
+import { interestInUse, reduce } from '../actions'
 import {
   allRoots,
   childrenOf,
@@ -123,6 +123,44 @@ describe('createInterest', () => {
 
   it('refuses a parent that does not exist', () => {
     expect(reduce(seed, { type: 'createInterest', interest: { id: 'x-y', name: 'X y', parentId: 'nope', createdBy: 'maya' } })).toBe(seed)
+  })
+})
+
+describe('deleteInterest', () => {
+  const chess = { id: 'chess', name: 'Chess', parentId: null, createdBy: 'maya' }
+  const started = reduce(buildSeed(NOW), { type: 'createInterest', interest: chess })
+  const tick = (db: typeof started, userId: string) =>
+    ({ ...db, profiles: db.profiles.map((profile) => (profile.id === userId ? { ...profile, interestIds: [...profile.interestIds, 'chess'] } : profile)) })
+  const remove = (db: typeof started, userId = 'maya') => reduce(db, { type: 'deleteInterest', interestId: 'chess', userId })
+  const interestsOf = (db: typeof started, userId: string) => db.profiles.find((profile) => profile.id === userId)?.interestIds
+
+  it('also takes it off your own profile, and changes nothing else', () => {
+    const before = tick(started, 'maya')
+    const after = remove(before)
+    expect(after.interests.some((interest) => interest.id === 'chess')).toBe(false)
+    expect(interestsOf(after, 'maya')).toEqual(interestsOf(started, 'maya'))
+    expect(after.profiles.filter((profile) => profile.id !== 'maya')).toEqual(started.profiles.filter((profile) => profile.id !== 'maya'))
+    expect(interestsOf(before, 'maya')).toContain('chess')
+  })
+
+  it('is refused while anything besides your own profile uses it', () => {
+    const own = tick(started, 'maya')
+    const inUse = [
+      tick(own, 'alex'),
+      reduce(own, { type: 'postMoment', moment: { ...own.moments[0], id: 'maya-chess', ownerId: 'maya', interestIds: ['chess'] } }),
+      reduce(own, { type: 'createInterest', interest: { id: 'blitz', name: 'Blitz', parentId: 'chess', createdBy: 'maya' } }),
+    ]
+    for (const db of inUse) {
+      expect(interestInUse(db, 'chess', 'maya')).toBe(true)
+      expect(remove(db)).toBe(db)
+    }
+    expect(interestInUse(own, 'chess', 'maya')).toBe(false)
+  })
+
+  it('is refused for anyone but its creator', () => {
+    const own = tick(started, 'alex')
+    expect(remove(own, 'alex')).toBe(own)
+    expect(remove(started, '')).toBe(started)
   })
 })
 

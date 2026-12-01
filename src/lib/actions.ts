@@ -214,9 +214,10 @@ function endConnection(db: Db, spaceId: Id, userId: Id): Db {
   }
 }
 
-export function interestInUse(db: Db, id: Id): boolean {
+/** Whether anything uses this interest, apart from its owner's own profile: deleting it takes it off there too. */
+export function interestInUse(db: Db, id: Id, ownerId: Id): boolean {
   return db.interests.some(item => item.parentId === id)
-    || db.profiles.some(item => item.interestIds.includes(id))
+    || db.profiles.some(item => item.id !== ownerId && item.interestIds.includes(id))
     || db.moments.some(item => item.interestIds.includes(id))
     || db.spaces.some(item => item.interestIds.includes(id))
     || db.connections.some(item => item.sharedInterestIds.includes(id))
@@ -272,8 +273,15 @@ export function reduce(db: Db, action: Action): Db {
 
     case 'deleteInterest': {
       const { interestId, userId } = action
-      if (!userId || !db.interests.some(item => item.id === interestId && item.createdBy === userId) || interestInUse(db, interestId)) return db
-      return { ...db, interests: db.interests.filter(item => item.id !== interestId) }
+      if (!userId || !db.interests.some(item => item.id === interestId && item.createdBy === userId) || interestInUse(db, interestId, userId)) return db
+      // One action, so the live app saves both together: if the delete is refused, the profile keeps it.
+      return {
+        ...db,
+        interests: db.interests.filter(item => item.id !== interestId),
+        profiles: db.profiles.map(item => item.id === userId && item.interestIds.includes(interestId)
+          ? { ...item, interestIds: item.interestIds.filter(id => id !== interestId) }
+          : item),
+      }
     }
 
     case 'createInterest': {

@@ -8,9 +8,10 @@ it('recognises the server saying a save is out of date', () => {
   expect(isOutOfDate(null)).toBe(false)
 })
 
-it('explains only lost plan edits; other out-of-date saves just refresh', () => {
+it('explains lost plan edits and refused interest deletes; other out-of-date saves just refresh', () => {
   expect(conflictNotice(new SaveConflict('updateStop'))).toBe('The plan changed while you were editing. Showing the latest version.')
   expect(conflictNotice(new SaveConflict('updatePlan'))).not.toBeNull()
+  expect(conflictNotice(new SaveConflict('deleteInterest'))).toBe('That interest wasn’t deleted. It may be in use, or your profile may have changed.')
   expect(conflictNotice(new SaveConflict('setRsvp'))).toBeNull()
   expect(conflictNotice(new SaveConflict('moveSpaceNode'))).toBeNull()
   expect(conflictNotice(new Error('other'))).toBeNull()
