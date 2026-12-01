@@ -53,7 +53,7 @@ Narrative stays: **discover moment → find shared interests → connect with re
 ### R2 Post a Moment `/post` (modal on desktop, full screen on phone)
 - Steps in one form: image (upload or pick from 12 bundled sample photos — demo reliability) → caption → location (neighborhood select + place name) → date (default today) → interests + subtopics (chips, ≥1 required) → preview card → **Publish**.
 - Upload: Supabase Storage bucket `moment-images`, client-side resize to ≤1600px WebP before upload, 5 MB cap, Zod-validated form; progress + retry on failure; publish disabled until upload done.
-- On publish: insert `moments` + `moment_interests`; optimistic insert into own profile, top of feed, and the matching interest constellation node (pulse animation "Your moment is live"). Realtime → appears on other user's feed.
+- On publish: insert `moments` + `moment_interests`; optimistic insert into own profile and the matching interest constellation node (pulse animation "Your moment is live"). Realtime → appears on other user's feed (never your own: the feed is other people's posts).
 - Delete own moment (confirm) from profile.
 
 ### R3 Discovery — Feed + **Stream**

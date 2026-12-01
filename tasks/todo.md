@@ -250,6 +250,17 @@ Review: 254 unit and 20 mocked live tests passed; e2e 308 passed, 9 skipped, 0 f
 
 Review: on the final code, lint and build passed, along with 259 unit and 23 mocked live tests; e2e 314 passed, 9 skipped (laptop-only tests on the phone run), 0 failed. An earlier e2e run had 4 timeouts when the Mac went to sleep partway through; all 4 passed in the full rerun. Not yet tried signed in on the live site.
 
+## Keep your own posts out of your feed (12/1)
+
+- [x] A new post no longer sits at the top of your own feed for its first hour. The feed now only has other people's posts, like Stream
+- [x] After you publish, the app still says "Your moment is live" and opens the post on the map. It is also on your profile
+- [x] If only you have posted in an interest, its feed says "Only yours so far"
+- [x] `docs/PLAN.md` no longer says a new post goes to the top of your own feed
+- [x] Test: a new post is missing from its author's feed, and shows in someone else's with its tagged friend, also after a refresh
+- [ ] Try it signed in on the live site
+
+Review: lint and the type check passed, along with 259 unit and 23 mocked live tests; e2e 314 passed, 9 skipped, 0 failed. Not yet tried signed in on the live site.
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.
