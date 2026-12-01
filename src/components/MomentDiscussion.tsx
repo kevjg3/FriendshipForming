@@ -1,17 +1,19 @@
 import { useState } from 'react'
-import { Heart, PartyPopper, ThumbsUp } from 'lucide-react'
+import { Heart, MessageCircle, PartyPopper, ThumbsUp, Trash2 } from 'lucide-react'
 import type { Moment } from '../data/types'
 import { act, actConfirmed } from '../lib/act'
 import { getProfile, isBlocked } from '../lib/selectors'
 import { newId, useDb, useUserId } from '../lib/store'
+import { Sheet } from './ui/Sheet'
 import { Button } from './ui/Button'
 
 const choices = { Like: ThumbsUp, Love: Heart, Celebrate: PartyPopper } as const
 
-export function MomentDiscussion({ moment }: { moment: Moment }) {
+export function MomentDiscussion({ moment, compact = false }: { moment: Moment; compact?: boolean }) {
   const db = useDb()
   const userId = useUserId()
   const [draft, setDraft] = useState('')
+  const [open, setOpen] = useState(false)
   const [sending, setSending] = useState(false)
   if (isBlocked(db, userId, moment.ownerId)) return null
 
@@ -20,21 +22,14 @@ export function MomentDiscussion({ moment }: { moment: Moment }) {
   const reactions = db.reactions.filter(visible)
   const comments = db.comments.filter(visible).sort((a, b) => a.createdAt - b.createdAt)
 
-  return <section aria-label="Reactions and comments" className="space-y-3">
-    <div className="flex flex-wrap gap-2">
-      {(Object.keys(choices) as (keyof typeof choices)[]).map(kind => {
-        const matching = reactions.filter(r => r.kind === kind)
-        const selected = matching.some(r => r.userId === userId)
-        return <Button key={kind} size="sm" icon={choices[kind]} variant={selected ? 'primary' : 'secondary'}
-          aria-pressed={selected} onClick={() => act({ type: 'react', reaction: { userId, momentId: moment.id, kind }, remove: selected })}>
-          {kind} {matching.length}
-        </Button>
-      })}
-    </div>
-    <h3 className="font-semibold">Comments ({comments.length})</h3>
+  const thread = <div className="space-y-3">
     {comments.length > 0 && <ul className="space-y-2">
       {comments.map(comment => <li key={comment.id} className="break-words text-sm">
-        <strong>{getProfile(db, comment.userId)?.name ?? 'Member'}</strong>
+        <div className="flex items-center justify-between gap-2"><strong>{getProfile(db, comment.userId)?.name ?? 'Member'}</strong>
+          {(comment.userId === userId || moment.ownerId === userId) && <Button variant="ghost" size="sm" icon={Trash2}
+            aria-label="Delete comment" title="Delete comment"
+            onClick={() => act({ type: 'deleteComment', commentId: comment.id, userId })} />}
+        </div>
         <p className="whitespace-pre-wrap">{comment.body}</p>
       </li>)}
     </ul>}
@@ -53,5 +48,24 @@ export function MomentDiscussion({ moment }: { moment: Moment }) {
         value={draft} onChange={event => setDraft(event.target.value)} />
       <Button type="submit" size="sm" disabled={sending || !draft.trim()}>Post comment</Button>
     </form>
+  </div>
+
+  return <section aria-label="Reactions and comments" className={compact ? undefined : "space-y-3"}>
+    <div className="flex flex-wrap gap-1.5">
+      {(Object.keys(choices) as (keyof typeof choices)[]).map(kind => {
+        const matching = reactions.filter(r => r.kind === kind)
+        const selected = matching.some(r => r.userId === userId)
+        return <Button key={kind} size="sm" icon={choices[kind]} variant={selected ? 'primary' : 'secondary'}
+          title={kind} aria-label={`${kind} ${matching.length}`} aria-pressed={selected} onClick={() => act({ type: 'react', reaction: { userId, momentId: moment.id, kind }, remove: selected })}>
+          {!compact && kind} {matching.length}
+        </Button>
+      })}
+      {compact && <Button size="sm" variant="secondary" icon={MessageCircle} aria-label={`Comments (${comments.length})`}
+        title="Comments" aria-haspopup="dialog" onClick={() => setOpen(true)}>{comments.length}</Button>}
+    </div>
+    {compact ? open && <Sheet open onClose={() => setOpen(false)} title={`Comments (${comments.length})`}>{thread}</Sheet> : <>
+      <h3 className="font-semibold">Comments ({comments.length})</h3>
+      {thread}
+    </>}
   </section>
 }

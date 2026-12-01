@@ -1,3 +1,4 @@
+import { MomentDiscussion } from './MomentDiscussion'
 import { TaggedFriends } from './TaggedFriends'
 import { ConnectionTip } from './ConnectionTip'
 import { Bookmark, MapPin, MessageCircle, Network } from 'lucide-react'
@@ -69,6 +70,7 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
       <div className="flex flex-1 flex-col gap-3 p-3.5">
         <p>{moment.caption}</p>
         <TaggedFriends moment={moment} />
+        <div className="mt-2"><MomentDiscussion key={me.id} moment={moment} compact /></div>
         {owner.id !== me.id && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         {cta?.hint && (
           // Below the button on phones, so the first one stays above the bottom navigation.

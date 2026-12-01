@@ -1,3 +1,4 @@
+import { MomentDiscussion } from '../../components/MomentDiscussion'
 import { NoMomentsState } from '../../components/NoMomentsState'
 import { Bookmark, ChevronDown, ChevronUp, MapPin, Network, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -35,7 +36,7 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
           draggable={false}
           className="absolute inset-0 size-full object-cover"
         />
-        <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-surface p-4 shadow-lift">
+        <div className="absolute inset-x-3 bottom-3 max-h-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl bg-surface p-4 shadow-lift">
           <div className="flex items-center gap-3">
             <Link to={`/profile/${owner.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-full">
               <Avatar profile={owner} size={40} />
@@ -54,6 +55,7 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
             {moment.caption}
           </button>
           <SharedLine mine={me.interestIds} theirs={moment.interestIds} className="mt-2" />
+        <div className="mt-2"><MomentDiscussion key={me.id} moment={moment} compact /></div>
           <div className="mt-3 flex items-center gap-2">
             {cta?.to && (
               <Link to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
