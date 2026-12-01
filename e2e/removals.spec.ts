@@ -26,14 +26,15 @@ test('a moment you connected through can be deleted, after the confirm names the
   await expect(page.getByText('Any other galleries I should know?')).toBeVisible()
 })
 
-test('unlinking two moments in a space can be undone', async ({ page }) => {
+test('shared maps show automatic lines and let members arrange moments without linking them', async ({ page }) => {
   await page.goto('/space/s-maya-nia?tab=graph')
   await settle(page)
   const before = await storedCount(page, 'spaceLinks')
-  await page.getByRole('button', { name: /Half Light Gallery/ }).first().click()
-  await page.getByRole('button', { name: /^Unlink from/ }).first().click()
-  expect(await storedCount(page, 'spaceLinks')).toBe(before - 1)
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('button', { name: 'Add a moment', exact: true }).click()
+  await page.getByRole('dialog').getByRole('listitem').first().getByRole('button').click()
+  await expect(page.locator('[data-testid^="rf__edge-space-line-"]').first()).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Link to another' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Unlink from/ })).toHaveCount(0)
   expect(await storedCount(page, 'spaceLinks')).toBe(before)
 })
 
