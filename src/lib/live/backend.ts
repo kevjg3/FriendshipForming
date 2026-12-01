@@ -4,7 +4,7 @@ import type { Action } from '../actions'
 import { setPresenceTransport } from '../presence'
 import { EMPTY_DB, getDb, getStatus, getUserId, installBackend, newId, receive, setConnectionState, setStatus, setSyncProblem, setUserId, waitForSaves, type Backend } from '../store'
 import { toast } from '../../components/ui/Toast'
-import { describeError, describeLoadError, isNetworkError, supabase } from './client'
+import { describeError, describeLoadError, forgetDeletedLogin, isNetworkError, supabase } from './client'
 import { conflictNotice, isOutOfDate, SaveConflict } from './conflicts'
 import { removeAllMyPhotos } from './photos'
 import { subscribeLive } from './subscription'
@@ -446,7 +446,6 @@ export async function deleteAccount(): Promise<string | null> {
   const { error } = await supabase().rpc('delete_my_account')
   if (error) return describeError(error)
   if (leftover > 0) toast.info('Your account is deleted. A few photos could not be removed yet; they are no longer linked to you.')
-  // The login no longer exists on the server, so only this browser's session needs clearing.
-  await supabase().auth.signOut({ scope: 'local' })
+  await forgetDeletedLogin()
   return null
 }

@@ -151,7 +151,7 @@ export default function SpacePage() {
       <div className="flex h-full flex-col">
         <PageHeader title="Space not found" backTo="/chats" />
         <div className="flex flex-1 items-center p-4">
-          <EmptyState icon={Lock} title="This space is closed" body="It was ended by one of its members, or it belonged to demo data that was reset." action={<Link to="/chats" className={buttonClass({ variant: 'secondary' })}>Back to chats</Link>} />
+          <EmptyState icon={Lock} title="This space is closed" body="The connection may have ended, or you may no longer have access to it." action={<Link to="/chats" className={buttonClass({ variant: 'secondary' })}>Back to chats</Link>} />
         </div>
       </div>
     )

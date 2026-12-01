@@ -76,6 +76,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **21. Sign-in headline (11/29).** On shorter laptop screens, the interest circles on the sign-in page overlapped the headline. A user test found this while checking the live app, and I had to fix it before the demo. I chose to give the circles their own space between the logo and the headline, sized them to fit, and added tests at ten screen sizes.
 
+**22. Account deletion and missing pages (11/30).** While checking account deletion, I found that Supabase could reject the sign-out request after the account had already been deleted. I chose to clear the deleted login from this browser and its open tabs, and to make missing profiles and closed spaces explain what may have happened without referring to demo data. AI helped implement that behavior and add regression tests.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
