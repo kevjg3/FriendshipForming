@@ -78,6 +78,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **22. Account deletion and missing pages (11/30).** While checking account deletion, I found that Supabase could reject the sign-out request after the account had already been deleted. I chose to clear the deleted login from this browser and its open tabs, and to make missing profiles and closed spaces explain what may have happened without referring to demo data. AI helped implement that behavior and add regression tests.
 
+**23. Dark mode (11/30).** I asked for a dark mode toggle under the Post button in the left sidebar, as a visual preference, with light staying the default. I approved a plan that reuses the maps' night colors for the rest of the app, keeps the maps as they are, and puts the same toggle in the account menu on phones, which have no sidebar. AI implemented it and added browser tests, including accessibility scans in both themes.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

@@ -28,7 +28,7 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
 
   return (
     <section className="h-full snap-start snap-always md:py-4" aria-label={`${owner.name} at ${moment.place}`}>
-      <div className="relative mx-auto h-full overflow-hidden bg-ink md:max-w-[440px] md:rounded-3xl md:shadow-lift">
+      <div className="relative mx-auto h-full overflow-hidden bg-sky md:max-w-[440px] md:rounded-3xl md:shadow-lift">
         <img
           src={photoUrl(moment.photo, SLIDE_WIDTH, SLIDE_HEIGHT)}
           alt={`${moment.place}: ${moment.caption}`}

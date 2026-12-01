@@ -177,6 +177,21 @@ Changed from the plan: labels that do not fit are left out on gold and pending l
 
 Review: unit 190 passed, e2e 241 passed (8 skipped), mocked live 17 passed, lint and build clean. Each bug was reproduced by a failing test first. Line thickness is measured on screen, because `vector-effect: non-scaling-stroke` does nothing under React Flow's CSS zoom.
 
+## Dark mode toggle (11/30)
+
+Light stays the default, even on a device set to dark. The choice is saved per browser (`moment.theme`), not per account.
+
+- [x] Dark tokens in `src/index.css`: one light-on-dark block shared by `.sky` and `:root[data-theme='dark']`, plus darker page colors; cards over a map turn dark too
+- [x] Laptop: toggle in the side rail under Post. Phone: the same toggle in the account/demo menu (phones have no rail)
+- [x] Saved dark mode is applied in `index.html` before the first paint, so a reload doesn't flash white
+- [x] Fixed two places that used `ink` to mean "dark": the sheet backdrop (new `--color-scrim` token) and the stream photo placeholder
+- [x] Style guide lists each color's dark value
+- [x] Tests: `e2e/theme.spec.ts`; the accessibility scan now runs in both themes
+- [ ] Check on a real phone
+- [ ] Not caused by dark mode, already on `main` since the comments feature: the compact comment button fails the accessibility scan (`label-content-name-mismatch`, `aria-label="Comments (0)"` in `MomentDiscussion.tsx`) on `/`, `/?mode=stream` and `/?mode=feed&m=alex-corner`
+
+Review: unit 193 passed; e2e 282 passed, 9 skipped, 12 failed. All 12 are the comment button above (3 screens, 2 sizes, 2 themes); it also fails in light mode without the dark mode code. No contrast problems in either theme. Light mode is unchanged: across 228 computed values at the page root, in `.sky` and in `.sky .paper`, the only difference from `main` is the new scrim token. The stream placeholder is now the sky navy.
+
 ## Final deliverables (after app is done)
 
 Full plan: `docs/DELIVERABLES.md`.

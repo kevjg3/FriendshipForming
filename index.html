@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#f3f4f8" />
+    <script>
+      /* Saved dark mode is applied before the first paint, so a reload never flashes white (see src/app/theme.ts). */
+      try {
+        if (localStorage.getItem('moment.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').content = '#14172b'
+        }
+      } catch { /* Storage is blocked: stay light. */ }
+    </script>
     <meta name="description" content="Moment: meet people through shared moments, a constellation of interests, and plans you make together." />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
