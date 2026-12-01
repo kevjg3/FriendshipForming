@@ -1,6 +1,6 @@
 import { Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { Maximize, ZoomIn, ZoomOut } from 'lucide-react'
+import { ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { IconButton } from '../components/ui/Button'
 import { useElementSize } from '../lib/hooks'
@@ -104,8 +104,8 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
   sizeRef.current = size
   const actions = useMemo(() => ({ activate: onActivate }), [onActivate])
 
-  const fit = (animate: boolean, everything = false) => {
-    const targets = everything ? undefined : fitTargets.current?.map((id) => ({ id }))
+  const fit = () => {
+    const targets = fitTargets.current?.map((id) => ({ id }))
     const narrow = sizeRef.current.width < NARROW.width
     const padding = {
       top: `${EDGE_PADDING.top + LABEL_ROOM.top + roomAboveRef.current + (insetRef.current?.top ?? 0)}px`,
@@ -113,12 +113,12 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
       right: `${(narrow ? NARROW.right : EDGE_PADDING.right) + LABEL_ROOM.side}px`,
       bottom: `${EDGE_PADDING.bottom + LABEL_ROOM.bottom + (insetRef.current?.bottom ?? 0)}px`,
     } as const
-    void flow.fitView({ padding, minZoom: MIN_FIT_ZOOM, maxZoom: MAX_FIT_ZOOM, duration: animate && !prefersReducedMotion() ? 450 : 0, nodes: targets })
+    void flow.fitView({ padding, minZoom: MIN_FIT_ZOOM, maxZoom: MAX_FIT_ZOOM, duration: !prefersReducedMotion() ? 450 : 0, nodes: targets })
   }
 
   useEffect(() => {
     if (size.width === 0) return
-    const timer = window.setTimeout(() => fit(true), 80)
+    const timer = window.setTimeout(fit, 80)
     return () => window.clearTimeout(timer)
     // Refit only when the layout changes meaningfully, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,7 +178,6 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
           <Panel position="top-right" className="!m-3 flex flex-col gap-2">
             <IconButton icon={ZoomIn} label="Zoom in" onClick={() => void flow.zoomIn({ duration: 200 })} />
             <IconButton icon={ZoomOut} label="Zoom out" onClick={() => void flow.zoomOut({ duration: 200 })} />
-            <IconButton icon={Maximize} label="Fit everything on screen" onClick={() => fit(true, true)} />
             {legend && legend.length > 0 && <CanvasLegend kinds={legend} />}
           </Panel>
           <LabelZoom target={wrapper} />
