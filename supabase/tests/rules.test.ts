@@ -182,13 +182,13 @@ describe('interests', () => {
     expect(await as(MAYA, () => rows(`select name from interests where id = 'rock-climbing'`))).toEqual([{ name: 'Rock climbing' }])
   })
 
-  it('cannot be faked, renamed, deleted, or nested too deep', async () => {
+  it('protect ownership, names, and the category hierarchy', async () => {
     await expect(as(SAM, () => rows(`insert into interests (id, name, created_by) values ('sailing', 'Sailing', $1)`, [MAYA]))).rejects.toThrow(/row-level security/)
     await expect(as(SAM, () => rows(`insert into interests (id, name, created_by) values ('Not A Slug', 'x y', $1)`, [SAM]))).rejects.toThrow(/check constraint/)
     await expect(as(SAM, () => rows(`insert into interests (id, name, parent_id, created_by) values ('v4-boulders', 'V4 boulders', 'bouldering', $1)`, [SAM]))).resolves.toBeDefined()
     await expect(as(SAM, () => rows(`insert into interests (id, name, parent_id, created_by) values ('too-deep', 'Too deep', 'v4-boulders', $1)`, [SAM]))).rejects.toThrow(/row-level security/)
     await expect(as(MAYA, () => rows(`update interests set name = 'Rock sitting' where id = 'rock-climbing'`))).rejects.toThrow(/permission denied/)
-    await as(SAM, () => rows(`delete from interests where id = 'rock-climbing'`))
+    await expect(as(SAM, () => rows(`delete from interests where id = 'rock-climbing'`))).rejects.toThrow(/in use/)
     expect(await count(`select * from interests where id = 'rock-climbing'`)).toBe(1)
   })
 })
@@ -388,4 +388,17 @@ describe('ways out', () => {
     expect((await rows(`select owner_id from spaces where id = 'w-g1'`))[0]).toEqual({ owner_id: CY })
     expect(await count('select * from profiles where id = $1', [BEN])).toBe(1)
   })
+})
+
+it('only the creator can delete an unused interest and stale drafts cannot reference it', async () => {
+  await as(MAYA, () => rows("insert into interests(id,name,created_by) values ('typo','Typo',$1)", [MAYA]))
+  expect(await as(ALEX, () => rows("delete from interests where id='typo' returning id"))).toEqual([])
+  await as(MAYA, () => rows("insert into interests(id,name,parent_id,created_by) values ('typo-child','Typo child','typo',$1)", [MAYA]))
+  await expect(as(MAYA, () => rows("delete from interests where id='typo'"))).rejects.toThrow(/in use/)
+  await as(MAYA, () => rows("delete from interests where id='typo-child'"))
+  await as(ALEX, () => rows("update profiles set interest_ids='{typo}' where id=$1", [ALEX]))
+  await expect(as(MAYA, () => rows("delete from interests where id='typo'"))).rejects.toThrow(/in use/)
+  await as(ALEX, () => rows("update profiles set interest_ids='{books}' where id=$1", [ALEX]))
+  expect(await as(MAYA, () => rows("delete from interests where id='typo' returning id"))).toHaveLength(1)
+  await expect(as(ALEX, () => rows("update profiles set interest_ids='{typo}' where id=$1", [ALEX]))).rejects.toThrow(/no longer exists/)
 })

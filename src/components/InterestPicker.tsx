@@ -1,10 +1,12 @@
+import { InterestParentPicker } from './InterestParentPicker'
 import { Plus, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Id } from '../data/types'
-import { act } from '../lib/act'
+import { interestInUse } from '../lib/actions'
+import { act, actConfirmed } from '../lib/act'
 import { allRoots, ancestorsOf, childrenOf, getInterest, interestNameProblem, interestPath, searchInterests, slugify } from '../lib/interests'
 import { styleFor } from '../lib/interestStyle'
-import { getUserId } from '../lib/store'
+import { getUserId, useDb } from '../lib/store'
 import { Button } from './ui/Button'
 import { InterestChip } from './ui/Chip'
 
@@ -44,6 +46,7 @@ const PARENT_NONE = ''
  * a new top-level interest becomes its own cluster in the constellation for everyone.
  */
 export function InterestPicker({ value, onChange, suggested = [], initialQuery = '' }: InterestPickerProps) {
+  const db = useDb()
   const [query, setQuery] = useState(initialQuery)
   const [parentId, setParentId] = useState<Id>(PARENT_NONE)
   const [showAll, setShowAll] = useState(false)
@@ -53,16 +56,13 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
   const roots = useMemo(() => {
     const ordered = [...new Set([...suggested, ...value.filter((id) => getInterest(id)?.level === 0), ...allRoots().map((root) => root.id)])]
     return ordered.filter((id) => getInterest(id))
-  }, [suggested, value])
+  }, [suggested, value, db.interests])
   const shownRoots = showAll ? roots : roots.slice(0, Math.max(INITIAL_ROOTS, roots.filter((id) => chosen.has(id)).length))
 
   const trimmed = query.trim()
   const matches = searchInterests(trimmed)
   const exact = getInterest(slugify(trimmed))
   const problem = trimmed ? interestNameProblem(trimmed) : null
-  // New interests can go at the top level or under a top-level interest or one of its subtopics.
-  const parentChoices = allRoots().flatMap((root) => [root, ...childrenOf(root.id)])
-
   const create = () => {
     if (problem || exact) return
     const id = slugify(trimmed)
@@ -75,6 +75,9 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
   }
 
   const selectedLeaves = mostSpecific(value)
+
+  const owned = db.interests.filter(item => item.createdBy && item.createdBy === getUserId()
+    && (selectedLeaves.includes(item.id) || exact?.id === item.id))
 
   return (
     <div className="space-y-3">
@@ -98,6 +101,18 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
           })}
         </ul>
       )}
+
+      {owned.map(item => (
+        <div key={item.id} className="text-sm">
+          {interestInUse(db, item.id)
+            ? <span className="text-ink-muted">{item.name} is in use and can’t be deleted.</span>
+            : <button type="button" className="min-h-9 font-medium text-danger underline" onClick={async () => {
+                if (!await actConfirmed({ type: 'deleteInterest', interestId: item.id, userId: getUserId() })) return
+                if (value.includes(item.id)) onChange(value.filter(id => id !== item.id))
+                if (parentId === item.id) setParentId(PARENT_NONE)
+              }}>Delete interest “{item.name}”</button>}
+        </div>
+      ))}
 
       <div className="rounded-card border border-line bg-surface p-3">
         <label className="relative block">
@@ -136,17 +151,7 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
                 <p className="font-semibold">Start “{trimmed}”</p>
                 <p className="text-sm text-ink-muted">Nobody has started this yet. It becomes a space anyone can post in and find.</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <label className="text-sm">
-                    <span className="sr-only">Where it belongs</span>
-                    <select value={parentId} onChange={(event) => setParentId(event.target.value)} className="min-h-9 rounded-full border border-line bg-surface px-3 text-sm">
-                      <option value={PARENT_NONE}>As its own interest</option>
-                      {parentChoices.map((interest) => (
-                        <option key={interest.id} value={interest.id}>
-                          Under {interestPath(interest.id)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <InterestParentPicker value={parentId} onChange={setParentId} />
                   <Button size="sm" icon={Plus} disabled={Boolean(problem)} onClick={create}>
                     Start it
                   </Button>

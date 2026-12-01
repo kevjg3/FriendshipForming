@@ -25,6 +25,7 @@ export function isOutOfDate(error: unknown): boolean {
 }
 
 export function conflictNotice(error: unknown): string | null {
+  if (error instanceof SaveConflict && error.actionType === 'deleteInterest') return 'This interest is in use and could not be deleted.'
   if (!(error instanceof SaveConflict) || !PLAN_EDITS.has(error.actionType)) return null
   return 'The plan changed while you were editing. Showing the latest version.'
 }

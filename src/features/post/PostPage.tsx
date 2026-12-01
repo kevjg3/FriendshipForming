@@ -228,17 +228,6 @@ export default function PostPage() {
               {errorText('caption')}
             </label>
 
-            <label className="block">
-              <span className="font-semibold">Activity to recommend (optional)</span>
-              <input
-                className={`${INPUT} border-line`}
-                value={draft.activity}
-                maxLength={ACTIVITY_LIMIT}
-                onChange={event => setDraft({ ...draft, activity: event.target.value })}
-                placeholder="Try a beginner climbing session"
-              />
-            </label>
-
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className="font-semibold">Place</span>
@@ -304,6 +293,17 @@ export default function PostPage() {
               </div>
               {errorText('interests')}
             </fieldset>
+
+            <label className="block">
+              <span className="font-semibold">Activity to recommend (optional)</span>
+              <input
+                className={`${INPUT} border-line`}
+                value={draft.activity}
+                maxLength={ACTIVITY_LIMIT}
+                onChange={event => setDraft({ ...draft, activity: event.target.value })}
+                placeholder="Try a beginner climbing session"
+              />
+            </label>
           </div>
 
           <aside className="lg:sticky lg:top-4 lg:self-start">
