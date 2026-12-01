@@ -2,7 +2,8 @@
 
 /*
  * Moment design tokens (style guide): "Evening sky".
- * Maps are a dusk sky (the `.sky` scope below); everything else is calm daylight paper.
+ * Maps are a dusk sky (the `.sky` scope below); everything else is calm daylight paper,
+ * or a deeper night when someone turns on dark mode (`data-theme` on <html>, see src/app/theme.ts).
  * Every color, font, radius and shadow used by the app is defined here,
  * and /styles renders one example of each.
  */
@@ -34,6 +35,9 @@
 
   --color-danger: #b42318;
   --color-danger-soft: #fdecea;
+
+  /* Behind an open sheet. Not made from ink, which turns white in dark mode. */
+  --color-scrim: rgb(27 30 51 / 0.4);
 
   /* Interest accents (rings, tags, graph components) */
   --color-books: #7a5fa8;
@@ -68,15 +72,13 @@
 }
 
 /*
- * Night scope for map surfaces. Components keep using the same tokens (ink, surface, line, the
- * interest colours) and read as light-on-dark inside it, so no component needs a dark variant.
+ * Light-on-dark colours, for maps (always) and for the whole app in dark mode. Components keep
+ * using the same tokens (ink, the interest colours), so no component needs a dark variant.
  */
-.sky {
-  --color-canvas: #1d2348;
-  --color-surface: #2a3166;
+.sky,
+:root[data-theme='dark'] {
   --color-ink: #ffffff;
   --color-ink-muted: #bfc4e6;
-  --color-line: #5a649f;
 
   --color-lavender: #aeb8ff;
   --color-lavender-soft: #363f80;
@@ -115,14 +117,33 @@
 
   --shadow-soft: 0 6px 18px -6px rgb(6 8 28 / 0.6);
   --shadow-lift: 0 14px 36px -8px rgb(6 8 28 / 0.75);
+}
+
+/* Dark mode pages: deeper than the sky, so maps still stand out. index.html repeats the canvas colour. */
+:root[data-theme='dark'] {
+  color-scheme: dark; /* native dropdowns, date pickers and scrollbars */
+  --color-canvas: #14172b;
+  --color-surface: #1e2240;
+  --color-line: #3a4170;
+  --color-scrim: rgb(6 8 28 / 0.65);
+}
+
+/* Night scope for map surfaces, the same in both modes. */
+.sky {
+  --color-canvas: #1d2348;
+  --color-surface: #2a3166;
+  --color-line: #5a649f;
 
   background-color: var(--color-canvas);
   background-image: radial-gradient(ellipse 80% 60% at 50% 30%, #2a3270 0%, transparent 70%);
   color: var(--color-ink);
 }
 
-/* Paper again: cards and trays that float over a map. Same values as the @theme defaults above. */
-.sky .paper {
+/*
+ * Paper again: cards and trays that float over a map. Same values as the @theme defaults above.
+ * In dark mode they keep the sky's own raised surface instead.
+ */
+:root:not([data-theme='dark']) .sky .paper {
   --color-canvas: #f3f4f8;
   --color-surface: #ffffff;
   --color-ink: #1b1e33;

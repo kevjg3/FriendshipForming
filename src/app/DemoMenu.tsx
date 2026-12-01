@@ -8,6 +8,7 @@ import { toast } from '../components/ui/Toast'
 import { FEATURED_IDS } from '../data/people'
 import { getMode, useDb, useMe } from '../lib/store'
 import { DeleteAccount } from './DeleteAccount'
+import { MenuThemeToggle } from './ThemeToggle'
 import { demoMenu, useDemoMenuOpen } from './ui'
 
 /** Signed in with a real account: who you are, and signing out. */
@@ -47,6 +48,7 @@ function AccountPanel({ close }: { close: () => void }) {
         <Button variant="secondary" size="sm" icon={LogOut} disabled={busy} onClick={() => void signOut()}>
           {busy ? 'Signing out…' : 'Sign out'}
         </Button>
+        <MenuThemeToggle />
         <Link to="/styles" onClick={close} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Palette size={16} aria-hidden /> Style guide
         </Link>
@@ -141,6 +143,7 @@ function DemoPanel({ close }: { close: () => void }) {
             <Button variant="secondary" size="sm" icon={RotateCcw} onClick={() => setConfirmReset(true)}>
               Reset demo data
             </Button>
+            <MenuThemeToggle />
             <Link to="/styles" onClick={close} className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-lavender-ink hover:bg-lavender-soft">
               <Palette size={16} aria-hidden /> Style guide
             </Link>

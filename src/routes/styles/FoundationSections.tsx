@@ -24,30 +24,33 @@ import { Label, Section } from './Section'
 interface Swatch {
   name: string
   hex: string
+  /** Its value in dark mode, when that differs. */
+  dark?: string
   className: string
   use: string
 }
 
 const CORE_SWATCHES: Swatch[] = [
-  { name: 'Paper', hex: '#F3F4F8', className: 'bg-canvas', use: 'Page background' },
-  { name: 'Surface', hex: '#FFFFFF', className: 'bg-surface', use: 'Cards, trays' },
-  { name: 'Ink', hex: '#1B1E33', className: 'bg-ink', use: 'Text, primary buttons' },
-  { name: 'Ink muted', hex: '#565B75', className: 'bg-ink-muted', use: 'Secondary text (AA)' },
-  { name: 'Line', hex: '#DCDFE9', className: 'bg-line', use: 'Borders' },
+  { name: 'Paper', hex: '#F3F4F8', dark: '#14172B', className: 'bg-canvas', use: 'Page background' },
+  { name: 'Surface', hex: '#FFFFFF', dark: '#1E2240', className: 'bg-surface', use: 'Cards, trays' },
+  { name: 'Ink', hex: '#1B1E33', dark: '#FFFFFF', className: 'bg-ink', use: 'Text, primary buttons' },
+  { name: 'Ink muted', hex: '#565B75', dark: '#BFC4E6', className: 'bg-ink-muted', use: 'Secondary text (AA)' },
+  { name: 'Line', hex: '#DCDFE9', dark: '#3A4170', className: 'bg-line', use: 'Borders' },
   { name: 'Sky', hex: '#1D2348', className: 'bg-sky', use: 'Behind every map' },
-  { name: 'Starlight', hex: '#FFC93C', className: 'bg-star', use: 'Accepted, shared, Post' },
-  { name: 'Starlight ink', hex: '#6B4F00', className: 'bg-star-ink', use: 'Starlight as text' },
-  { name: 'Periwinkle', hex: '#6E79E0', className: 'bg-lavender', use: 'Waiting, selection' },
-  { name: 'Periwinkle ink', hex: '#3B45A8', className: 'bg-lavender-ink', use: 'Periwinkle as text' },
-  { name: 'Danger', hex: '#B42318', className: 'bg-danger', use: 'Errors' },
+  { name: 'Starlight', hex: '#FFC93C', dark: '#FFD66B', className: 'bg-star', use: 'Accepted, shared, Post' },
+  { name: 'Starlight ink', hex: '#6B4F00', dark: '#FFE29A', className: 'bg-star-ink', use: 'Starlight as text' },
+  { name: 'Periwinkle', hex: '#6E79E0', dark: '#AEB8FF', className: 'bg-lavender', use: 'Waiting, selection' },
+  { name: 'Periwinkle ink', hex: '#3B45A8', dark: '#C3CAFF', className: 'bg-lavender-ink', use: 'Periwinkle as text' },
+  { name: 'Scrim', hex: '#1B1E33 at 40%', dark: '#06081C at 65%', className: 'bg-scrim', use: 'Behind an open sheet' },
+  { name: 'Danger', hex: '#B42318', dark: '#FF8A80', className: 'bg-danger', use: 'Errors' },
 ]
 
 const INTEREST_SWATCHES: Swatch[] = [
-  { name: 'Books', hex: '#7A5FA8', className: 'bg-books', use: 'Interest accent' },
-  { name: 'Coffee', hex: '#B5643C', className: 'bg-coffee', use: 'Interest accent' },
-  { name: 'Food', hex: '#6B7A2C', className: 'bg-food', use: 'Interest accent' },
-  { name: 'Music', hex: '#2F7F86', className: 'bg-music', use: 'Interest accent' },
-  { name: 'Art', hex: '#C9566B', className: 'bg-art', use: 'Interest accent' },
+  { name: 'Books', hex: '#7A5FA8', dark: '#B9A2F0', className: 'bg-books', use: 'Interest accent' },
+  { name: 'Coffee', hex: '#B5643C', dark: '#F0A27A', className: 'bg-coffee', use: 'Interest accent' },
+  { name: 'Food', hex: '#6B7A2C', dark: '#C2D27A', className: 'bg-food', use: 'Interest accent' },
+  { name: 'Music', hex: '#2F7F86', dark: '#7FD3DA', className: 'bg-music', use: 'Interest accent' },
+  { name: 'Art', hex: '#C9566B', dark: '#F28FA3', className: 'bg-art', use: 'Interest accent' },
 ]
 
 function SwatchGrid({ swatches }: { swatches: Swatch[] }) {
@@ -59,6 +62,7 @@ function SwatchGrid({ swatches }: { swatches: Swatch[] }) {
           <div className="p-3">
             <p className="font-semibold">{s.name}</p>
             <p className="font-mono text-sm text-ink-muted">{s.hex}</p>
+            {s.dark && <p className="font-mono text-sm text-ink-muted">Dark: {s.dark}</p>}
             <p className="text-sm text-ink-muted">{s.use}</p>
           </div>
         </div>
@@ -72,7 +76,7 @@ export function ColorSection() {
     <Section
       id="colors"
       title="Colors"
-      note="Maps sit on the sky; everything else is paper. Starlight and periwinkle are fills; their -ink variants are used whenever the colour is text, so contrast stays at least 4.5:1. On the sky every interest colour switches to a lighter glow."
+      note="Maps sit on the sky; everything else is paper. Starlight and periwinkle are fills; their -ink variants are used whenever the colour is text, so contrast stays at least 4.5:1. On the sky, and everywhere in dark mode, every interest colour switches to a lighter glow."
     >
       <SwatchGrid swatches={CORE_SWATCHES} />
       <h3 className="mt-8 mb-3 font-semibold">Interest accents</h3>

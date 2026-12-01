@@ -10,6 +10,7 @@ import { inboxCount, unreadTotal } from '../lib/selectors'
 import { getMode, useDb, useMe } from '../lib/store'
 import { DemoMenu } from './DemoMenu'
 import { Logo } from './Logo'
+import { RailThemeToggle } from './ThemeToggle'
 import { demoMenu } from './ui'
 import { useLiveNotices } from './useLiveNotices'
 import { DemoIdentityBar } from './DemoIdentityBar'
@@ -133,6 +134,7 @@ export default function AppShell() {
           </span>
           Post
         </Link>
+        <RailThemeToggle />
         <span className="flex-1" />
         <NavLink
           to="/profile"
