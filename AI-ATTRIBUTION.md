@@ -90,6 +90,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **28. Deleting interests from their own strips (12/1).** I wanted the delete icon on each interest's strip, where people already look for that interest, instead of in a separate list. I chose to keep my interests visible in the strips, label ones that cannot be deleted “Yours · in use,” and show the delete icon immediately for an interest I had just started. Tapping it removes both my tick and the interest; Undo restores both. AI coded these changes and added tests. The tests also caught an older bug that could lose interests selected during a deletion, which AI fixed.
 
+**29. Your own posts in your feed (12/1).** I noticed that I could see my own posts in my feed and thought they should not be there. AI found that the app kept a new post at the top of its author's feed for an hour, removed that, and updated the test.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

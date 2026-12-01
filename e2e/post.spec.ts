@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { settle, storedCount } from './helpers'
 
-test('posting a moment validates the form, then shows it in the constellation, the profile and the feed', async ({ page }) => {
+test('posting a moment validates the form, then shows it in the constellation, the profile and other people’s feeds', async ({ page }) => {
   await page.goto('/post')
   const before = await storedCount(page, 'moments')
 
@@ -39,7 +39,13 @@ test('posting a moment validates the form, then shows it in the constellation, t
   await page.goto('/profile')
   await expect(page.getByRole('button', { name: /Second Story Books/ }).first()).toBeVisible()
 
+  // Your own feed only has other people's posts, even right after you publish.
   await page.goto('/?mode=feed')
+  await expect(page.getByRole('article').first()).toBeVisible()
+  await expect(page.getByText('Rainy afternoon in the poetry aisle.')).toHaveCount(0)
+
+  // Everyone else finds it in theirs.
+  await page.goto('/?mode=feed&as=alex')
   await expect(page.getByText('Rainy afternoon in the poetry aisle.')).toBeVisible()
 
   const post = page.getByRole('article').filter({ hasText: 'Rainy afternoon in the poetry aisle.' })
