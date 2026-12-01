@@ -9,6 +9,7 @@ import { fromMinutes, LAST_SLOT, toMinutes } from './time'
 export type Action =
   | { type: 'reset'; db: Db }
   | { type: 'react'; reaction: Db['reactions'][number]; remove: boolean }
+  | { type: 'deleteComment'; commentId: Id; userId: Id }
   | { type: 'comment'; comment: Db['comments'][number] }
   | { type: 'toggleSave'; userId: Id; momentId: Id }
   | { type: 'postMoment'; moment: Moment }
@@ -232,6 +233,13 @@ export function reduce(db: Db, action: Action): Db {
       if (!db.moments.some(m => m.id === reaction.momentId)) return db
       const others = db.reactions.filter(r => r.userId !== reaction.userId || r.momentId !== reaction.momentId)
       return { ...db, reactions: action.remove ? others : [...others, reaction] }
+    }
+    case 'deleteComment': {
+      const comment = db.comments.find(c => c.id === action.commentId)
+      if (!comment) return db
+      const owner = db.moments.find(m => m.id === comment.momentId)?.ownerId
+      if (comment.userId !== action.userId && owner !== action.userId) return db
+      return { ...db, comments: db.comments.filter(c => c.id !== comment.id) }
     }
     case 'comment': {
       const { comment } = action
