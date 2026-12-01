@@ -86,7 +86,7 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **26. Posts you are tagged in (11/30).** I wanted people to know when a friend tagged them and to find those posts easily. I decided to add a Tagged tab visible only on your own profile, a notice when someone tags you, and the tag line in Stream. AI helped implement these decisions and add tests. While reviewing the feature, I found that live accounts loaded only the newest 1,000 posts. I decided to load older tagged posts too, so they would not be missed or announced again.
 
-**27. Separate calendar events (12/1).** A plan used to be added to Google Calendar as one long event, including any breaks. Now each stop has its own button and event, so breaks stay free. This change had been left out of the earlier pull requests. AI found it while checking recent merges, and I asked for it to be tested and merged. AI added a test with several stops, which showed that long titles ran off the screen, and fixed that on the new buttons and the existing stop cards.
+**27. Separate calendar events (12/1).** During user testing I found that a plan used to be added to Google Calendar as one long block event, including any breaks. Now each stop has its own button and event, so breaks stay free on your GCal. This change had been left out of the earlier pull requests. I found it while checking recent merges, and I asked for it to be tested and merged. AI added a test with several stops, which showed that long titles ran off the screen, and fixed that on the new buttons and the existing stop cards.
 
 ## Code and assets from other sources
 
