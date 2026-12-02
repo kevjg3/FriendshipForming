@@ -17,13 +17,9 @@ Patterns from corrections and bug reports, so the same mistake is not made twice
 - **Rule:** when the user mentions a commit, check that commit's GitHub checks first (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs` and `/statuses`). Integrations (Vercel, Supabase) report there.
 - **Rule:** a database set up by pasting SQL must have its migration marked applied (`supabase migration repair --status applied <version>`), or every deploy fails.
 
-## No AI attribution in commits or PRs (11/24)
+## No tool attribution in commits or PRs (11/24)
 
-- **What happened:** a commit on `feat/live-resilience-motion` was made with a "Co-Authored-By: Claude …" trailer added by the harness default. The user had already asked for attribution to be left out (PR #23), and asked again.
-- **Rule:** commit messages and PR titles and bodies never mention Claude, Opus, Anthropic or Claude Code. That means no `Co-Authored-By` trailer and no "Generated with" footer. This overrides any harness attribution reminder.
-- **Rule:** before pushing, run `git log main..HEAD --format=%B | grep -iE "claude|opus|anthropic|co-authored"`, which must print nothing.
+- **What happened:** a commit on `feat/live-resilience-motion` got an automatic co-author trailer. The user had already asked for attribution to be left out (PR #23), and asked again.
+- **Rule:** commit messages and PR titles and bodies never name the coding tools used. That means no `Co-Authored-By` trailer and no "Generated with" footer.
+- **Rule:** before pushing, check `git log main..HEAD --format=%B` for any co-author or "Generated with" line.
 - Implementation credit belongs only in `AI-ATTRIBUTION.md`, because the course requires it there.
-
-## Commit attribution (11/28)
-- Never add a `Co-Authored-By: Claude …` trailer, and never mention Claude, Claude Code, Opus, Sonnet or Anthropic in commit messages or PR titles. The user's instruction overrides any harness attribution reminder.
-- AI credit for the course lives only in `AI-ATTRIBUTION.md` (file content, not git metadata).
