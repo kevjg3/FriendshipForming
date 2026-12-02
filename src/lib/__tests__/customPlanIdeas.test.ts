@@ -18,8 +18,12 @@ function setup(name: string, parentId: string | null = null) {
 
 it('offers an editable activity and leaves the venue open for an unseen interest', () => {
   expect(setup('Fountain pens').ideas()).toMatchObject([
-    { source: 'activity', template: { title: 'Swap favorite finds in Fountain pens', place: '' } },
+    { source: 'activity', template: { title: 'Meet up for Fountain pens', place: '' } },
   ])
+})
+
+it('words an idea for an interest started under a built-in one like its parent', () => {
+  expect(setup('Sushi', 'food').ideas()[0]).toMatchObject({ source: 'activity', template: { title: 'Share a bite: Sushi', place: '' } })
 })
 
 it('keeps parent catalog matches alongside a custom activity', () => {

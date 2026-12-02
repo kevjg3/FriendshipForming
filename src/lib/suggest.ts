@@ -76,7 +76,7 @@ function starterActivity(id: string): Candidate {
   const rule = names.map(name => ACTIVITY_RULES.find(([pattern]) => pattern.test(name))).find(Boolean)
   return {
     id: `activity-${id}`, source: 'activity', interestIds: [id], place: '', neighborhood: '',
-    title: rule?.[1] ?? `Swap favorite finds in ${interestName(id)}`, durationMin: rule?.[2] ?? 30,
+    title: rule?.[1] ?? fromParent(id) ?? `Meet up for ${interestName(id)}`, durationMin: rule?.[2] ?? 30,
   }
 }
 
@@ -114,6 +114,12 @@ const FALLBACK_ACTIVITY: Record<string, string> = {
   food: 'Share a bite',
   music: 'Listen together',
   art: 'Wander the gallery',
+}
+
+/** An interest started under a built-in one borrows its wording: "Share a bite: Sushi". */
+function fromParent(id: string): string | undefined {
+  const root = rootOf(id)
+  return root && root !== id && FALLBACK_ACTIVITY[root] ? `${FALLBACK_ACTIVITY[root]}: ${interestName(id)}` : undefined
 }
 
 /** What to call a stop made from a moment that has no activity of its own. */
