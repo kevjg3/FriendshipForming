@@ -203,6 +203,15 @@ test('accepting a request plays the connection moment once, then Say hi opens th
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
+test('Escape closes the connection moment', async ({ page }) => {
+  await page.goto('/connections')
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  const moment = page.getByRole('dialog', { name: 'You and Hana are connected' })
+  await expect(moment).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(moment).toBeHidden()
+})
+
 test('a connection photo explains how we met and opens our shared space', async ({ page }) => {
   await page.goto('/?m=nia-firstfriday')
   const detail = page.getByRole('dialog')
@@ -223,6 +232,25 @@ test('the stream includes connected people and lets you revisit moments', async 
   await page.reload()
   await expect(first).toBeInViewport()
 })
+
+for (const mode of ['feed', 'stream'] as const) {
+  test(`a ${mode} moment can be saved, unsaved and opened on the map`, async ({ page }) => {
+    await page.goto(`/?mode=${mode}`)
+    const card = mode === 'feed'
+      ? page.getByRole('article').first()
+      : page.getByRole('region', { name: /^Stream of moments/ }).getByRole('region', { name: / at / }).first()
+    const save = card.getByRole('button', { name: 'Save moment' })
+    await save.click()
+    await expect(page.getByText('Saved to your moments')).toBeVisible()
+    const unsave = card.getByRole('button', { name: 'Remove from saved' })
+    await expect(unsave).toHaveAttribute('aria-pressed', 'true')
+    await unsave.click()
+    await expect(page.getByText('Removed from your saved moments')).toBeVisible()
+    await expect(save).toHaveAttribute('aria-pressed', 'false')
+    await card.getByRole('link', { name: 'See on map' }).click()
+    await expect(page).toHaveURL(/view=moments.*focus=/)
+  })
+}
 
 test('Back skips closed moment cards and returns from a card link to the underlying screen', async ({ page }) => {
   await page.goto('/?view=people')
