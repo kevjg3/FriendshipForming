@@ -31,6 +31,21 @@ export function toggleSave(userId: string, moment: Moment, wasSaved: boolean): v
   else toast.success('Saved to your moments', undo)
 }
 
+/** The two round buttons that end a moment's actions: save it, and see it on the map. */
+export function SaveAndMapButtons({ moment }: { moment: Moment }) {
+  const db = useDb()
+  const me = useMe()
+  const saved = isSaved(db, me.id, moment.id)
+  return (
+    <>
+      <IconButton icon={Bookmark} label={saved ? 'Remove from saved' : 'Save moment'} active={saved} aria-pressed={saved} onClick={() => toggleSave(me.id, moment, saved)} />
+      <Link to={momentGraphHref(moment)} aria-label="See on map" title="See on map" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:bg-canvas">
+        <Network size={20} strokeWidth={1.9} aria-hidden />
+      </Link>
+    </>
+  )
+}
+
 /** Feed card: who, where, the photo, why it is relevant to you, and one clear next step. */
 export function MomentCard({ moment, eager = false }: MomentCardProps) {
   const db = useDb()
@@ -39,7 +54,6 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
   const sheet = useMomentSheet()
   const owner = getProfile(db, moment.ownerId)
   if (!owner) return null
-  const saved = isSaved(db, me.id, moment.id)
   const cta = momentCta(db, me.id, moment)
   const space = pairSpace(db, me.id, owner.id)
 
@@ -84,10 +98,7 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
           ) : (
             <span className="flex min-h-11 flex-1 items-center rounded-full bg-canvas px-4 text-sm font-semibold text-ink-muted">Your moment</span>
           )}
-          <IconButton icon={Bookmark} label={saved ? 'Remove from saved' : 'Save moment'} active={saved} aria-pressed={saved} onClick={() => toggleSave(me.id, moment, saved)} />
-          <Link to={momentGraphHref(moment)} aria-label="See on map" title="See on map" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:bg-canvas">
-            <Network size={20} strokeWidth={1.9} aria-hidden />
-          </Link>
+          <SaveAndMapButtons moment={moment} />
         </div>
         <div className="flex flex-wrap gap-1.5">
           {moment.interestIds.map((id) => <InterestTag key={id} id={id} />)}
