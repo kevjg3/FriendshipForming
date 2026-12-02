@@ -10,6 +10,7 @@ import { SharedLine } from '../../components/SharedLine'
 import { WelcomeSheet } from '../../components/WelcomeSheet'
 import { Avatar, AvatarStack } from '../../components/ui/Avatar'
 import { Button, buttonClass } from '../../components/ui/Button'
+import { INPUT_CLASS } from '../../components/ui/field'
 import { InterestTag } from '../../components/ui/Chip'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { Segmented } from '../../components/ui/Segmented'
@@ -83,7 +84,7 @@ function EditProfileSheet({ open, onClose, profile }: { open: boolean; onClose: 
             value={name}
             maxLength={NAME_LIMIT}
             onChange={(event) => setName(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none"
+            className={INPUT_CLASS}
           />
         </label>
         <label className="block">
@@ -93,7 +94,7 @@ function EditProfileSheet({ open, onClose, profile }: { open: boolean; onClose: 
             maxLength={BIO_LIMIT}
             rows={3}
             onChange={(event) => setBio(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none"
+            className={INPUT_CLASS}
           />
           <span className="text-sm text-ink-muted">
             {bio.length}/{BIO_LIMIT} · only people you are connected with see this

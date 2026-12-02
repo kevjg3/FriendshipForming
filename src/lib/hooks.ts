@@ -45,6 +45,16 @@ export function useElementSize(ref: RefObject<HTMLElement | null>): Size {
   return size
 }
 
+/** While a popover or overlay is open, the Escape key closes it. */
+export function useCloseOnEscape(open: boolean, setOpen: (open: boolean) => void): void {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, setOpen])
+}
+
 const MINUTE = 60_000
 
 /** A timestamp that refreshes so "5m ago" labels stay honest while a screen is open. */

@@ -194,6 +194,20 @@ describe('groups', () => {
     expect(approved.spaces.find((space) => space.id === 'g-crates')?.memberIds).toContain('maya')
   })
 
+  it('answers a join request either way, and ignores anyone who did not ask', () => {
+    const asked = run(seed, { type: 'requestJoin', spaceId: 'g-crates', userId: 'maya' })
+    const approved = run(asked, { type: 'respondJoin', spaceId: 'g-crates', userId: 'maya', accept: true, at: NOW })
+    expect(approved.spaces.find((space) => space.id === 'g-crates')?.requestedIds).not.toContain('maya')
+    expect(spaceMessages(approved, 'g-crates').at(-1)).toMatchObject({ id: 'g-crates-join-maya', body: 'Maya joined', system: true })
+    const turnedDown = run(asked, { type: 'respondJoin', spaceId: 'g-crates', userId: 'maya', accept: false, at: NOW })
+    const group = turnedDown.spaces.find((space) => space.id === 'g-crates')
+    expect(group?.requestedIds).not.toContain('maya')
+    expect(group?.memberIds).not.toContain('maya')
+    expect(turnedDown.messages).toBe(asked.messages)
+    expect(run(seed, { type: 'respondJoin', spaceId: 'g-crates', userId: 'maya', accept: true, at: NOW })).toBe(seed)
+    expect(run(seed, { type: 'respondInvite', spaceId: 'g-crates', userId: 'maya', accept: true, at: NOW })).toBe(seed)
+  })
+
   it('creates a group with invitations', () => {
     const created = run(seed, {
       type: 'createGroup', openerMomentId: 'maya-pour', at: NOW,

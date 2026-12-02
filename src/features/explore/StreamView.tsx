@@ -1,19 +1,19 @@
 import { MomentDiscussion } from '../../components/MomentDiscussion'
 import { TaggedFriends } from '../../components/TaggedFriends'
 import { NoMomentsState } from '../../components/NoMomentsState'
-import { Bookmark, ChevronDown, ChevronUp, MapPin, Network, RotateCcw } from 'lucide-react'
+import { ChevronDown, ChevronUp, MapPin, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { toggleSave } from '../../components/MomentCard'
+import { SaveAndMapButtons } from '../../components/MomentCard'
 import { momentCta } from '../../components/momentCta'
 import { SharedLine } from '../../components/SharedLine'
 import { Avatar } from '../../components/ui/Avatar'
 import { buttonClass, IconButton } from '../../components/ui/Button'
 import type { Moment } from '../../data/types'
 import { photoUrl } from '../../lib/photo'
-import { discoverMoments, getProfile, isSaved } from '../../lib/selectors'
+import { discoverMoments, getProfile } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
-import { momentGraphHref, useExplore, useMomentSheet } from './useExplore'
+import { useExplore, useMomentSheet } from './useExplore'
 
 const SLIDE_WIDTH = 900
 const SLIDE_HEIGHT = 1500
@@ -24,7 +24,6 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
   const sheet = useMomentSheet()
   const owner = getProfile(db, moment.ownerId)
   if (!owner) return null
-  const saved = isSaved(db, me.id, moment.id)
   const cta = momentCta(db, me.id, moment)
 
   return (
@@ -57,17 +56,14 @@ function StreamSlide({ moment, eager }: { moment: Moment; eager: boolean }) {
           </button>
           <TaggedFriends moment={moment} />
           <SharedLine mine={me.interestIds} theirs={moment.interestIds} className="mt-2" />
-        <div className="mt-2"><MomentDiscussion key={me.id} moment={moment} compact /></div>
+          <div className="mt-2"><MomentDiscussion key={me.id} moment={moment} compact /></div>
           <div className="mt-3 flex items-center gap-2">
             {cta?.to && (
               <Link to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
                 <cta.icon size={18} aria-hidden /> {cta.label}
               </Link>
             )}
-            <IconButton icon={Bookmark} label={saved ? 'Remove from saved' : 'Save moment'} active={saved} aria-pressed={saved} onClick={() => toggleSave(me.id, moment, saved)} />
-            <Link to={momentGraphHref(moment)} aria-label="See on map" title="See on map" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface hover:bg-canvas">
-              <Network size={20} strokeWidth={1.9} aria-hidden />
-            </Link>
+            <SaveAndMapButtons moment={moment} />
           </div>
         </div>
       </div>

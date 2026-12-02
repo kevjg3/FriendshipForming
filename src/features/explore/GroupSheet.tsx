@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { AvatarStack } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
+import { INPUT_CLASS } from '../../components/ui/field'
 import { InterestTag } from '../../components/ui/Chip'
 import { Sheet } from '../../components/ui/Sheet'
 import { toast } from '../../components/ui/Toast'
@@ -94,7 +95,7 @@ export function GroupSheet({ open, onClose, invitees, onCreated }: GroupSheetPro
             value={name}
             maxLength={NAME_LIMIT}
             onChange={(event) => setName(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none"
+            className={INPUT_CLASS}
           />
         </label>
 

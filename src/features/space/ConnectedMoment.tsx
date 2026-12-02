@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { Button } from '../../components/ui/Button'
 import type { Db, Id, Moment, Space } from '../../data/types'
+import { useCloseOnEscape } from '../../lib/hooks'
 import { formatInterests } from '../../lib/interests'
 import { EASE } from '../../lib/motion'
 import { photoUrl } from '../../lib/photo'
@@ -83,12 +84,7 @@ export function ConnectedMoment({ space, onSayHi }: ConnectedMomentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  useCloseOnEscape(open, setOpen)
 
   if (!pair) return null
 

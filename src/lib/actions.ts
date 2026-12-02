@@ -97,6 +97,23 @@ function mapSpace(db: Db, spaceId: Id, update: (space: Space) => Space): Db {
   return { ...db, spaces: db.spaces.map((space) => (space.id === spaceId ? update(space) : space)) }
 }
 
+/** Settle an invitation or a join request: the person leaves the waiting list and, if accepted, joins with a note in the chat. */
+function answerToJoin(db: Db, waitingList: 'invitedIds' | 'requestedIds', { spaceId, userId, accept, at }: Extract<Action, { type: 'respondInvite' | 'respondJoin' }>): Db {
+  const space = db.spaces.find((item) => item.id === spaceId)
+  if (!space || !space[waitingList].includes(userId)) return db
+  const next = mapSpace(db, space.id, (item) => ({
+    ...item,
+    [waitingList]: item[waitingList].filter((id) => id !== userId),
+    memberIds: accept ? [...item.memberIds, userId] : item.memberIds,
+  }))
+  if (!accept) return next
+  const name = db.profiles.find((profile) => profile.id === userId)?.name ?? 'Someone'
+  return {
+    ...next,
+    messages: [...next.messages, systemMessage(`${space.id}-join-${userId}`, space.id, userId, `${name} joined`, at)],
+  }
+}
+
 /** Any edit to a proposed plan sends it back to draft so nobody is held to something they did not see. */
 function touchPlan(db: Db, planId: Id, update: (plan: Plan) => Plan = (plan) => plan): Db {
   return {
@@ -344,21 +361,8 @@ export function reduce(db: Db, action: Action): Db {
       return action.openerMomentId ? withNode(base, action.space.id, action.openerMomentId, action.space.ownerId) : base
     }
 
-    case 'respondInvite': {
-      const space = db.spaces.find((item) => item.id === action.spaceId)
-      if (!space || !space.invitedIds.includes(action.userId)) return db
-      const next = mapSpace(db, space.id, (item) => ({
-        ...item,
-        invitedIds: item.invitedIds.filter((userId) => userId !== action.userId),
-        memberIds: action.accept ? [...item.memberIds, action.userId] : item.memberIds,
-      }))
-      if (!action.accept) return next
-      const name = db.profiles.find((profile) => profile.id === action.userId)?.name ?? 'Someone'
-      return {
-        ...next,
-        messages: [...next.messages, systemMessage(`${space.id}-join-${action.userId}`, space.id, action.userId, `${name} joined`, action.at)],
-      }
-    }
+    case 'respondInvite':
+      return answerToJoin(db, 'invitedIds', action)
 
     case 'requestJoin': {
       const space = db.spaces.find((item) => item.id === action.spaceId)
@@ -368,21 +372,8 @@ export function reduce(db: Db, action: Action): Db {
       return mapSpace(db, space.id, (item) => ({ ...item, requestedIds: [...item.requestedIds, action.userId] }))
     }
 
-    case 'respondJoin': {
-      const space = db.spaces.find((item) => item.id === action.spaceId)
-      if (!space || !space.requestedIds.includes(action.userId)) return db
-      const next = mapSpace(db, space.id, (item) => ({
-        ...item,
-        requestedIds: item.requestedIds.filter((userId) => userId !== action.userId),
-        memberIds: action.accept ? [...item.memberIds, action.userId] : item.memberIds,
-      }))
-      if (!action.accept) return next
-      const name = db.profiles.find((profile) => profile.id === action.userId)?.name ?? 'Someone'
-      return {
-        ...next,
-        messages: [...next.messages, systemMessage(`${space.id}-join-${action.userId}`, space.id, action.userId, `${name} joined`, action.at)],
-      }
-    }
+    case 'respondJoin':
+      return answerToJoin(db, 'requestedIds', action)
 
     case 'addSpaceNode':
       return withNode(db, action.spaceId, action.momentId, action.addedBy)

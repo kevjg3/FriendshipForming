@@ -1,5 +1,6 @@
 import { reduce, type Action } from '../lib/actions'
 import { sharedInterests } from '../lib/interests'
+import { EMPTY_DB } from '../lib/store'
 import { nextSaturday, toIsoDate } from '../lib/time'
 import { SEED_MOMENTS } from './moments'
 import { PEOPLE } from './people'
@@ -25,20 +26,11 @@ export function buildSeed(now: number): Db {
   )
   const momentById = new Map(moments.map((moment) => [moment.id, moment]))
   const base: Db = {
+    ...EMPTY_DB,
     version: SEED_VERSION,
-    readMarkers: [],
-    blocks: [], reports: [],
     profiles: PEOPLE,
     interests: INTERESTS.map(({ id, name, parentId }) => ({ id, name, parentId, createdBy: null })),
     moments,
-    reactions: [], comments: [], saves: [],
-    connections: [],
-    spaces: [],
-    spaceNodes: [],
-    spaceLinks: [],
-    messages: [],
-    plans: [],
-    planStops: [],
   }
 
   const shared = (a: Id, b: Id): Id[] => sharedInterests(momentById.get(a)?.interestIds ?? [], momentById.get(b)?.interestIds ?? [])

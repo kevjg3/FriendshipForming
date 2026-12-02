@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { IconButton } from '../components/ui/Button'
+import { useCloseOnEscape } from '../lib/hooks'
 import { LINK_MEANING, LINK_STYLE, type LinkKind } from './edges'
 
 interface CanvasLegendProps {
@@ -33,13 +34,7 @@ function Swatch({ kind }: { kind: LinkKind }) {
 export function CanvasLegend({ kinds }: CanvasLegendProps) {
   const [open, setOpen] = useState(false)
   const id = useId()
-
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  useCloseOnEscape(open, setOpen)
 
   return (
     <div className="relative">

@@ -2,6 +2,7 @@ import { LogIn, MailCheck, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { z } from 'zod'
 import { Button } from '../../components/ui/Button'
+import { INPUT_CLASS } from '../../components/ui/field'
 import { Segmented } from '../../components/ui/Segmented'
 import { sendPasswordReset, signIn, signUp } from '../../lib/live/backend'
 import { describeError } from '../../lib/live/client'
@@ -9,7 +10,6 @@ import { SkyConstellation, SkyHero, SkyWordmark } from './SkyHero'
 
 type Mode = 'signIn' | 'signUp'
 const MIN_PASSWORD = 8
-const INPUT = 'mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none'
 
 const credentials = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
@@ -116,7 +116,7 @@ export default function AuthPage() {
           <form onSubmit={(event) => void submit(event)} noValidate className="mt-5 space-y-4">
             <label className="block">
               <span className="font-semibold">Email</span>
-              <input type="email" value={email} autoComplete="email" inputMode="email" onChange={(event) => setEmail(event.target.value)} className={INPUT} />
+              <input type="email" value={email} autoComplete="email" inputMode="email" onChange={(event) => setEmail(event.target.value)} className={INPUT_CLASS} />
             </label>
             <label className="block">
               <span className="font-semibold">Password</span>
@@ -125,7 +125,7 @@ export default function AuthPage() {
                 value={password}
                 autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
                 onChange={(event) => setPassword(event.target.value)}
-                className={INPUT}
+                className={INPUT_CLASS}
                 aria-describedby="password-hint"
               />
               {mode === 'signUp' && (

@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { InterestPicker } from '../../components/InterestPicker'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
+import { INPUT_CLASS } from '../../components/ui/field'
 import { toast } from '../../components/ui/Toast'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
 import { actConfirmed } from '../../lib/act'
@@ -18,7 +19,6 @@ import { preparePhoto } from '../../lib/upload'
 
 const NAME_LIMIT = 40
 const BIO_LIMIT = 160
-const INPUT = 'mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none'
 
 const profileForm = z.object({
   name: z.string().trim().min(1, 'Add the name people will see.').max(NAME_LIMIT),
@@ -99,11 +99,11 @@ export default function OnboardingPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="font-semibold">First name</span>
-            <input value={name} maxLength={NAME_LIMIT} autoComplete="given-name" onChange={(event) => setName(event.target.value)} className={INPUT} />
+            <input value={name} maxLength={NAME_LIMIT} autoComplete="given-name" onChange={(event) => setName(event.target.value)} className={INPUT_CLASS} />
           </label>
           <label className="block">
             <span className="font-semibold">Neighborhood</span>
-            <select value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT} min-h-12`}>
+            <select value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)} className={`${INPUT_CLASS} min-h-12`}>
               <option value="" disabled>
                 Choose…
               </option>
@@ -116,7 +116,7 @@ export default function OnboardingPage() {
 
         <label className="block">
           <span className="font-semibold">About you (optional)</span>
-          <textarea value={bio} maxLength={BIO_LIMIT} rows={2} onChange={(event) => setBio(event.target.value)} placeholder="New to the city, always looking for a good bookshop…" className={INPUT} />
+          <textarea value={bio} maxLength={BIO_LIMIT} rows={2} onChange={(event) => setBio(event.target.value)} placeholder="New to the city, always looking for a good bookshop…" className={INPUT_CLASS} />
         </label>
 
         <fieldset>
