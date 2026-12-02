@@ -4,7 +4,7 @@ Moment helps people meet through the things they already do. It was built for CI
 
 **[Open Moment](https://friendship-forming-app.vercel.app)**
 
-Moment was a team project by Kevin Jiang, Jonathan Cheng and Luke Mei, Fall 2026. Kevin designed and built the app, using AI coding tools to write much of the code.
+Moment was a team project by Kevin Jiang, Jonathan Cheng and Luke Mei, Fall 2026 Semester.
 
 ## What you can do
 
