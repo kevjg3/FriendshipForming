@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '../components/ui/Button'
+import { INPUT_CLASS } from '../components/ui/field'
 import { momentsBy } from '../lib/selectors'
 import { useDb, useMe } from '../lib/store'
 
@@ -60,7 +61,7 @@ export function DeleteAccount({ onCancel }: DeleteAccountProps) {
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
-          className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 focus:border-lavender-ink focus:outline-none"
+          className={INPUT_CLASS}
         />
       </label>
       {error && <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3 py-2 font-medium text-danger">{error}</p>}
