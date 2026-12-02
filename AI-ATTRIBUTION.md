@@ -96,6 +96,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **31. Plan ideas for new interests (12/2).** I was looking at the plan suggestions and seeing that they come from a preset list and wondered what happens for interests people create. Previously it was that a new interest with no posts only got "Swap favorite finds in …". I thought clearer wording would be better: "Meet up for Pickleball", and for an interest started under a built-in one, using its parent's wording, like "Share a bite: Sushi". AI made the change and added tests. It left places from other spaces' plans out of the suggestions, since those plans are private.
 
+**32. A comment button that does not look like a reaction (12/2).** I noticed that the comment button on feed cards looked like a fourth reaction, and asked for a way to tell them apart. I agreed to AI's suggestion: the button says "Comment" or "3 comments", has no outline, and sits at the end of the row. AI made the change, updated the tests, and fixed the spacing so it fits beside the reactions on a phone.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
