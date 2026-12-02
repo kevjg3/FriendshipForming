@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": ["playwright.live.config.ts"],
-  "ignoreDependencies": ["axe-core"]
+  "ignoreDependencies": ["axe-core"],
+  "ignoreExportsUsedInFile": { "interface": true, "type": true }
 }
