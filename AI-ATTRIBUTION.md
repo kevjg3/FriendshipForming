@@ -92,7 +92,7 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **29. Your own posts in your feed (12/1).** I noticed my own posts appearing in Feed and decided they should be left out, including right after I publish one. AI removed the code that kept a new post at the top of its author’s Feed for an hour and updated the test.
 
-**30. Lines to every moment that can connect (12/2).** On the Connect screen, only one of my moments had a dotted "Drag me up" line, even when others shared an interest too. I asked whether every moment that can connect should get a line. I agreed with AI's suggestion: a dotted line from each one, but the label on only one, so the labels don't pile up on a phone. AI made the change and added a test.
+**30. Lines to every moment that can connect (12/2).** On the Connect screen, only one of my moments had a dotted "Drag me up" line, even when others shared an interest too. I asked whether every moment that can connect should get a line. I suggested a dotted line from each one, but the label on only one, so the labels don't pile up on a phone. AI made the change and added a test.
 
 ## Code and assets from other sources
 
