@@ -14,3 +14,7 @@ coverage/
 
 # Supabase CLI link details (project ref, pooler address): machine-specific
 supabase/.temp/
+
+# Personal notes, kept locally only
+/docs/
+/tasks/
