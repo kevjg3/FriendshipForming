@@ -180,7 +180,7 @@ function Composer() {
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
-  const best = useMemo(() => (target ? shown.find((moment) => connectVerdict(db, me.id, moment.id, target.id).ok) : undefined), [db, me.id, shown, target])
+  const connectable = useMemo(() => (target ? shown.filter((moment) => connectVerdict(db, me.id, moment.id, target.id).ok).map((moment) => moment.id) : []), [db, me.id, shown, target])
 
   const edges = useMemo<LinkEdge[]>(() => {
     if (!target) return []
@@ -192,11 +192,13 @@ function Composer() {
     if (stage === 'preview' && chosen && chosenVerdict?.ok) {
       return [link('chosen', chosen.id, target.id, { kind: 'pending' })]
     }
-    // Point the hint at the moment you picked, if it can connect; otherwise at the best match.
-    const armedOk = armedId && connectVerdict(db, me.id, armedId, target.id).ok ? armedId : null
-    const hinted = armedOk ?? best?.id
-    return hinted ? [link('hint', hinted, target.id, { kind: 'suggested', label: 'Drag me up' })] : []
-  }, [db, me.id, target, drag, stage, chosen, chosenVerdict, best, armedId])
+    // A dotted line from every moment that can connect; only one is labelled, so the labels never pile up:
+    // the moment you picked, if it can connect, otherwise the best match. It is drawn last, on top.
+    const hinted = armedId && connectable.includes(armedId) ? armedId : connectable[0]
+    return [...connectable.filter((id) => id !== hinted), ...(hinted ? [hinted] : [])].map((id) =>
+      link(`hint-${id}`, id, target.id, { kind: 'suggested', ...(id === hinted ? { label: 'Drag me up' } : {}) }),
+    )
+  }, [target, drag, stage, chosen, chosenVerdict, connectable, armedId, db, me.id])
 
   const onNodeDragStart = useCallback<OnNodeDrag>((_, node) => {
     setDrag({ id: node.id, over: false })
