@@ -60,8 +60,11 @@ export function MomentDiscussion({ moment, compact = false }: { moment: Moment; 
           {!compact && kind} {matching.length}
         </Button>
       })}
-      {compact && <Button size="sm" variant="secondary" icon={MessageCircle} aria-label={`Comments ${comments.length}`}
-        title="Comments" aria-haspopup="dialog" onClick={() => setOpen(true)}>{comments.length}</Button>}
+      {/* Set apart from the reactions, and worded, so it does not read as a fourth reaction. */}
+      {compact && <Button size="sm" variant="ghost" icon={MessageCircle} className="ml-auto !px-2"
+        aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {comments.length === 0 ? 'Comment' : `${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}`}
+      </Button>}
     </div>
     {compact ? open && <Sheet open onClose={() => setOpen(false)} title={`Comments (${comments.length})`}>{thread}</Sheet> : <>
       <h3 className="font-semibold">Comments ({comments.length})</h3>
