@@ -95,3 +95,13 @@ test('on a phone, each of your moments says what it shares with theirs', async (
   // The spoken name keeps the place, so two moments sharing the same interest stay distinct.
   await expect(page.getByRole('button', { name: 'Rittenhouse Square, Book clubs (your moment)' })).toBeVisible()
 })
+
+test('every moment of yours that can connect gets a dotted line, and one of them says to drag it up', async ({ page }) => {
+  await page.goto('/connect/alex-corner')
+  const mine = page.locator('.react-flow__node-moment').filter({ has: page.locator('[aria-label*="(your moment)"], [aria-label^="Your moment"]') })
+  await expect(mine.first()).toBeVisible()
+  const canConnect = await page.locator('.react-flow__node-moment:not(:has(.opacity-30))').count() - 1 // minus Alex's moment
+  expect(canConnect).toBeGreaterThan(1)
+  await expect(page.locator('[data-testid^="rf__edge-hint"]')).toHaveCount(canConnect)
+  await expect(page.getByText('Drag me up', { exact: true })).toHaveCount(1)
+})
