@@ -94,7 +94,7 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **30. Lines to every moment that can connect (12/2).** On the Connect screen, only one of my moments had a dotted "Drag me up" line, even when others shared an interest too. I asked whether every moment that can connect should get a line. I suggested a dotted line from each one, but the label on only one, so the labels don't pile up on a phone. AI made the change and added a test.
 
-**31. Plan ideas for new interests (12/2).** I asked whether plan suggestions come from a preset list and what happens for interests people create. AI explained that a new interest with no posts only got "Swap favorite finds in …". I agreed to clearer wording: "Meet up for Pickleball", and for an interest started under a built-in one, its parent's wording, like "Share a bite: Sushi". AI made the change and added tests. It left places from other spaces' plans out of the suggestions, since those plans are private.
+**31. Plan ideas for new interests (12/2).** I was looking at the plan suggestions and seeing that they come from a preset list and wondered what happens for interests people create. Previously it was that a new interest with no posts only got "Swap favorite finds in …". I thought clearer wording would be better: "Meet up for Pickleball", and for an interest started under a built-in one, using its parent's wording, like "Share a bite: Sushi". AI made the change and added tests. It left places from other spaces' plans out of the suggestions, since those plans are private.
 
 ## Code and assets from other sources
 
