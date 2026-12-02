@@ -92,8 +92,6 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **29. Your own posts in your feed (12/1).** I noticed my own posts appearing in Feed and decided they should be left out, including right after I publish one. AI removed the code that kept a new post at the top of its author’s Feed for an hour and updated the test.
 
-**30. Code cleanup (12/1).** I asked for the code to be tidied without changing anything people see or do, and for it to wait for my go-ahead before merging. AI checked for unused and repeated code, then combined the repeated pieces: answering a group invitation and answering a join request, the text-field style shared by five forms, closing the map key and the connection moment with Escape, and the save and map buttons that Feed and Stream share. AI added tests showing these work the same as before.
-
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).
