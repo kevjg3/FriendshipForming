@@ -2,7 +2,7 @@
 
 Moment helps people meet through the things they already do. It was built for CIS 4120 with young adults in mind, especially people settling into a new city, school, or job. A moment is a photo post with a caption, a place, and interest tags. When two posts share an interest, one can become the starting point for a connection request. Accepting the request opens a private space where people can chat, collect moments, and plan something to do together.
 
-**[Open Moment](https://friendship-forming-app.vercel.app)** · **[Read the case study](https://moment-case-study-site.vercel.app)**
+**[Open Moment](https://friendship-forming-app.vercel.app)**
 
 Moment was a team project by Kevin Jiang, Jonathan Cheng and Luke Mei, Fall 2026. Kevin designed and built the app, using AI coding tools to write much of the code.
 
@@ -23,8 +23,6 @@ Moment was a team project by Kevin Jiang, Jonathan Cheng and Luke Mei, Fall 2026
 4. **Building and iteration:** The map changed from having Books in the middle to a ring of interests. Moment also got a new look, with dark maps and light pages. As the maps filled up, keeping them readable became the priority.
 5. **User testing:** On November 18, Explore was the page that confused people most. Feed became the first view, the map was split into simpler steps, and new users got a short welcome.
 6. **Final changes:** Later updates added match counts to the map, clearer connection tips, a single card for proposed and confirmed plans, and plan ideas for interests people create. In the last week, reactions, comments, and tagging made posts more social; people can now delete interests they made and end connections; and your own posts left your feed so it shows only other people’s.
-
-The [case study](https://moment-case-study-site.vercel.app) has the sketches, screenshots, and reasons behind these changes.
 
 ## How it’s built
 
