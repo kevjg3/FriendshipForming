@@ -1,6 +1,6 @@
 import type { Connection, Db, Id, Message, Moment, Plan, PlanStop, Profile, Space } from '../data/types'
 import { allRoots, matchesAll, rootsOf } from './interests'
-import { rankMoments } from './score'
+import { overlapScore, rankMoments } from './score'
 
 interface Index {
   profiles: Map<Id, Profile>
@@ -87,6 +87,22 @@ export function canDiscoverMoment(db: Db, viewerId: Id, moment: Moment): boolean
 export function discoverMoments(db: Db, viewer: Profile, selected: readonly Id[]): Moment[] {
   const candidates = db.moments.filter((moment) => canDiscoverMoment(db, viewer.id, moment) && matchesAll(moment.interestIds, selected))
   return rankMoments(viewer, candidates)
+}
+
+/**
+ * Feed and Stream order: new people who share an interest first, then people you are already in touch
+ * with (connected, or a request either way), then moments that share nothing with you. Each group keeps
+ * the relevance order. The map keeps plain relevance: it shows a fixed number, and posts linked with
+ * friends must stay on it.
+ */
+export function feedMoments(db: Db, viewer: Profile, selected: readonly Id[]): Moment[] {
+  const moments = discoverMoments(db, viewer, selected)
+  const group = new Map(moments.map((moment) => [
+    moment.id,
+    overlapScore(viewer.interestIds, moment.interestIds) === 0 ? 2 : relationship(db, viewer.id, moment.ownerId).kind === 'none' ? 0 : 1,
+  ]))
+  // discoverMoments returns a new array, and sort is stable.
+  return moments.sort((a, b) => group.get(a.id)! - group.get(b.id)!)
 }
 
 /** Other people's moments this person is tagged in, newest first. */

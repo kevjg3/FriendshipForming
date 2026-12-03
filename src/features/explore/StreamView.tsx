@@ -11,7 +11,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { buttonClass, IconButton } from '../../components/ui/Button'
 import type { Moment } from '../../data/types'
 import { photoUrl } from '../../lib/photo'
-import { discoverMoments, getProfile } from '../../lib/selectors'
+import { feedMoments, getProfile } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { useExplore, useMomentSheet } from './useExplore'
 
@@ -82,7 +82,7 @@ export function StreamView() {
   const scroller = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
 
-  const moments = discoverMoments(db, me, explore.interests)
+  const moments = feedMoments(db, me, explore.interests)
   const filterKey = explore.interests.join(',')
 
   useEffect(() => {
