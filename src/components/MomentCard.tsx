@@ -88,7 +88,7 @@ export function MomentCard({ moment, eager = false }: MomentCardProps) {
         {owner.id !== me.id && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         {cta?.hint && (
           // Below the button on phones, so the first one stays above the bottom navigation.
-          <div className="max-md:order-last"><ConnectionTip hint={cta.hint} /></div>
+          <div className="max-md:order-last"><ConnectionTip hint={cta.hint} action={cta.hintAction} /></div>
         )}
         <div className="mt-auto flex items-center gap-2 pt-1">
           {cta?.to ? (

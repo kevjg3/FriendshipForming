@@ -102,7 +102,7 @@ export function MomentSheet() {
             <InterestTag key={id} id={id} />
           ))}
         </div>
-        {cta?.hint && <ConnectionTip hint={cta.hint} />}
+        {cta?.hint && <ConnectionTip hint={cta.hint} action={cta.hintAction} />}
         {!mine && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         <Link replace to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Network size={16} aria-hidden /> See where this sits on the map
