@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { routeMomentLink, type LabelRoom, type MapObstacle } from './geometry'
 import { labelScaleStepAt } from './labelScale'
 
-export type LinkKind = 'tree' | 'overlap' | 'mine' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
+export type LinkKind = 'overlap' | 'mine' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
 
 export interface LinkData extends Record<string, unknown> {
   kind: LinkKind
@@ -24,7 +24,6 @@ const MAX_OVERLAP_WIDTH = 7
 
 /** `steady` lines keep their thickness on screen as the map zooms out, like its text does. */
 export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean; steady?: boolean }> = {
-  tree: { stroke: 'var(--color-line)', width: 1.5 },
   overlap: { stroke: 'color-mix(in srgb, var(--color-line) 70%, var(--color-ink-muted))', width: 2 },
   mine: { stroke: 'var(--color-line)', width: 1.5 },
   member: { stroke: 'var(--color-line)', width: 1.5, dash: '2 6' },
@@ -36,7 +35,6 @@ export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?
 
 /** What each kind of line means, for the map key. */
 export const LINK_MEANING: Record<LinkKind, string> = {
-  tree: 'An interest and its topics',
   overlap: 'Interests that share moments (the number says how many)',
   mine: 'Your moments',
   member: 'Belongs to this group',
@@ -51,7 +49,7 @@ export const LINK_MEANING: Record<LinkKind, string> = {
  * dotted = suggested, moving dashes = waiting for a reply, solid = accepted.
  */
 function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<LinkEdge>) {
-  const kind = data?.kind ?? 'tree'
+  const kind = data?.kind ?? 'overlap'
   const style = LINK_STYLE[kind]
   const [path, labelX, labelY] = data?.obstacles || data?.room
     ? routeMomentLink({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.obstacles ?? [], data.room)

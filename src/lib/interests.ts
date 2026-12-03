@@ -21,8 +21,8 @@ const MAX_DEPTH = 6
 const STARTER_ORDER = new Map<string, number>(STARTER_ROOTS.map((id, index) => [id, index]))
 
 let byId = new Map<string, Interest>()
-let childrenById = new Map<string, Interest[]>()
 let roots: Interest[] = []
+let choices: Interest[] = []
 
 function byStarterThenName(a: Interest, b: Interest): number {
   const rankA = STARTER_ORDER.get(a.id) ?? Number.MAX_SAFE_INTEGER
@@ -49,16 +49,16 @@ export function registerInterests(created: readonly InterestEntry[]): void {
       { id: entry.id, name: entry.name, parentId: entry.parentId && entries.has(entry.parentId) ? entry.parentId : null, level: levelOf(entry.id) },
     ]),
   )
-  childrenById = new Map()
-  for (const interest of byId.values()) {
-    if (!interest.parentId) continue
-    childrenById.set(interest.parentId, [...(childrenById.get(interest.parentId) ?? []), interest])
-  }
-  childrenById.forEach((list) => list.sort(byStarterThenName))
-  roots = [...byId.values()].filter((interest) => interest.parentId === null).sort(byStarterThenName)
+  const sorted = [...byId.values()].sort(byStarterThenName)
+  roots = sorted.filter((interest) => interest.parentId === null)
+  choices = [...roots, ...sorted.filter((interest) => interest.parentId !== null)]
 }
 
 registerInterests([])
+
+export function allInterests(): readonly Interest[] {
+  return choices
+}
 
 export function getInterest(id: string): Interest | undefined {
   return byId.get(id)
@@ -70,10 +70,6 @@ export function interestName(id: string): string {
   if (known) return known
   const words = id.replace(/-/g, ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-export function childrenOf(id: string): Interest[] {
-  return childrenById.get(id) ?? []
 }
 
 /** Every top-level interest: starters first, then the rest alphabetically. */
@@ -95,11 +91,6 @@ export function ancestorsOf(id: string): string[] {
 export function rootOf(id: string): string | null {
   const chain = ancestorsOf(id)
   return chain.length > 0 ? chain[chain.length - 1] : null
-}
-
-/** "Books › Indie bookstores" */
-export function interestPath(id: string): string {
-  return ancestorsOf(id).reverse().map(interestName).join(' › ')
 }
 
 /** Ids plus every ancestor, so "Used & rare finds" also counts as Indie bookstores and Books. */

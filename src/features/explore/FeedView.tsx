@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { NoMomentsState } from '../../components/NoMomentsState'
 import { MomentCard } from '../../components/MomentCard'
-import { matchesAll, rootsOf } from '../../lib/interests'
+import { matchesAll } from '../../lib/interests'
 import { filterSummary, likedList } from '../../lib/momentCopy'
 import { feedMoments, momentsBy } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
@@ -16,7 +16,7 @@ export function FeedView() {
   const explore = useExplore()
   const moments = feedMoments(db, me, explore.interests)
   // The feed is ranked by your interests; saying so answers "did the interests I picked do anything?"
-  const liked = likedList(rootsOf(me.interestIds))
+  const liked = likedList(me.interestIds)
   const forYou = moments.length > 0 && explore.interests.length === 0
 
   return (

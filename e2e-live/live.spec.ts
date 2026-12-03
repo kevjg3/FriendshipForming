@@ -72,6 +72,33 @@ async function backend(page: Page, signedIn = true) {
   return { tables, requests, attempts, fail: (value: boolean) => { fail = value }, deny: (value: boolean) => { deny = value }, passwordUpdates: () => passwordUpdates }
 }
 
+test('onboarding saves independently chosen interests and creates a standalone interest', async ({ page }) => {
+  const api = await backend(page)
+  api.tables.profiles = api.tables.profiles.filter((row) => row.id !== ME)
+  api.tables.profile_bios = []
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByLabel('First name').fill('Maya')
+  await page.getByLabel('Neighborhood').selectOption('Old City')
+
+  const choices = page.getByRole('list', { name: 'Available interests' })
+  const before = await choices.getByRole('button').count()
+  await choices.getByRole('button', { name: 'Art', exact: true }).click()
+  await expect(choices.getByRole('button')).toHaveCount(before)
+  const search = page.getByLabel('Find or start an interest')
+  await search.fill('Pottery')
+  await expect(page.getByRole('button', { name: /Where it belongs/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Start it' }).click()
+  await expect.poll(() => api.tables.interests.find((row) => row.id === 'pottery')).toMatchObject({ parent_id: null, created_by: ME })
+  await page.locator('fieldset').screenshot({ path: test.info().outputPath('signup-interests.png') })
+  await choices.getByRole('button', { name: 'Art', exact: true }).click()
+  await search.fill('Galleries')
+  await search.press('Enter')
+  await expect(choices.getByRole('button', { name: 'Art', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Start exploring' }).click()
+  await expect.poll(() => api.tables.profiles.find((row) => row.id === ME)?.interest_ids).toEqual(['pottery', 'galleries'])
+})
+
 test('a missing migration explains setup and retry opens the app after the schema is updated', async ({ page }) => {
   await backend(page)
   let unavailable = true

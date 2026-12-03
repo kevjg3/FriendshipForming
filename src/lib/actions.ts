@@ -305,7 +305,7 @@ export function reduce(db: Db, action: Action): Db {
       // Same name, same id: if someone already started it, it is simply used.
       const { interest } = action
       if (db.interests.some((item) => item.id === interest.id)) return db
-      if (interest.parentId && !db.interests.some((item) => item.id === interest.parentId)) return db
+      if (interest.parentId !== null) return db
       return { ...db, interests: [...db.interests, interest] }
     }
 

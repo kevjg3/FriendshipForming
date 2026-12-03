@@ -4,10 +4,9 @@ import { INTERESTS } from '../../data/taxonomy'
 import { interestInUse, reduce } from '../actions'
 import {
   allRoots,
-  childrenOf,
+  allInterests,
   interestName,
   interestNameProblem,
-  interestPath,
   isBlockedInterest,
   matchesAll,
   registerInterests,
@@ -44,12 +43,11 @@ describe('interests people start', () => {
     expect(interestNameProblem('Film photography')).toBeNull()
   })
 
-  it('become top-level clusters with their own subtopics', () => {
+  it('show existing tags as individual choices while preserving their matching relationships', () => {
     registerInterests(CLIMBING)
     expect(allRoots().map((root) => root.id)).toContain('rock-climbing')
-    expect(childrenOf('rock-climbing').map((child) => child.id)).toEqual(['bouldering'])
+    expect(allInterests().map((item) => item.id)).toContain('bouldering')
     expect(rootOf('bouldering')).toBe('rock-climbing')
-    expect(interestPath('bouldering')).toBe('Rock climbing › Bouldering')
   })
 
   it('keep the starter interests first, then the rest by name', () => {
@@ -111,10 +109,11 @@ describe('interests that are not allowed', () => {
 describe('createInterest', () => {
   const seed = buildSeed(NOW)
 
-  it('adds a new interest, at the top level or under one that exists', () => {
+  it('adds a standalone interest and rejects nesting under an existing interest', () => {
     const withRoot = reduce(seed, { type: 'createInterest', interest: { id: 'rock-climbing', name: 'Rock climbing', parentId: null, createdBy: 'maya' } })
     const withChild = reduce(withRoot, { type: 'createInterest', interest: { id: 'bouldering', name: 'Bouldering', parentId: 'rock-climbing', createdBy: 'maya' } })
-    expect(withChild.interests.slice(-2).map((interest) => interest.id)).toEqual(['rock-climbing', 'bouldering'])
+    expect(withRoot.interests.at(-1)?.id).toBe('rock-climbing')
+    expect(withChild).toBe(withRoot)
   })
 
   it('uses the existing interest when someone already started it', () => {
@@ -148,7 +147,7 @@ describe('deleteInterest', () => {
     const inUse = [
       tick(own, 'alex'),
       reduce(own, { type: 'postMoment', moment: { ...own.moments[0], id: 'maya-chess', ownerId: 'maya', interestIds: ['chess'] } }),
-      reduce(own, { type: 'createInterest', interest: { id: 'blitz', name: 'Blitz', parentId: 'chess', createdBy: 'maya' } }),
+      { ...own, interests: [...own.interests, { id: 'blitz', name: 'Blitz', parentId: 'chess', createdBy: 'maya' }] },
     ]
     for (const db of inUse) {
       expect(interestInUse(db, 'chess', 'maya')).toBe(true)

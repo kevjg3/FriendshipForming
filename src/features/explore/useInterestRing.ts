@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useIsDesktop } from '../../lib/hooks'
-import { rootsOf, expand } from '../../lib/interests'
+import { expand } from '../../lib/interests'
 import { canDiscoverMoment, rankedRoots } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 
@@ -21,7 +21,7 @@ export function useInterestRing(selected: readonly string[]) {
   }, [db, me])
   return useMemo(() => {
     const limit = isDesktop ? 9 : 7
-    const visible = [...new Set([...rootsOf(selected), ...active])].slice(0, limit)
+    const visible = [...new Set([...selected, ...active])].slice(0, limit)
     const ringIds = [...STARTER_RING.filter((id) => visible.includes(id)), ...visible.filter((id) => !STARTER_RING.includes(id))]
     return { ringIds, hidden: active.filter((id) => !visible.includes(id)) }
   }, [active, isDesktop, selected])

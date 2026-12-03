@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Id, Moment } from '../../data/types'
-import { rootOf, rootsOf } from '../../lib/interests'
+import { getInterest } from '../../lib/interests'
 
 export type ExploreMode = 'constellation' | 'feed' | 'stream'
 export type GraphView = 'interests' | 'moments' | 'people'
@@ -29,7 +29,7 @@ function parse(params: URLSearchParams): ExploreState {
   return {
     mode: mode && MODES.includes(mode) ? mode : legacyMap ? 'constellation' : 'feed',
     view: view && VIEWS.includes(view) ? view : 'interests',
-    interests: (params.get('i') ?? '').split(',').filter((id) => rootOf(id) !== null).slice(0, MAX_SELECTED),
+    interests: [...new Set((params.get('i') ?? '').split(',').filter((id) => getInterest(id)))].slice(0, MAX_SELECTED),
     focus: params.get('focus'),
   }
 }
@@ -56,7 +56,7 @@ export function postInterestHref(ids: readonly string[]): string {
 
 /** Where a moment lives in the constellation. */
 export function momentGraphHref(moment: Moment): string {
-  return exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_SELECTED), focus: moment.id })
+  return exploreHref({ view: 'moments', interests: moment.interestIds.slice(0, MAX_SELECTED), focus: moment.id })
 }
 
 /**
@@ -74,13 +74,13 @@ export function useExplore() {
     [setParams],
   )
 
-  /** Toggle an interest by its top-level interest. Choosing a third replaces the one picked first. */
+  /** Choosing a third interest replaces the one picked first. */
   const toggleInterest = useCallback(
-    (rootId: Id) => {
+    (interestId: Id) => {
       setParams((current) => {
         const now = parse(current)
-        const without = now.interests.filter((id) => rootOf(id) !== rootId)
-        const interests = without.length < now.interests.length ? without : [...now.interests, rootId].slice(-MAX_SELECTED)
+        const without = now.interests.filter((id) => id !== interestId)
+        const interests = without.length < now.interests.length ? without : [...now.interests, interestId].slice(-MAX_SELECTED)
         return serialize({ ...now, interests, focus: null }, current)
       }, { replace: true })
     },

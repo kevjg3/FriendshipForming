@@ -6,7 +6,7 @@ import { Canvas } from '../../canvas/Canvas'
 import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
 import { CanvasHint } from '../../canvas/CanvasHint'
 import { link, type LinkEdge } from '../../canvas/edges'
-import { angleOf, fan, midpoint, nearest, ring, type Point } from '../../canvas/geometry'
+import { midpoint, nearest, ring, type Point } from '../../canvas/geometry'
 import type { CanvasNode, DropState } from '../../canvas/nodes'
 import { useSyncedNodes } from '../../canvas/useSyncedNodes'
 import { NoMomentsState } from '../../components/NoMomentsState'
@@ -14,7 +14,7 @@ import { Button, buttonClass } from '../../components/ui/Button'
 import { toast } from '../../components/ui/Toast'
 import type { Id } from '../../data/types'
 import { useIsDesktop } from '../../lib/hooks'
-import { ancestorsOf, childrenOf, formatInterests, getInterest, interestName, matchesAll, rootOf, rootsOf } from '../../lib/interests'
+import { expand, formatInterests, interestName, matchesAll } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { mergeVerdict } from '../../lib/rules'
 import { momentsBy, overlapCount, peopleInto } from '../../lib/selectors'
@@ -26,7 +26,7 @@ import { MapCoach } from './MapCoach'
 import { postInterestHref, useExplore, useMomentSheet } from './useExplore'
 
 /* Lines this map draws, for the map key. */
-const LEGEND = ['overlap', 'tree'] as const
+const LEGEND = ['overlap'] as const
 
 /*
  * Interests sit on a ring (an ellipse shaped to the screen). Nothing sits in the middle, so no line runs
@@ -49,24 +49,6 @@ function ringLayout(ids: readonly string[], isDesktop: boolean): { spots: Record
 
 const ORIGIN: Point = { x: 0, y: 0 }
 const MERGED = { width: 220, height: 140 }
-const SUBTOPIC_RADIUS = 136
-const SUBTOPIC_SPREAD = 1.9
-const LEAF_ROW = 46
-const LEAF_OUT = 168
-
-/**
- * Preference pills are wide and short, so they are stacked beside or beyond their subtopic (whichever
- * points away from the interest) instead of fanned, which would lay them over it.
- */
-function leafSpots(center: Point, subtopic: Point, count: number): Point[] {
-  const angle = angleOf(center, subtopic)
-  const sideways = Math.abs(Math.cos(angle)) > 0.5
-  return Array.from({ length: count }, (_, index) =>
-    sideways
-      ? { x: Math.round(subtopic.x + Math.sign(Math.cos(angle)) * LEAF_OUT), y: Math.round(subtopic.y + (index - (count - 1) / 2) * LEAF_ROW) }
-      : { x: subtopic.x, y: Math.round(subtopic.y + Math.sign(Math.sin(angle) || -1) * LEAF_ROW * (index + 1)) },
-  )
-}
 /** How close two cluster centres must be for a drop to count as "onto". */
 const MERGE_RADIUS = 104
 const PAIR_ID = 'pair'
@@ -98,18 +80,16 @@ export function InterestsCanvas() {
   const matchedPosts = useMemo(() => Array.from(matches.values(), (match) => match.target), [matches])
   const selected = explore.interests
   const selectedKey = selected.join(',')
-  const pairRoots = selected.length === 2 ? selected.map(rootOf) : null
-  const pair = pairRoots && pairRoots[0] && pairRoots[1] && pairRoots[0] !== pairRoots[1] ? ([pairRoots[0], pairRoots[1]] as [string, string]) : null
+  const pair = selected.length === 2 ? selected : null
   const { ringIds, hidden: overflow } = useInterestRing(selected)
   const ringKey = ringIds.join(',')
   const { spots: layout, size: nodeSize } = useMemo(() => ringLayout(ringIds, isDesktop), [ringKey, isDesktop]) // eslint-disable-line react-hooks/exhaustive-deps
   const focusId = selected.length === 1 ? selected[0] : null
-  const focusRoot = focusId ? rootOf(focusId) : null
   /** One interest chosen (and nothing being dragged): the rest step back; their counts are in the card. */
-  const focusing = Boolean(focusRoot && !pair && !drag)
+  const focusing = Boolean(focusId && !pair && !drag)
   const setInterests = explore.set
   /** Interests you picked or posted in: marked on the map, so it is clear your choices shape it. */
-  const mineKey = [...new Set(rootsOf([...me.interestIds, ...momentsBy(db, me.id).flatMap((moment) => moment.interestIds)]))].sort().join(',')
+  const mineKey = [...expand([...me.interestIds, ...momentsBy(db, me.id).flatMap((moment) => moment.interestIds)])].sort().join(',')
 
   const count = useCallback((ids: readonly Id[]) => overlapCount(db, me.id, ids), [db, me.id])
   // Counts leave out your own moments, so an interest only you have posted in says so instead of "0 nearby".
@@ -146,7 +126,7 @@ export function InterestsCanvas() {
       result.push({
         id: root, type: 'interest', position: layout[root], width: nodeSize, height: nodeSize, className: '',
         draggable: ringIds.length > 1, zIndex: drag?.id === root ? 30 : 3,
-        data: { interestId: root, count: count([root]), matchCount: matchedPosts.filter((post) => matchesAll(post.interestIds, [root])).length, note: noteFor(root), mine: mine.has(root), active: focusRoot === root, drop: dropFor(root), dim: focusing && root !== focusRoot },
+        data: { interestId: root, count: count([root]), matchCount: matchedPosts.filter((post) => matchesAll(post.interestIds, [root])).length, note: noteFor(root), mine: mine.has(root), active: focusId === root, drop: dropFor(root), dim: focusing && root !== focusId },
       })
     }
 
@@ -165,31 +145,8 @@ export function InterestsCanvas() {
       })
     }
 
-    // Expand one chosen cluster. Expanding every cluster while zooming causes collisions.
-    const expanded = ringIds.filter((root) => !hidden.has(root) && focusRoot === root)
-    const focusChain = focusId ? ancestorsOf(focusId) : []
-    for (const root of expanded) {
-      const center = layout[root]
-      const subtopics = childrenOf(root).filter((item) => focusChain.includes(item.id) || count([item.id]) > 0)
-      const spots = fan(center, SUBTOPIC_RADIUS, subtopics.length, angleOf(ORIGIN, center), SUBTOPIC_SPREAD)
-      subtopics.forEach((subtopic, index) => {
-        result.push({
-          id: subtopic.id, type: 'topic', position: spots[index], className: '', draggable: false, zIndex: 5,
-          data: { interestId: subtopic.id, count: count([subtopic.id]), active: focusChain.includes(subtopic.id), fresh: true },
-        })
-        if (!focusChain.includes(subtopic.id)) return
-        const preferences = childrenOf(subtopic.id).filter((item) => focusChain.includes(item.id) || count([item.id]) > 0)
-        const leaves = leafSpots(center, spots[index], preferences.length)
-        preferences.forEach((preference, leafIndex) => {
-          result.push({
-            id: preference.id, type: 'topic', position: leaves[leafIndex], className: '', draggable: false, zIndex: 5,
-            data: { interestId: preference.id, count: count([preference.id]), active: focusId === preference.id, fresh: true },
-          })
-        })
-      })
-    }
     return result
-    // `selectedKey` stands in for `selected`, `pair`, `focusId` and `focusRoot`, which derive from it.
+    // `selectedKey` stands in for `selected`, `pair` and `focusId`, which derive from it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, layout, nodeSize, drag, count, noteFor, ringIds, mineKey, matchedPosts])
 
@@ -212,11 +169,6 @@ export function InterestsCanvas() {
         )
       })
     })
-    for (const node of derived) {
-      if (node.type !== 'topic') continue
-      const parent = getInterest(node.id)?.parentId
-      if (parent && present.has(parent)) result.push(link(`tree-${node.id}`, parent, node.id, { kind: 'tree' }))
-    }
     return result
   }, [derived, count, drag, merge, ringIds, focusing])
 
@@ -278,8 +230,7 @@ export function InterestsCanvas() {
   const needsPost = moments > 0 && !sentHere && !selectedMatches.length && !momentsBy(db, me.id).some((post) => matchesAll(post.interestIds, selected))
   const sheet = useMomentSheet()
   const cardKey = pair ? `pair-${selectedKey}` : focusId
-  const focusStyle = focusId ? styleFor(focusId) : null
-  const others = focusId && focusRoot === focusId ? ringIds.filter((root) => root !== focusRoot) : []
+  const others = focusId ? ringIds.filter((root) => root !== focusId) : []
 
   if (ringIds.length === 0) {
     return (
@@ -289,9 +240,8 @@ export function InterestsCanvas() {
     )
   }
 
-  // On a phone the card leaves little room, so the map zooms to the chosen interest and its subtopics;
-  // the other interests are a pan away and listed under "Combine with".
-  const phoneFocus = !isDesktop && focusRoot && !pair ? derived.filter((node) => rootOf(node.id) === focusRoot).map((node) => node.id) : undefined
+  // leave room for the selected interest above the card on small screens
+  const phoneFocus = !isDesktop && focusId ? [focusId] : undefined
 
   return (
     <>
@@ -360,12 +310,8 @@ export function InterestsCanvas() {
               </Button>
             </div>
           </>
-        ) : focusId && focusStyle ? (
+        ) : focusId ? (
           <>
-            <p className={`flex items-center gap-1.5 text-sm font-semibold ${focusStyle.text}`}>
-              <focusStyle.icon size={15} aria-hidden />
-              {ancestorsOf(focusId).slice(1).reverse().map(interestName).join(' › ') || 'Interest'}
-            </p>
             <h2 className="pr-8 font-display text-2xl">{interestName(focusId)}</h2>
             <p className="mt-1 text-ink-muted">
               {moments > 0 ? matchSummary : ownMoment ? 'Only yours so far' : 'No moments here yet.'}

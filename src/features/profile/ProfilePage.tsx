@@ -19,7 +19,7 @@ import { toast } from '../../components/ui/Toast'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
 import type { Moment, Profile, Space } from '../../data/types'
 import { act, actConfirmed } from '../../lib/act'
-import { expand, formatInterests, interestName, rootOf, rootsOf, sharedInterests } from '../../lib/interests'
+import { formatInterests, sharedInterests } from '../../lib/interests'
 import { connectVerdict } from '../../lib/rules'
 import { friendIds, getProfile, groupsFor, linkedWith, momentsBy, pairSpace, relationship, savedMoments, taggedMoments } from '../../lib/selectors'
 import { getMode, useDb, useMe } from '../../lib/store'
@@ -113,20 +113,10 @@ function EditProfileSheet({ open, onClose, profile }: { open: boolean; onClose: 
   )
 }
 
-/** Interests grouped under their top-level interest, most specific shown. */
 function InterestSummary({ ids }: { ids: readonly string[] }) {
-  const all = [...expand(ids)]
   return (
-    <div className="space-y-3">
-      {rootsOf(all).map((root) => {
-        const under = all.filter((id) => id !== root && rootOf(id) === root)
-        return (
-          <div key={root} className="rounded-card border border-line bg-surface p-3">
-            <p className="font-display text-lg">{interestName(root)}</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">{under.length > 0 ? under.map((id) => <InterestTag key={id} id={id} />) : <InterestTag id={root} />}</div>
-          </div>
-        )
-      })}
+    <div className="flex flex-wrap gap-2">
+      {ids.map((id) => <InterestTag key={id} id={id} />)}
     </div>
   )
 }
@@ -322,7 +312,7 @@ export default function ProfilePage() {
             {tab === 'interests' &&
               (own ? (
                 <div className="max-w-2xl">
-                  <p className="mb-3 text-ink-muted">Pick what you are into, then get specific. The more specific, the better the constellation can place people and moments near you.</p>
+                  <p className="mb-3 text-ink-muted">Choose the interests you want on your profile.</p>
                   <InterestPicker value={profile.interestIds} onChange={(interestIds) => act({ type: 'updateProfile', userId: me.id, patch: { interestIds } })} />
                 </div>
               ) : connected ? (

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useInterestRing } from './useInterestRing'
 import { buttonClass } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
-import { allRoots, childrenOf, interestPath, getInterest, matchesAll, searchInterests, type Interest, INTEREST_NAME_MAX } from '../../lib/interests'
+import { allInterests, getInterest, matchesAll, searchInterests, type Interest, INTEREST_NAME_MAX } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { overlapCount } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
@@ -26,7 +26,6 @@ export function InterestBrowser() {
   const query = params.get('q') ?? ''
   const count = (id: string) => overlapCount(db, me.id, [id])
   const results = query.trim() ? searchInterests(query, 40) : null
-  const roots = allRoots()
   const close = (interest?: Interest, ownMoment?: string) => {
     if (!interest && location.state?.openedInterestBrowser) {
       navigate(-1)
@@ -58,21 +57,19 @@ export function InterestBrowser() {
     }, { replace: true, state: location.state })
   }
 
-  const row = (interest: Interest, label: string, indent = false) => {
+  const row = (interest: Interest) => {
     const style = styleFor(interest.id)
     const Icon = style.icon
     const moments = count(interest.id)
     const own = moments === 0 ? db.moments.find((item) => item.ownerId === me.id && matchesAll(item.interestIds, [interest.id])) : undefined
-    const className = `flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-canvas ${indent ? 'pl-10' : ''}`
+    const className = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left hover:bg-canvas'
     const content = (
       <>
-        {!indent && (
-          <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${style.soft} ${style.text}`}>
-            <Icon size={16} aria-hidden />
-          </span>
-        )}
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${style.soft} ${style.text}`}>
+          <Icon size={16} aria-hidden />
+        </span>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate ${indent ? '' : 'font-semibold'}`}>{label}</span>
+          <span className="block truncate font-semibold">{interest.name}</span>
           {moments === 0 && <span className="block text-sm text-ink-muted">{own ? 'Only yours so far' : 'No moments yet'}</span>}
         </span>
         <span className="shrink-0 text-sm text-ink-muted tabular-nums">
@@ -85,7 +82,7 @@ export function InterestBrowser() {
         {moments > 0 || own ? (
           <button type="button" className={className} onClick={() => close(interest, own?.id)}>{content}</button>
         ) : (
-          <Link className={className} to={postInterestHref([interest.id])} aria-label={`Post a moment about ${label}`}>{content}</Link>
+          <Link className={className} to={postInterestHref([interest.id])} aria-label={`Post a moment about ${interest.name}`}>{content}</Link>
         )}
       </li>
     )
@@ -96,7 +93,7 @@ export function InterestBrowser() {
       {open && (scope === 'more' ? (
         hidden.length === 0 ? <p>All active interests fit on the map.</p> : <ul>{hidden.map((id) => {
           const interest = getInterest(id)
-          return interest && row(interest, interest.name)
+          return interest && row(interest)
         })}</ul>
       ) : <>
         <label className="relative block">
@@ -110,33 +107,20 @@ export function InterestBrowser() {
           />
         </label>
 
-        {results ? (
-          results.length > 0 ? (
-            <ul className="mt-3 space-y-1">{results.map((interest) => row(interest, interestPath(interest.id)))}</ul>
-          ) : (
-            <div className="mt-4 rounded-card border-2 border-dashed border-line p-5 text-center">
-              <p className="font-semibold">Nobody has started “{query.trim()}” yet</p>
-              <p className="mt-1 text-sm text-ink-muted">Post a moment about it and it becomes a space everyone can find.</p>
-              {query.trim().length > INTEREST_NAME_MAX ? (
-                <p className="mt-2 text-sm">Use up to {INTEREST_NAME_MAX} characters to start an interest.</p>
-              ) : (
-                <Link to={`/post?${new URLSearchParams({ topic: query.trim() })}`} className={`${buttonClass({ size: 'sm' })} mt-3`}>
-                  <Plus size={16} aria-hidden /> Post a moment
-                </Link>
-              )}
-            </div>
-          )
+        {results?.length === 0 ? (
+          <div className="mt-4 rounded-card border-2 border-dashed border-line p-5 text-center">
+            <p className="font-semibold">Nobody has started “{query.trim()}” yet</p>
+            <p className="mt-1 text-sm text-ink-muted">Post a moment about it and it becomes a space everyone can find.</p>
+            {query.trim().length > INTEREST_NAME_MAX ? (
+              <p className="mt-2 text-sm">Use up to {INTEREST_NAME_MAX} characters to start an interest.</p>
+            ) : (
+              <Link to={`/post?${new URLSearchParams({ topic: query.trim() })}`} className={`${buttonClass({ size: 'sm' })} mt-3`}>
+                <Plus size={16} aria-hidden /> Post a moment
+              </Link>
+            )}
+          </div>
         ) : (
-          <ul className="mt-3 space-y-1">
-            {roots.map((root) => (
-              <li key={root.id}>
-                <ul>
-                  {row(root, root.name)}
-                  {childrenOf(root.id).map((child) => row(child, child.name, true))}
-                </ul>
-              </li>
-            ))}
-          </ul>
+          <ul className="mt-3 space-y-1">{(results ?? allInterests()).map(row)}</ul>
         )}
       </>)}
     </Sheet>

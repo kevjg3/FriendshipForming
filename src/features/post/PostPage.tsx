@@ -2,7 +2,7 @@ import { Camera, ImageUp, LoaderCircle, MapPin, Send } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
-import { InterestPicker, mostSpecific } from '../../components/InterestPicker'
+import { InterestPicker } from '../../components/InterestPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
@@ -14,7 +14,7 @@ import { NEIGHBORHOODS } from '../../data/taxonomy'
 import type { Moment } from '../../data/types'
 import { actConfirmed } from '../../lib/act'
 import { useSessionDraft } from '../../lib/drafts'
-import { ancestorsOf, getInterest, INTEREST_NAME_MAX } from '../../lib/interests'
+import { getInterest, INTEREST_NAME_MAX } from '../../lib/interests'
 import { MOMENT_EDGE, photoUrl } from '../../lib/photo'
 import { friendIds, getMoment, getProfile, isBlocked, rankedRoots } from '../../lib/selectors'
 import { getMode, newId, useDb, useMe } from '../../lib/store'
@@ -102,7 +102,7 @@ export default function PostPage() {
   const [draft, setDraft, clearDraft] = useSessionDraft(`moment.post-draft.${me.id}.${draftContext}`, draftSchema, {
     taggedFriendIds: [], photo: '', caption: '', activity: sharedStop?.title ?? '', place: sharedStop?.place ?? '',
     neighborhood: me.neighborhood, date: sharedStop && pastPlan && pastPlan.date < today ? pastPlan.date : today,
-    interests: recipient ? target!.interestIds : [...new Set((pastSpace?.interestIds ?? sourceIds).flatMap(ancestorsOf))],
+    interests: recipient ? target!.interestIds : (pastSpace?.interestIds ?? sourceIds),
   })
   const { photo, caption, place, neighborhood, date, interests } = draft
   const setPhoto = (photo: string) => setDraft((current) => ({ ...current, photo }))
@@ -139,12 +139,10 @@ export default function PostPage() {
   const friends = db.profiles.filter(person => connected.has(person.id) && !isBlocked(db, me.id, person.id))
   const tagged = friends.filter(person => draft.taggedFriendIds.includes(person.id))
 
-  const tags = mostSpecific(interests)
-
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (publishing || preparing) return
-    const parsed = buildSchema(today, placeLimit).safeParse({ photo, caption, place, neighborhood, date, interests: tags })
+    const parsed = buildSchema(today, placeLimit).safeParse({ photo, caption, place, neighborhood, date, interests })
     if (!parsed.success) {
       const next: Partial<Record<Field, string>> = {}
       for (const issue of parsed.error.issues) {
@@ -350,7 +348,7 @@ export default function PostPage() {
                 <p className={caption.trim() ? '' : 'text-ink-muted'}>{caption.trim() || 'Your caption'}</p>
                 {tagged.length > 0 && <p className="text-sm">With {tagged.map(person => person.name).join(', ')}</p>}
                 <div className="flex flex-wrap gap-1.5">
-                  {tags.map((id) => (
+                  {interests.map((id) => (
                     <InterestTag key={id} id={id} />
                   ))}
                 </div>

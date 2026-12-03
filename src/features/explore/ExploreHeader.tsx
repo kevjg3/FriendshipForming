@@ -5,7 +5,7 @@ import { Logo } from '../../app/Logo'
 import { Avatar } from '../../components/ui/Avatar'
 import { InterestChip } from '../../components/ui/Chip'
 import { Segmented } from '../../components/ui/Segmented'
-import { formatInterests, rootOf } from '../../lib/interests'
+import { formatInterests } from '../../lib/interests'
 import { rankedRoots } from '../../lib/selectors'
 import { getMode, useDb, useMe } from '../../lib/store'
 import { useExplore, type ExploreMode } from './useExplore'
@@ -40,9 +40,8 @@ export function ExploreHeader() {
   const me = useMe()
   const explore = useExplore()
   const db = useDb()
-  const selectedRoots = new Set(explore.interests.map(rootOf))
   // Interests in use here, yours first; anything selected stays visible even if it is not in the top few.
-  const chipIds = [...new Set([...explore.interests.map(rootOf).filter((id): id is string => Boolean(id)), ...rankedRoots(db, me)])].slice(0, MAX_CHIPS)
+  const chipIds = [...new Set([...explore.interests, ...rankedRoots(db, me)])].slice(0, MAX_CHIPS)
   const forYou = explore.interests.length === 0
   const demo = getMode() === 'demo'
 
@@ -103,7 +102,7 @@ export function ExploreHeader() {
             <Heart size={15} aria-hidden /> For you
           </button>
           {chipIds.map((id) => (
-            <InterestChip key={id} id={id} selected={selectedRoots.has(id)} onToggle={explore.toggleInterest} />
+            <InterestChip key={id} id={id} selected={explore.interests.includes(id)} onToggle={explore.toggleInterest} />
           ))}
           {explore.interests.length === 2 && (
             <button

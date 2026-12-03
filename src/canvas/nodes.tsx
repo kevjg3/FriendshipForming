@@ -45,10 +45,6 @@ interface MergedData extends NodeState {
   b: string
   count: number
 }
-interface TopicData extends NodeState {
-  interestId: string
-  count: number
-}
 export interface MomentData extends NodeState {
   match?: boolean
   photo: string
@@ -165,7 +161,6 @@ function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
         <span className="map-text whitespace-nowrap text-ink-muted" style={fit('10px', '15cqw')}>{countLabel}</span>
       </button>
       {Boolean(data.matchCount) && !data.active && <MatchBadge count={data.matchCount} />}
-      {/* Hidden on the open interest: its topic pills ring the top of the circle, and its sheet names it. */}
       {data.mine && !data.active && (
         <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-canvas px-1.5 text-sm leading-tight font-medium text-ink-muted" aria-hidden>
           Yours
@@ -201,25 +196,6 @@ function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
         </span>
       </button>
       <span className="map-steady pointer-events-none absolute top-full left-1/2 mt-2 w-max origin-top -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
-      <Anchors />
-    </div>
-  )
-}
-
-/** Subtopic or preference under an interest. */
-function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
-  const style = styleFor(data.interestId)
-  return (
-    <div className={`${stateClass(data)} rounded-full`}>
-      <button
-        type="button"
-        onClick={useActivate(id)}
-        aria-pressed={Boolean(data.active)}
-        className={`map-steady flex min-h-9 cursor-[inherit] items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap shadow-soft outline-offset-4 ${style.border} ${style.text} ${data.active ? style.soft : 'bg-surface'}`}
-      >
-        {interestName(data.interestId)}
-        <span className="rounded-full bg-canvas px-1.5 text-sm text-ink tabular-nums">{data.count}</span>
-      </button>
       <Anchors />
     </div>
   )
@@ -350,7 +326,6 @@ function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
 export const NODE_TYPES = {
   interest: InterestNode,
   merged: MergedNode,
-  topic: TopicNode,
   moment: MomentNode,
   person: PersonNode,
   group: GroupNode,
