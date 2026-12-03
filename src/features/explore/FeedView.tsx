@@ -3,7 +3,7 @@ import { NoMomentsState } from '../../components/NoMomentsState'
 import { MomentCard } from '../../components/MomentCard'
 import { matchesAll, rootsOf } from '../../lib/interests'
 import { filterSummary, likedList } from '../../lib/momentCopy'
-import { discoverMoments, momentsBy } from '../../lib/selectors'
+import { feedMoments, momentsBy } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { useExplore } from './useExplore'
 
@@ -14,7 +14,7 @@ export function FeedView() {
   const db = useDb()
   const me = useMe()
   const explore = useExplore()
-  const moments = discoverMoments(db, me, explore.interests)
+  const moments = feedMoments(db, me, explore.interests)
   // The feed is ranked by your interests; saying so answers "did the interests I picked do anything?"
   const liked = likedList(rootsOf(me.interestIds))
   const forYou = moments.length > 0 && explore.interests.length === 0

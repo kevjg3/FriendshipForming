@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildSeed } from '../../data/seed'
 import { PLAN_TEMPLATES } from '../../data/templates'
-import { dbSchema } from '../../data/types'
+import { dbSchema, type Moment } from '../../data/types'
 import { getInterest } from '../interests'
 import { connectVerdict } from '../rules'
-import { discoverMoments, friendIds, getProfile, groupInvites, inboxCount, incomingRequests, overlapCount, pairSpace, planFor, planIsSet, relationship, spaceTitle, stopsFor } from '../selectors'
-import { rankMoments } from '../score'
+import { discoverMoments, feedMoments, friendIds, getProfile, groupInvites, inboxCount, incomingRequests, overlapCount, pairSpace, planFor, planIsSet, relationship, spaceTitle, stopsFor } from '../selectors'
+import { overlapScore, rankMoments } from '../score'
 
 const NOW = new Date(2026, 10, 18, 12).getTime()
 const db = buildSeed(NOW)
@@ -67,6 +67,24 @@ describe('discovery', () => {
     expect(both.length).toBe(overlapCount(db, 'maya', ['books', 'coffee']))
     expect(both.length).toBeGreaterThanOrEqual(5)
     expect(overlapCount(db, 'maya', ['food', 'art'])).toBe(0)
+  })
+
+  it('shows new people who share an interest first, then people you are in touch with, then the rest', () => {
+    const group = (moment: Moment) =>
+      overlapScore(maya.interestIds, moment.interestIds) === 0 ? 2 : relationship(db, 'maya', moment.ownerId).kind === 'none' ? 0 : 1
+    const feed = feedMoments(db, maya, [])
+    const groups = feed.map(group)
+    expect(new Set(groups)).toEqual(new Set([0, 1, 2]))
+    expect(groups).toEqual([...groups].sort((a, b) => a - b))
+    // Within each group, the most relevant still come first.
+    for (const g of [0, 1, 2]) {
+      const inGroup = feed.filter((moment) => group(moment) === g)
+      expect(inGroup).toEqual(rankMoments(maya, inGroup))
+    }
+  })
+
+  it('keeps plain relevance order for the map, so posts linked with friends stay on it', () => {
+    expect(discoverMoments(db, maya, [])).toEqual(rankMoments(maya, db.moments.filter((moment) => moment.ownerId !== 'maya')))
   })
 
   it('ranks the most relevant moments first', () => {
