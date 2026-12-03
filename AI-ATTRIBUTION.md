@@ -98,7 +98,7 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **32. A comment button that does not look like a reaction (12/2).** I noticed that the comment button on feed cards looked like a 4th reaction, users needed a way to tell them apart. I suggested the button says "Comment" or "3 comments", no outline, and sit at the end of the row. AI made the change, updated the tests, and fixed the spacing so it fits beside the reactions on a phone.
 
-**33. New people first in the feed (12/3).** I asked how the feed is ordered and whether posts from people I have not connected with should come first. AI explained that it was ordered only by shared interests. I agreed to its suggestion: new people who share an interest first, then people I am already in touch with, then posts that share nothing with me. AI made the change for Feed and Stream and added tests. The tests showed that the same order on the map pushed posts linked with friends off it, so AI kept the map's order as it was.
+**33. New people first in the feed (12/3).** I was checking how the feed is ordered and whether posts from people I haven't connected with should come first. It was previously ordered only by shared interests. I decided that new people who share an interest should go first, then people I am already in touch with, then posts that share nothing with me. AI made the change for Feed and Stream and added tests. The tests showed that the same order on the map pushed posts linked with friends off it, so AI kept the map's order as it was.
 
 ## Code and assets from other sources
 
