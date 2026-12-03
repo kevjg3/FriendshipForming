@@ -69,15 +69,18 @@ describe('discovery', () => {
     expect(overlapCount(db, 'maya', ['food', 'art'])).toBe(0)
   })
 
-  it('shows new people who share an interest first, then people you are in touch with, then the rest', () => {
+  it('shows new people first, among posts that share an interest and among posts that share nothing', () => {
     const group = (moment: Moment) =>
-      overlapScore(maya.interestIds, moment.interestIds) === 0 ? 2 : relationship(db, 'maya', moment.ownerId).kind === 'none' ? 0 : 1
-    const feed = feedMoments(db, maya, [])
+      (overlapScore(maya.interestIds, moment.interestIds) === 0 ? 2 : 0) + (relationship(db, 'maya', moment.ownerId).kind === 'none' ? 0 : 1)
+    // The seed has no friend's post that shares nothing with Maya: add one, newer than everything.
+    const unshared = db.moments.find((moment) => moment.ownerId !== 'maya' && group(moment) === 2)!
+    const withFriendPost = { ...db, moments: [...db.moments, { ...unshared, id: 'nia-unshared', ownerId: 'nia', createdAt: NOW + 1 }] }
+    const feed = feedMoments(withFriendPost, maya, [])
     const groups = feed.map(group)
-    expect(new Set(groups)).toEqual(new Set([0, 1, 2]))
+    expect(new Set(groups)).toEqual(new Set([0, 1, 2, 3]))
     expect(groups).toEqual([...groups].sort((a, b) => a - b))
     // Within each group, the most relevant still come first.
-    for (const g of [0, 1, 2]) {
+    for (const g of [0, 1, 2, 3]) {
       const inGroup = feed.filter((moment) => group(moment) === g)
       expect(inGroup).toEqual(rankMoments(maya, inGroup))
     }
