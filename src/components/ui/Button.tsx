@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ButtonHTMLAttributes } from 'react'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'star' | 'danger' | 'destructive'
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'star' | 'go' | 'danger' | 'destructive'
 type ButtonSize = 'md' | 'sm'
 
 const VARIANT: Record<ButtonVariant, string> = {
@@ -9,8 +9,9 @@ const VARIANT: Record<ButtonVariant, string> = {
   secondary: 'border border-ink/20 bg-surface text-ink hover:bg-canvas active:bg-line',
   ghost: 'text-lavender-ink hover:bg-lavender-soft active:bg-lavender/40',
   star: 'bg-star text-sky hover:brightness-95 active:brightness-90',
+  go: 'bg-go text-sky hover:brightness-95 active:brightness-90',
   danger: 'border border-danger/30 bg-surface text-danger hover:bg-danger-soft',
-  /** Solid red: only for the final, confirming step of something that cannot be undone in one tap. */
+  /** Solid red: for the final, confirming step of something that cannot be undone in one tap, and a chosen "Can't make it". */
   destructive: 'bg-danger text-surface hover:brightness-110 active:brightness-95',
 }
 

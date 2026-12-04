@@ -100,6 +100,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **33. New people first in the feed (12/3).** I was checking how the feed is ordered and whether posts from people I haven't connected with should come first. It was previously ordered only by shared interests. I decided that new people who share an interest should go first, then people I am already in touch with, then posts that share nothing with me. AI made the change for Feed and Stream and added tests. The tests showed that the same order on the map pushed posts linked with friends off it, so AI kept the map's order as it was.
 
+**34. Colors for plan answers (12/3).** I wanted the answer buttons on a plan to show what someone picked at a glance, so I decided a chosen "I'm in" should be green, "Maybe" yellow, and "Can't make it" red. AI made the change, added a green color for light and dark mode, and added a test that checks each color. It also colored the answers shown next to each person's name to match.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

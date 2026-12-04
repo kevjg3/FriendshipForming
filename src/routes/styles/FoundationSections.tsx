@@ -42,7 +42,9 @@ const CORE_SWATCHES: Swatch[] = [
   { name: 'Periwinkle', hex: '#6E79E0', dark: '#AEB8FF', className: 'bg-lavender', use: 'Waiting, selection' },
   { name: 'Periwinkle ink', hex: '#3B45A8', dark: '#C3CAFF', className: 'bg-lavender-ink', use: 'Periwinkle as text' },
   { name: 'Scrim', hex: '#1B1E33 at 40%', dark: '#06081C at 65%', className: 'bg-scrim', use: 'Behind an open sheet' },
-  { name: 'Danger', hex: '#B42318', dark: '#FF8A80', className: 'bg-danger', use: 'Errors' },
+  { name: 'Go', hex: '#3FBF6F', dark: '#7FDC9B', className: 'bg-go', use: "Plan answer: I'm in" },
+  { name: 'Go ink', hex: '#1F7A44', dark: '#B5ECC4', className: 'bg-go-ink', use: 'Go as text' },
+  { name: 'Danger', hex: '#B42318', dark: '#FF8A80', className: 'bg-danger', use: "Errors, plan answer: can't" },
 ]
 
 const INTEREST_SWATCHES: Swatch[] = [
