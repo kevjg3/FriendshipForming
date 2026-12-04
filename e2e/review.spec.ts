@@ -212,10 +212,12 @@ test('a proposed plan stays as proposed until someone chooses to change it', asy
   const proposal = page.getByRole('region', { name: 'First Friday loop' })
   await expect(proposal.getByRole('list', { name: 'Stops, in order' })).toBeVisible()
   await expect(proposal.getByText('Plan proposed', { exact: true })).toBeVisible()
-  for (const name of ["I'm in", 'Maybe', "Can't make it"]) {
+  // A chosen answer is green, yellow or red (the light-mode --color-go, --color-star, --color-danger).
+  for (const [name, color] of [["I'm in", 'rgb(63, 191, 111)'], ['Maybe', 'rgb(255, 201, 60)'], ["Can't make it", 'rgb(180, 35, 24)']]) {
     const answer = proposal.getByRole('button', { name, exact: true })
     await answer.click()
     await expect(answer).toHaveAttribute('aria-pressed', 'true')
+    await expect(answer).toHaveCSS('background-color', color)
     await answer.click()
     await expect(answer).toHaveAttribute('aria-pressed', 'false')
     await expect(proposal.getByText('Waiting', { exact: true })).toBeVisible()

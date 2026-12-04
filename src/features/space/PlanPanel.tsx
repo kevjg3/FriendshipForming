@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Clock, TriangleAlert, CalendarCheck, CalendarPlus, 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button, buttonClass, IconButton } from '../../components/ui/Button'
+import { Button, buttonClass, IconButton, type ButtonVariant } from '../../components/ui/Button'
 import { PillSelect } from '../../components/ui/PillSelect'
 import { toast } from '../../components/ui/Toast'
 import { PLAN_TEMPLATES } from '../../data/templates'
@@ -152,12 +152,14 @@ function StopRow({ space, stop, index, count, locked, onMove }: StopRowProps) {
   )
 }
 
-const RSVP_CHOICES: Array<{ value: Rsvp; label: string }> = [
-  { value: 'going', label: "I'm in" },
-  { value: 'maybe', label: 'Maybe' },
-  { value: 'no', label: "Can't make it" },
+// A chosen answer reads at a glance: green for in, yellow for maybe, red for can't.
+const RSVP_CHOICES: Array<{ value: Rsvp; label: string; variant: ButtonVariant }> = [
+  { value: 'going', label: "I'm in", variant: 'go' },
+  { value: 'maybe', label: 'Maybe', variant: 'star' },
+  { value: 'no', label: "Can't make it", variant: 'destructive' },
 ]
 const RSVP_LABEL: Record<Rsvp, string> = { going: 'In', maybe: 'Maybe', no: "Can't" }
+const RSVP_TEXT: Record<Rsvp, string> = { going: 'font-semibold text-go-ink', maybe: 'font-semibold text-star-ink', no: 'font-semibold text-danger' }
 
 
 /** Each stop opens in Google Calendar in a new tab, filled in; one .ics file has them all, for Apple Calendar and Outlook. */
@@ -211,7 +213,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
             <li key={member.id} className="flex items-center gap-1.5 rounded-full bg-surface py-0.5 pr-2.5 pl-0.5 text-sm">
               <Avatar profile={member} size={24} />
               <span className="font-medium">{member.id === me.id ? 'You' : member.name}</span>
-              <span className={answer === 'going' ? 'font-semibold text-star-ink' : 'text-ink-muted'}>{answer ? RSVP_LABEL[answer] : 'Waiting'}</span>
+              <span className={answer ? RSVP_TEXT[answer] : 'text-ink-muted'}>{answer ? RSVP_LABEL[answer] : 'Waiting'}</span>
             </li>
           )
         })}
@@ -224,7 +226,7 @@ function Status({ plan, space, members, firstTime }: { plan: Plan; space: Space;
               <Button
                 key={choice.value}
                 size="sm"
-                variant={chosen ? 'star' : 'secondary'}
+                variant={chosen ? choice.variant : 'secondary'}
                 icon={chosen ? Check : undefined}
                 aria-pressed={chosen}
                 onClick={() => {
