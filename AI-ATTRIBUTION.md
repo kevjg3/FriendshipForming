@@ -8,10 +8,6 @@ AI tools generated much of the application code, database setup, tests, and proj
 
 AI tools wrote or substantially assisted with code in `src/`, the database schema and access rules in `supabase/`, unit and end-to-end tests (`src/**/__tests__`, `supabase/tests`, `e2e/`), and project files such as `vite.config.ts`, `playwright.config.ts`, `vercel.json`, `index.html`, and `public/`. This includes the Hello World and Hello Styles pages, the app screens, the live-sync layer, and later visual refinements.
 
-Codex also implemented the interest map, directory and posting-flow revisions, request links, and related regression tests on the interest discovery branch, following the direction I selected.
-
-Codex implemented custom-interest plan ideas, including editable starters, suggestions from tagged moments and space history, and sharing a past stop as a moment.
-
 ## Requests and decisions
 
 The notes below describe the direction I chose and the implementation work I used AI tools to help build.
