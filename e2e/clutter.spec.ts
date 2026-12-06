@@ -75,9 +75,9 @@ for (const [name, path] of MAPS) {
 test('choosing a tray moment keeps other photos and captions clear', async ({ page }) => {
   await page.goto('/?view=moments&i=books')
   await settle(page)
-  const tray = page.getByRole('region', { name: 'Your moments tray' })
+  const tray = page.getByRole('region', { name: 'Your moments' })
   const toggle = tray.getByRole('button', { name: /^Your moments/ })
-  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
   const moment = tray.getByRole('button', { name: /^Your moment at/ }).first()
   await moment.click()
   await expect(moment).toHaveAttribute('aria-pressed', 'true')

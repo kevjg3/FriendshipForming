@@ -24,7 +24,7 @@ const MAX_OVERLAP_WIDTH = 7
 
 /** `steady` lines keep their thickness on screen as the map zooms out, like its text does. */
 export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean; steady?: boolean }> = {
-  tree: { stroke: 'var(--color-line)', width: 1.5 },
+  tree: { stroke: 'color-mix(in srgb, var(--color-line) 82%, var(--color-lavender))', width: 1.25, steady: true },
   overlap: { stroke: 'color-mix(in srgb, var(--color-line) 48%, var(--color-ink-muted))', width: 2, steady: true },
   member: { stroke: 'var(--color-line)', width: 1.5, dash: '2 6' },
   suggested: { stroke: 'var(--color-ink)', width: 3, dash: '0.1 8', steady: true },
@@ -35,7 +35,7 @@ export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?
 
 /** What each kind of line means, for the map key. */
 export const LINK_MEANING: Record<LinkKind, string> = {
-  tree: 'An interest and its topics',
+  tree: 'Thin branches connect an interest to its subtopics.',
   overlap: 'Thicker lines mean more shared moments. Select a line or its count to combine.',
   member: 'Belongs to this group',
   suggested: 'Possible connection (something in common)',

@@ -442,7 +442,7 @@ export function PeopleCanvas() {
           )}
         </div>
         {(cardKey || alone) && (
-          <section tabIndex={-1} aria-label={cardKey ? 'People map details' : 'People results'} className="paper relative z-10 max-h-[49%] shrink-0 overflow-y-auto border-t border-line bg-surface px-4 py-3 text-ink focus-visible:outline focus-visible:outline-lavender md:max-h-none md:w-80 md:border-t-0 md:border-l md:px-5 md:py-5 xl:w-96">
+          <section tabIndex={-1} aria-label={cardKey ? 'People map details' : 'People results'} className="relative z-10 max-h-[49%] shrink-0 overflow-y-auto border-t border-line/70 bg-surface px-4 py-3 text-ink focus-visible:outline focus-visible:outline-lavender md:max-h-none md:w-80 md:border-t-0 md:border-l md:px-5 md:py-5 xl:w-96">
             {cardKey && <button type="button" onClick={closeCard} aria-label="Close" className="absolute top-2 right-2 grid size-9 place-items-center rounded-full hover:bg-canvas"><X size={19} aria-hidden /></button>}
             {selectedId === ME ? (
               <>
@@ -461,7 +461,7 @@ export function PeopleCanvas() {
         )}
       </div>
       {picking && (
-        <div className="paper z-10 flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-4 py-3 text-ink" role="region" aria-label="Start a group">
+        <div className="z-10 flex shrink-0 flex-wrap items-center gap-3 border-t border-line/70 bg-surface px-4 py-3 text-ink" role="region" aria-label="Start a group">
           <AvatarStack profiles={invitees} size={32} max={5} />
           <p className="min-w-40 flex-1 font-medium" aria-live="polite">
             {picked.length === 0 ? 'Tap the people you want in the group' : picked.length < MIN_GROUP_PICKS ? 'Pick at least one more person' : `${picked.length} people selected`}

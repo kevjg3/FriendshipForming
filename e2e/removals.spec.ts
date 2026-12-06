@@ -51,7 +51,7 @@ test('two linked posts can be unlinked from the map card, keeping the keyboard t
   expect(await storedCount(page, 'spaces')).toBe(spaces)
   await expect(linked).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Connect moments' })).toBeVisible()
-  const card = page.locator('section.paper').filter({ hasText: 'Nia\'s moment' })
+  const card = page.getByRole('region', { name: 'Moment details' })
   expect(await card.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   await page.getByRole('button', { name: 'Undo' }).click()
   expect(await storedCount(page, 'spaceLinks')).toBe(before)

@@ -12,7 +12,7 @@ import { NoMomentsState } from '../../components/NoMomentsState'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { InterestTag } from '../../components/ui/Chip'
 import { useIsDesktop } from '../../lib/hooks'
-import { ancestorsOf, childrenOf, formatInterests, getInterest, interestName, matchesAll, rootOf, rootsOf } from '../../lib/interests'
+import { ancestorsOf, childrenOf, expand, formatInterests, getInterest, interestName, interestPath, matchesAll, rootOf, rootsOf } from '../../lib/interests'
 import { mergeVerdict } from '../../lib/rules'
 import { momentsBy } from '../../lib/selectors'
 import { useSeen } from '../../lib/seen'
@@ -28,7 +28,7 @@ const ORIGIN = { x: 0, y: 0 }
 const COMBINATION = 'pair'
 const LEGEND = ['overlap', 'tree'] as const
 // Topic pills retain their text size as the canvas zooms out, so reserve space for the widest case.
-const topicHalfWidth = (id: string) => interestName(id).length * 7.5 + 48
+const topicHalfWidth = (id: string) => interestName(id).length * 7.5 + 39
 
 function combinationPosition(points: Point[], others: { position: Point; size: number }[], width: number, height: number) {
   const center = {
@@ -101,7 +101,7 @@ export function InterestsCanvas() {
       matchCount: [...matches.values()].filter(({ target }) => matchesAll(target.interestIds, [id])).length,
       note: total === 0 && own.some((moment) => matchesAll(moment.interestIds, [id])) ? 'Just you' : undefined,
       mine: myRoots.has(id), active: focusRoot === id,
-      dim: combined || Boolean(focusRoot && !drag && focusRoot !== id),
+      subdued: drag?.id !== id && (combined || Boolean(focusRoot && !drag && focusRoot !== id)),
       drop: drag && !combined && drag.id !== id ? drag.target === id ? 'valid' : 'candidate' : undefined,
     },
   }))
@@ -109,7 +109,7 @@ export function InterestsCanvas() {
     nodesToShow.push({
       id: COMBINATION, type: selected.length === 2 ? 'merged' : 'cluster', position: center, ...cluster, draggable: false, zIndex: 6,
       data: {
-        a: selected[0], b: selected[1], interests: selected, count,
+        a: selected[0], b: selected[1], interests: selected, count, active: true,
         drop: drag ? drag.target === COMBINATION ? 'valid' : 'candidate' : undefined,
       },
     })
@@ -126,8 +126,8 @@ export function InterestsCanvas() {
       const side = root.position.x < 0 && isDesktop ? -1 : 1
       topics.forEach((topic, index) => {
         const position = {
-          x: root.position.x + side * (root.size / 2 + 18 + topicHalfWidth(topic.id)),
-          y: root.position.y + (index - (topics.length - 1) / 2) * 88,
+          x: root.position.x + side * (root.size / 2 + 12 + topicHalfWidth(topic.id)),
+          y: root.position.y + (index - (topics.length - 1) / 2) * 80,
         }
         nodesToShow.push({
           id: topic.id, type: 'topic', position, draggable: false, zIndex: 5,
@@ -193,9 +193,14 @@ export function InterestsCanvas() {
   }
   const add = (id: string) => {
     const verdict = mergeVerdict(selected, id)
-    if (verdict.ok && !selectedRoots.has(id)) select(verdict.interests)
+    const root = rootOf(id)
+    if (verdict.ok && root && !selectedRoots.has(root)) select(verdict.interests)
   }
-  const alternatives = [...ids, ...hidden].filter((id) => !selectedRoots.has(id))
+  const alternatives = [...new Set([...ids, ...hidden, ...expand(moments.flatMap((moment) => moment.interestIds))])]
+    .filter((id) => {
+      const root = rootOf(id)
+      return root && !selectedRoots.has(root)
+    })
   const fitIds = isDesktop ? undefined
     : combined ? [COMBINATION]
       : focusRoot ? nodesToShow.filter((node) => rootOf(node.id) === focusRoot).map(({ id }) => id) : undefined
@@ -235,7 +240,7 @@ export function InterestsCanvas() {
                   combined ? 'Results match every selected interest' : 'Bigger circles have more moments'}
             </p>
             {selected.length === 0 && hidden.length > 0 && (
-              <button type="button" className="paper pointer-events-auto shrink-0 rounded-full border border-line bg-surface px-3 py-2 font-semibold text-ink" onClick={() => explore.openBrowser('more')}>
+              <button type="button" className="pointer-events-auto shrink-0 rounded-full border border-line bg-surface px-3 py-2 font-semibold text-ink" onClick={() => explore.openBrowser('more')}>
                 See {hidden.length} more {hidden.length === 1 ? 'interest' : 'interests'}
               </button>
             )}
@@ -243,7 +248,7 @@ export function InterestsCanvas() {
         </div>
 
         {selected.length > 0 && (
-          <section ref={preview} tabIndex={-1} aria-label="Interest preview" className="paper relative z-10 max-h-[48%] shrink-0 overflow-y-auto border-t border-line bg-surface px-4 py-3 text-ink shadow-lift focus-visible:outline-2 focus-visible:outline-lavender md:max-h-none md:w-80 md:border-t-0 md:border-l md:px-5 md:py-6 xl:w-96">
+          <section ref={preview} tabIndex={-1} aria-label="Interest preview" className="relative z-10 max-h-[48%] shrink-0 overflow-y-auto border-t border-line/70 bg-surface px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-lavender md:max-h-none md:w-80 md:border-t-0 md:border-l md:px-5 md:py-5 xl:w-96">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 {combined && <p className="text-sm font-semibold text-lavender-ink">Interest overlap</p>}
@@ -291,7 +296,7 @@ export function InterestsCanvas() {
                   <option value="" disabled>Choose an interest</option>
                   {alternatives.map((id) => {
                     const matches = matching.filter((moment) => matchesAll(moment.interestIds, [id])).length
-                    return <option key={id} value={id}>{interestName(id)} · {matches} {matches === 1 ? 'moment' : 'moments'}</option>
+                    return <option key={id} value={id}>{interestPath(id)} · {matches} {matches === 1 ? 'moment' : 'moments'}</option>
                   })}
                 </select>
               </label>

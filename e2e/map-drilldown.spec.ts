@@ -106,12 +106,12 @@ test('each eligible post counts once and sending a request removes its match', a
 
 const line = (page: Page, id: string) => page.getByTestId('rf__edge-' + id)
 const photo = (page: Page, id: string) => page.getByTestId('rf__node-' + id)
-const tray = (page: Page) => page.getByRole('region', { name: 'Your moments tray' })
+const tray = (page: Page) => page.getByRole('region', { name: 'Your moments' })
 const inspect = (page: Page, id: string) => photo(page, id).getByRole('button').click()
 
 async function openTray(page: Page) {
   const toggle = tray(page).getByRole('button', { name: /^Your moments/ })
-  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
 }
 
 const TWO_FITS = [
@@ -198,8 +198,8 @@ test('a numbered overlap builds an AND search that can be extended, drilled into
   await expect(photo(page, 'their-two')).toBeVisible()
   await expect(photo(page, 'only-pair')).toHaveCount(0)
   await openTray(page)
-  await expect(tray(page).getByRole('button', { name: /Books and sketches.*Full match/ })).toBeVisible()
-  await expect(tray(page).getByRole('button', { name: /Weekend reading.*Partial match/ })).toBeVisible()
+  await expect(tray(page).getByRole('button', { name: /Books and sketches.*Matches 2 moments/ })).toBeVisible()
+  await expect(tray(page).getByRole('button', { name: /Weekend reading.*Matches 2 moments/ })).toBeVisible()
   const where = page.getByRole('navigation', { name: 'Where you are on the map' })
   await where.getByRole('tab', { name: 'People' }).click()
   await expect(where).toContainText('Books + Coffee + Art')

@@ -11,6 +11,7 @@ export type DropState = 'candidate' | 'valid' | 'invalid'
 
 interface NodeState extends Record<string, unknown> {
   dim?: boolean
+  subdued?: boolean
   drop?: DropState
   active?: boolean
   halo?: boolean
@@ -121,7 +122,7 @@ function Anchors() {
   )
 }
 
-function stateClass(data: NodeState): string {
+function stateClass(data: NodeState, outline = true): string {
   const drop =
     data.drop === 'valid'
       ? 'drop-valid outline-[3px] outline-lavender outline-offset-4'
@@ -133,10 +134,11 @@ function stateClass(data: NodeState): string {
   return [
     'node-body relative',
     data.dim ? 'opacity-30' : '',
-    data.active ? 'is-active outline-[3px] outline-ink outline-offset-4' : '',
+    data.subdued ? 'opacity-65' : '',
+    data.active ? `is-active ${outline ? 'outline-[3px] outline-lavender outline-offset-4' : ''}` : '',
     data.halo ? 'halo' : '',
     data.fresh ? 'pop-in' : '',
-    drop,
+    outline ? drop : '',
   ].join(' ')
 }
 
@@ -199,20 +201,21 @@ function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
   const RightIcon = right.icon
   const label = `${interestName(data.a)} + ${interestName(data.b)}`
   return (
-    <div className={`${stateClass(data)} node-fit size-full rounded-[70px]`}>
-      <button type="button" className="merge-glow relative block size-full cursor-[inherit] rounded-[70px] outline-offset-4" onClick={useActivate(id)} aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching both ${label}`}>
+    <div className={`${stateClass(data, false)} node-fit size-full rounded-[70px]`}>
+      <button type="button" className="relative block size-full cursor-[inherit] rounded-[70px] focus-visible:outline-none focus-visible:[&_path.venn-outline]:opacity-100" onClick={useActivate(id)} aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching both ${label}`}>
         <svg viewBox="0 0 220 140" className="size-full overflow-visible" aria-hidden>
           <circle cx="80" cy="70" r="62" fill="var(--color-surface)" stroke={left.color} strokeWidth="4" />
           <circle cx="140" cy="70" r="62" fill="var(--color-surface)" stroke={right.color} strokeWidth="4" />
           <path d="M110 15.74A62 62 0 0 1 110 124.26A62 62 0 0 1 110 15.74Z" fill="var(--color-star)" />
           <circle cx="80" cy="70" r="62" fill="none" stroke={left.color} strokeWidth="4" />
           <circle cx="140" cy="70" r="62" fill="none" stroke={right.color} strokeWidth="4" />
+          <path d="M110 15.74 A62 62 0 1 0 110 124.26 A62 62 0 1 0 110 15.74Z" fill="none" stroke="var(--color-lavender)" strokeWidth={data.drop === 'valid' ? 7 : 4} strokeDasharray={data.drop === 'candidate' ? '7 5' : undefined} className={`venn-outline ${data.drop ? 'opacity-100' : 'opacity-0'}`} />
         </svg>
         <LeftIcon size={22} className={`absolute top-1/2 left-[16%] -translate-y-1/2 ${left.text}`} aria-hidden />
         <RightIcon size={22} className={`absolute top-1/2 right-[16%] -translate-y-1/2 ${right.text}`} aria-hidden />
         <span className="absolute inset-0 flex items-center justify-center font-display text-4xl leading-none text-sky tabular-nums">{data.count}</span>
       </button>
-      <span title={label} className="map-steady pointer-events-none absolute top-full left-1/2 mt-2 w-max max-w-48 origin-top -translate-x-1/2 truncate rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
+      <span title={label} className="map-steady pointer-events-none absolute top-full left-1/2 mt-1 w-max max-w-56 origin-top -translate-x-1/2 truncate rounded-full bg-canvas px-3 py-1 text-sm font-semibold text-ink">{label}</span>
       <Anchors />
     </div>
   )
@@ -226,7 +229,7 @@ function ClusterNode({ id, data }: NodeProps<Node<ClusterData>>) {
         type="button"
         onClick={useActivate(id)}
         aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching all of ${names.join(', ')}`}
-        className="flex size-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-lavender bg-surface px-3 text-ink shadow-lift"
+        className="flex size-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-lavender bg-surface px-3 text-ink"
       >
         <span className="flex max-w-full flex-wrap justify-center gap-1.5">
           {data.interests.map((interest) => {
@@ -245,12 +248,12 @@ function ClusterNode({ id, data }: NodeProps<Node<ClusterData>>) {
 function TopicNode({ id, data }: NodeProps<Node<TopicData>>) {
   const style = styleFor(data.interestId)
   return (
-    <div className={`${stateClass(data)} rounded-full`}>
+    <div className={`${stateClass(data, false)} rounded-full`}>
       <button
         type="button"
         onClick={useActivate(id)}
         aria-pressed={Boolean(data.active)}
-        className={`map-steady flex min-h-9 cursor-[inherit] items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap shadow-soft outline-offset-4 ${style.border} ${style.text} ${data.active ? style.soft : 'bg-surface'}`}
+        className={`map-steady flex min-h-9 cursor-[inherit] items-center gap-1.5 rounded-full border-2 bg-surface px-3 text-sm font-semibold whitespace-nowrap outline-offset-2 ${style.border} ${style.text} ${data.active ? 'outline-2 outline-lavender' : ''}`}
       >
         {interestName(data.interestId)}
         <span className="rounded-full bg-canvas px-1.5 text-sm text-ink tabular-nums">{data.count}</span>

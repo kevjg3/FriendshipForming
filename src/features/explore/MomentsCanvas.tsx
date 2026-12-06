@@ -176,12 +176,14 @@ export function MomentsCanvas() {
     if (selectedId === id) closeDetail()
     else setSelectedId(id)
   }
-  const ready = results.filter((moment) => matches.has(moment.id)).length
   const yours = own.filter((moment) => matchesAll(moment.interestIds, interests)).length
   const status = dropVerdict?.ok ? `Release to review · Shares ${formatInterests(dropVerdict.shared, 3)}`
     : dropVerdict ? dropVerdict.reason : drag ? 'Drop onto an outlined photo to review the pair'
       : contributing ? 'Select an outlined photo to review the pair' : null
   const showDetail = Boolean(detail || selectedId === ME)
+  const sidebarMoments = detail && !detailIsMine
+    ? [...contributions].sort((a, b) => Number(b.targets.includes(detail.id)) - Number(a.targets.includes(detail.id)))
+    : contributions
 
   return (
     <div className="absolute inset-x-0 top-[3.75rem] bottom-0 flex flex-col">
@@ -215,10 +217,11 @@ export function MomentsCanvas() {
             {armedId && !drag && <button type="button" className="pointer-events-auto grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface" aria-label="Cancel pairing" onClick={() => setArmedId(null)}><X size={16} aria-hidden /></button>}
           </div>
         </div>
-        <section
+        <aside className="relative z-10 flex max-h-[42%] min-h-0 shrink-0 flex-col border-t border-line/70 bg-surface text-ink md:max-h-none md:w-80 md:border-t-0 md:border-l xl:w-96">
+        {(showDetail || results.length === 0) && <section
           aria-label={showDetail ? 'Moment details' : 'Discovery results'}
           tabIndex={-1}
-          className={`paper relative z-10 max-h-[49%] shrink-0 overflow-y-auto border-t border-line bg-surface px-4 py-3 text-ink focus-visible:outline focus-visible:outline-lavender md:max-h-none md:w-80 md:border-t-0 md:border-l md:px-5 md:py-5 xl:w-96 ${!showDetail && results.length > 0 ? 'hidden md:block' : ''}`}
+          className={`relative overflow-y-auto px-4 py-3 focus-visible:outline focus-visible:outline-lavender md:px-5 md:py-4 ${results.length > 0 ? 'max-h-[42%] shrink-0 border-b border-line/70 md:max-h-[53%]' : ''}`}
         >
           {showDetail && (
             <button type="button" onClick={closeDetail} aria-label="Close" className="absolute top-2 right-2 grid size-9 place-items-center rounded-full hover:bg-canvas"><X size={19} aria-hidden /></button>
@@ -226,16 +229,19 @@ export function MomentsCanvas() {
           {detail ? (
             <>
               <div className="flex items-center gap-3 pr-7">
-                <div className="w-14 shrink-0"><Photo photo={detail.photo} alt="" width={56} ratio={1} className="rounded-xl" eager /></div>
+                <div className="w-16 shrink-0"><Photo photo={detail.photo} alt="" width={64} ratio={1} className="rounded-lg" eager /></div>
                 <div className="min-w-0">
                   <h2 className="font-display text-xl leading-tight">{detailIsMine ? 'Your moment' : `${owner?.name ?? 'Someone'}'s moment`}</h2>
                   <p className="truncate text-sm text-ink-muted">{detail.place} · {detail.neighborhood}</p>
+                  {!detailIsMine && <p className="mt-1 text-xs font-semibold text-lavender-ink">
+                    {detailRelation?.kind === 'friends' ? 'Connected' : detailRelation?.kind === 'pending-out' ? 'Request sent'
+                      : detailRelation?.kind === 'pending-in' ? 'Request waiting for you' : 'No connection yet'}
+                  </p>}
                 </div>
               </div>
               <p className="mt-2 text-sm">{detail.caption}</p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {interests.length > 0 && <span className="text-sm font-semibold text-ink-muted">Matches</span>}
-                {(interests.length ? interests : detail.interestIds.slice(0, 3)).map((id) => <InterestTag key={id} id={id} />)}
+                {[...new Set([...interests, ...detail.interestIds])].slice(0, 5).map((id) => <InterestTag key={id} id={id} />)}
               </div>
               <MomentConnections momentId={detail.id} />
               {detailMatch && <p className="mt-2 text-sm font-medium">You and {owner?.name ?? 'this creator'} both posted about {formatInterests(detailMatch.shared, 3)}.</p>}
@@ -252,34 +258,27 @@ export function MomentsCanvas() {
           ) : selectedId === ME ? (
             <>
               <h2 className="font-display text-xl">You are here</h2>
-              <p className="mt-1 text-sm text-ink-muted">Pick a moment from your tray to see where it could connect.</p>
+              <p className="mt-1 text-sm text-ink-muted">Pick one of your moments to see where it could connect.</p>
               <Link to="/profile?tab=interests" className={`${buttonClass({ size: 'sm', variant: 'secondary' })} mt-3`}>Edit your interests</Link>
             </>
-          ) : results.length === 0 ? (
-            <NoMomentsState docked interests={interests} onClear={() => explore.set({ interests: [], focus: null })} />
           ) : (
-            <>
-              <h2 className="font-display text-xl">Explore the moments</h2>
-              <p className="mt-2 text-sm text-ink-muted">Select a photo to see its story and how it fits your search.</p>
-              <p className="mt-3 rounded-xl border border-line bg-canvas px-3 py-2 text-sm font-semibold">
-                {ready === 0 ? 'Your moments have no available matches here yet.' : `${ready} ${ready === 1 ? 'result can' : 'results can'} connect with one of your moments.`}
-              </p>
-            </>
+            <NoMomentsState docked interests={interests} onClear={() => explore.set({ interests: [], focus: null })} />
           )}
-        </section>
-      </div>
+        </section>}
       {results.length > 0 && (
         <MomentTray
-          items={contributions}
+          items={sidebarMoments}
           selected={armedId}
-          criteriaCount={interests.length}
           defaultOpen={isDesktop}
+          previewLink={dropVerdict?.ok === true}
           postHref={detail && !detailIsMine ? `/post?${new URLSearchParams({ connect: detail.id })}` : postInterestHref(interests)}
           onChoose={chooseOwn}
           onDrag={setDrag}
           onDrop={review}
         />
       )}
+        </aside>
+      </div>
     </div>
   )
 }
