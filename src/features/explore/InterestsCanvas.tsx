@@ -248,7 +248,7 @@ export function InterestsCanvas() {
         </div>
 
         {selected.length > 0 && (
-          <section ref={preview} tabIndex={-1} aria-label="Interest preview" className="relative z-10 max-h-[48%] shrink-0 overflow-y-auto border-t border-line/70 bg-surface px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-lavender md:max-h-none md:w-80 md:border-t-0 md:border-l md:px-5 md:py-5 xl:w-96">
+          <section ref={preview} tabIndex={-1} aria-label="Interest preview" className="explore-panel explore-panel-scroll relative z-10 mx-3 mb-3 max-h-[48%] shrink-0 overflow-y-auto px-4 py-4 focus-visible:outline-2 focus-visible:outline-lavender md:mx-0 md:my-3 md:mr-4 md:max-h-none md:w-[19rem] md:px-5 md:py-5 xl:w-[23rem]">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 {combined && <p className="text-sm font-semibold text-lavender-ink">Interest overlap</p>}

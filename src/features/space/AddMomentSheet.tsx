@@ -14,10 +14,11 @@ interface AddMomentSheetProps {
   hint: string
   moments: Moment[]
   onPick: (moment: Moment) => void
+  circular?: boolean
 }
 
 /** Pick one of your posted or saved moments, most relevant to this space first. */
-export function AddMomentSheet({ open, onClose, title, hint, moments, onPick }: AddMomentSheetProps) {
+export function AddMomentSheet({ open, onClose, title, hint, moments, onPick, circular }: AddMomentSheetProps) {
   const db = useDb()
   const me = useMe()
   return (
@@ -45,7 +46,7 @@ export function AddMomentSheet({ open, onClose, title, hint, moments, onPick }: 
                     onClose()
                   }}
                 >
-                  <Photo photo={moment.photo} alt="" width={180} ratio={1} className="rounded-xl" />
+                  <Photo photo={moment.photo} alt="" width={180} ratio={1} className={circular ? 'rounded-full' : 'rounded-xl'} />
                   <span className="mt-1.5 block truncate text-sm font-semibold">{moment.place}</span>
                   <span className="block truncate text-sm text-ink-muted">{moment.ownerId === me.id ? 'Your moment' : `Saved from ${owner?.name ?? 'someone'}`}</span>
                 </button>

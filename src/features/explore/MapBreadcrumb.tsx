@@ -22,7 +22,7 @@ const PHONE_INSIDE_VIEWS = INSIDE_VIEWS.map(({ value, label }) => ({ value, labe
 export function MapBreadcrumb({ view }: { view: InsideView }) {
   const explore = useExplore()
   const isDesktop = useIsDesktop()
-  const where = explore.interests.length > 0 ? formatInterests(explore.interests, MAX_MAP_INTERESTS) : 'Everyone'
+  const where = explore.interests.length > 0 ? formatInterests(explore.interests, MAX_MAP_INTERESTS) : 'For you'
 
   return (
     <nav aria-label="Where you are on the map" className="absolute top-3 right-16 left-3 z-10 flex min-w-0 items-center gap-2">

@@ -49,9 +49,9 @@ test('a combined pair leads in to the people who share both', async ({ page }) =
   await expect(page.getByRole('navigation', { name: 'Where you are on the map' })).toContainText('Books + Coffee')
 })
 
-test('a deep link with no interest says the map shows everyone', async ({ page }) => {
+test('a deep link with no interest opens personalized discovery', async ({ page }) => {
   await page.goto('/?view=people')
-  await expect(page.getByRole('navigation', { name: 'Where you are on the map' })).toContainText('Everyone')
+  await expect(page.getByRole('navigation', { name: 'Where you are on the map' })).toContainText('For you')
 })
 
 test('match cues lead to a specific pair of moments from both map views', async ({ page }) => {
@@ -141,16 +141,16 @@ test('selecting a tray moment highlights compatible photos and opens a preview w
   const source = tray(page).getByRole('button', { name: /John Summit/ })
   await source.press('Enter')
   await expect(source).toHaveAttribute('aria-pressed', 'true')
-  await expect(photo(page, 'their-show').locator('.outline-dashed.outline-lavender')).toHaveCount(1)
-  await expect(photo(page, 'their-food').locator('.opacity-30')).toHaveCount(1)
+  await expect(photo(page, 'their-show').locator('.ring-2[aria-hidden="true"]')).toHaveCount(1)
+  await expect(photo(page, 'their-food').locator('.opacity-65')).toHaveCount(1)
   await photo(page, 'their-show').getByRole('button').press('Enter')
   await expect(page).toHaveURL(/\/connect\/their-show\?with=my-raves/)
   await expect(page.getByRole('button', { name: 'Send connection' })).toBeVisible()
   expect(await storedCount(page, 'connections')).toBe(before)
 })
 
-test('a tray moment can reveal a match beyond the first page', async ({ page }) => {
-  const people = ['alex', 'leo', 'zoe', 'nia', 'sam', 'kai', 'tess', 'ruth', 'ben']
+test('the full set of matching photos is available on the constellation', async ({ page }) => {
+  const people = ['alex', 'leo', 'zoe', 'nia', 'sam', 'kai', 'tess', 'ruth', 'ben', 'diego', 'priya', 'hana', 'mei']
   await arrange(page, { posts: [
     { id: 'mine', owner: 'maya', interests: ['books'], caption: 'Reading source' },
     { id: 'last-source', owner: 'maya', interests: ['music'], caption: 'Music source' },
@@ -158,14 +158,9 @@ test('a tray moment can reveal a match beyond the first page', async ({ page }) 
     { id: 'their-show', owner: 'jordan', interests: ['music'] },
   ] })
   await page.goto('/?view=moments')
-  await openTray(page)
-  await expect(photo(page, 'their-show')).toHaveCount(0)
-  const source = tray(page).getByRole('button', { name: /Music source/ })
-  await source.scrollIntoViewIfNeeded()
-  await source.click()
-  await expect(photo(page, 'their-show').locator('.outline-dashed.outline-lavender')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Cancel pairing' }).click()
-  await expect(source).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-discovery-target]')).toHaveCount(people.length + 1)
+  await expect(photo(page, 'mei-reading')).toHaveCount(1)
+  await expect(page.getByLabel('Reveal a moment cluster')).toHaveCount(0)
 })
 
 test('without compatible moments, the tray opens a post with the selected interests', async ({ page }) => {
@@ -198,8 +193,8 @@ test('a numbered overlap builds an AND search that can be extended, drilled into
   await expect(photo(page, 'their-two')).toBeVisible()
   await expect(photo(page, 'only-pair')).toHaveCount(0)
   await openTray(page)
-  await expect(tray(page).getByRole('button', { name: /Books and sketches.*Matches 2 moments/ })).toBeVisible()
-  await expect(tray(page).getByRole('button', { name: /Weekend reading.*Matches 2 moments/ })).toBeVisible()
+  await expect(tray(page).getByRole('button', { name: /Books and sketches.*2 matching moments/ })).toBeVisible()
+  await expect(tray(page).getByRole('button', { name: /Weekend reading.*2 matching moments/ })).toBeVisible()
   const where = page.getByRole('navigation', { name: 'Where you are on the map' })
   await where.getByRole('tab', { name: 'People' }).click()
   await expect(where).toContainText('Books + Coffee + Art')
@@ -235,35 +230,28 @@ test('someone you connected with stays under the interest you connected through'
   await settle(page)
   await expect(photo(page, 'alex')).toBeVisible()
   await expect(line(page, 'me-alex').locator('.react-flow__edge-path')).toHaveCSS('stroke', 'rgb(255, 214, 107)')
-  await page.getByRole('tab', { name: 'My network' }).click()
+  await page.getByRole('button', { name: 'For you', exact: true }).click()
+  await expect(page).not.toHaveURL(/i=/)
+  await expect(page).toHaveURL(/view=people/)
   await expect(photo(page, 'alex')).toBeVisible()
 })
 
-test('My network says when the filter, not your network, is why nobody shows', async ({ page }) => {
-  await arrange(page, { ...POSTED_NOT_PICKED, picked: noMusic(EVERYONE) })
-  await page.goto('/?view=people&i=art')
-  await page.getByRole('tab', { name: 'My network' }).click()
-  await expect(page.getByText('Nobody in your network matches this filter.')).toBeVisible()
-  await page.getByRole('button', { name: 'Show all interests' }).click()
-  await expect(page.getByRole('tab', { name: 'My network', selected: true })).toBeVisible()
-  await expect(photo(page, 'alex')).toBeVisible()
-
-  await arrange(page, { posts: [TWO_FITS[0]] })
-  await page.goto('/?view=people&i=art')
-  await page.getByRole('tab', { name: 'My network' }).click()
-  await expect(page.getByText(/Nobody in your network yet/)).toBeVisible()
+test('the People map follows accepted pairs through mutual connections', async ({ page }) => {
+  await page.goto('/?view=people&focus=zoe')
+  await expect(page.getByRole('region', { name: 'People map details' })).toContainText('2 connections away · Nia')
+  await expect(line(page, 'me-nia')).toHaveCount(1)
+  await expect(line(page, 'friends-s-zoe-nia')).toHaveCount(1)
+  await expect(line(page, 'me-zoe')).toHaveCount(0)
 })
 
-test('connections are shown before matches, and a match has a dotted line even if your profiles share nothing', async ({ page }) => {
-  const matched = EVERYONE.slice(1, 9)
+test('a relevant stranger appears without an invented network edge', async ({ page }) => {
   await arrange(page, {
-    posts: [TWO_FITS[0], TWO_FITS[3], ...matched.map((owner) => ({ id: `${owner}-show`, owner, interests: ['music'] }))],
+    posts: [...POSTED_NOT_PICKED.posts, { id: 'leo-show', owner: 'leo', interests: ['music'] }],
     connected: POSTED_NOT_PICKED.connected,
     picked: { ...noMusic(EVERYONE), maya: ['books'] },
   })
-  await page.goto('/?view=people')
-  await settle(page)
-  await expect(photo(page, 'alex')).toBeVisible()
-  await expect(page.getByText('Your connections come first, then possible matches. Select someone to see who they know.')).toBeVisible()
-  await expect(line(page, 'me-leo')).toHaveCount(1)
+  await page.goto('/?view=people&focus=leo')
+  await expect(photo(page, 'leo')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'People map details' })).toContainText('No connection yet')
+  await expect(line(page, 'me-leo')).toHaveCount(0)
 })

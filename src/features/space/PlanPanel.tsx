@@ -269,7 +269,10 @@ export function PlanPanel({ space }: PlanPanelProps) {
   const members = space.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
   const shared = spaceMoments(db, space.id)
   const unplanned = shared.filter((moment) => !stops.some((stop) => stop.momentId === moment.id))
-  const ideas = suggestPlanIdeas(db, space, members, stops, PLAN_TEMPLATES, shared.map((moment) => moment.place))
+  const ideaSpace = space.kind === 'pair'
+    ? { ...space, interestIds: [...new Set([...space.interestIds, ...shared.flatMap((moment) => moment.interestIds)])] }
+    : space
+  const ideas = suggestPlanIdeas(db, ideaSpace, members, stops, PLAN_TEMPLATES, shared.map((moment) => moment.place))
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const everyone = space.memberIds.length > 2 ? 'you all' : 'you both'
   const timing = planTiming(stops)

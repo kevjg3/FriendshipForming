@@ -16,6 +16,10 @@ export interface LinkData extends Record<string, unknown> {
   room?: LabelRoom
   weight?: number
   dim?: boolean
+  opacity?: number
+  emphasized?: boolean
+  /** Interest affinity on the discovery map, rather than an existing social relationship. */
+  discovery?: boolean
 }
 
 export type LinkEdge = Edge<LinkData, 'link'>
@@ -54,7 +58,10 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
   const [path, labelX, labelY] = data?.obstacles || data?.room
     ? routeMomentLink({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.obstacles ?? [], data.room)
     : getStraightPath({ sourceX, sourceY, targetX, targetY })
-  const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.3 + Math.log2(1 + (data?.weight ?? 1)) * 1.35) : style.width
+  const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.3 + Math.log2(1 + (data?.weight ?? 1)) * 1.35)
+    : data?.discovery ? Math.min(4, 1.4 + (data.weight ?? 0) * 0.28) : style.width
+  const quietDiscovery = data?.discovery && !data.emphasized
+  const strokeWidth = quietDiscovery ? width * 0.82 : width + (data?.emphasized ? 0.7 : 0)
   const zoomScale = useStore((state) => labelScaleStepAt(state.transform[2]))
   const scale = style.steady ? zoomScale : 1
   const dash = style.dash?.split(' ').map((part) => Number(part) * scale)
@@ -68,11 +75,11 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
         className={style.animated ? 'edge-pending' : undefined}
         style={{
           stroke: style.stroke,
-          strokeWidth: width * scale,
+          strokeWidth: strokeWidth * scale,
           strokeDasharray: dash?.join(' '),
           strokeLinecap: 'round',
-          opacity: data?.dim ? 0.18 : 1,
-          transition: 'opacity 200ms ease',
+          opacity: data?.opacity ?? (data?.dim ? 0.18 : quietDiscovery ? 0.34 : 1),
+          transition: 'opacity 180ms ease, stroke-width 180ms ease',
           // One full dash and gap, so the moving dashes loop without a jump.
           '--dash-shift': dash && `${-dash.reduce((sum, part) => sum + part, 0)}px`,
         } as CSSProperties}

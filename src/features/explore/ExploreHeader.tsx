@@ -43,7 +43,7 @@ export function ExploreHeader() {
   const selectedRoots = new Set(explore.interests.map(rootOf))
   // Interests in use here, yours first; anything selected stays visible even if it is not in the top few.
   const chipIds = [...new Set([...explore.interests.map(rootOf).filter((id): id is string => Boolean(id)), ...rankedRoots(db, me)])].slice(0, MAX_CHIPS)
-  const forYou = explore.interests.length === 0
+  const forYou = explore.interests.length === 0 && (explore.mode !== 'constellation' || explore.view !== 'interests')
   const demo = getMode() === 'demo'
 
   return (
@@ -96,7 +96,10 @@ export function ExploreHeader() {
           <button
             type="button"
             aria-pressed={forYou}
-            onClick={() => explore.set({ interests: [], focus: null })}
+            onClick={() => explore.set({
+              interests: [], focus: null,
+              ...(explore.mode === 'constellation' && explore.view === 'interests' ? { view: 'moments' } : {}),
+            })}
             className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-semibold ${forYou ? 'border-ink bg-ink text-canvas' : 'border-line bg-surface text-ink hover:bg-canvas'}`}
           >
             <Heart size={15} aria-hidden /> For you

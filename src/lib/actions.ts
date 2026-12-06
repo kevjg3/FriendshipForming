@@ -54,6 +54,8 @@ export type Action =
 const MAX_SPACE_INTERESTS = 5
 const DEFAULT_FIRST_STOP = '14:00'
 const GOLDEN_ANGLE = 2.39996
+const SPIRAL_RADIUS = 150
+const SPIRAL_STEP = 34
 
 const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)]
 
@@ -61,7 +63,7 @@ const unique = <T,>(items: readonly T[]): T[] => [...new Set(items)]
 function spiralSlot(index: number): { x: number; y: number } {
   if (index === 0) return { x: -110, y: 0 }
   if (index === 1) return { x: 110, y: 0 }
-  const radius = 150 + 34 * (index - 1)
+  const radius = SPIRAL_RADIUS + SPIRAL_STEP * (index - 1)
   return { x: Math.round(Math.cos(index * GOLDEN_ANGLE) * radius), y: Math.round(Math.sin(index * GOLDEN_ANGLE) * radius) }
 }
 
@@ -74,6 +76,15 @@ export function nextNodePosition(count: number, taken: ReadonlyArray<{ x: number
     const slot = spiralSlot(index)
     if (taken.every((point) => Math.hypot(point.x - slot.x, point.y - slot.y) >= MIN_NODE_GAP)) return slot
   }
+}
+
+/** Existing rooms store these initial coordinates alongside manually arranged positions. */
+export function isDefaultSpacePosition({ x, y }: { x: number; y: number }): boolean {
+  if (y === 0 && Math.abs(x) === 110) return true
+  const index = 1 + Math.round((Math.hypot(x, y) - SPIRAL_RADIUS) / SPIRAL_STEP)
+  if (index < 2) return false
+  const slot = spiralSlot(index)
+  return slot.x === x && slot.y === y
 }
 
 /** Time a newly added stop should start: right after the last one ends. */

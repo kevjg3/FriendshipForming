@@ -14,6 +14,7 @@ interface NodeState extends Record<string, unknown> {
   subdued?: boolean
   drop?: DropState
   active?: boolean
+  highlighted?: boolean
   halo?: boolean
   fresh?: boolean
 }
@@ -68,7 +69,7 @@ export interface MomentData extends NodeState {
   quiet?: boolean
   /** Keep the second label line even when zoomed out (when it is the reason to pick this node). */
   keepSubtitle?: boolean
-  /** Widest the label may be on screen, in flow units: the space to the next node in a row. */
+  /** Widest the label may be on screen at the default zoom. */
   labelWidth?: number
   inPlan?: boolean
   /** Spoken name when the visible label is shortened (e.g. only the shared interest on a phone). */
@@ -85,6 +86,7 @@ interface PersonData extends NodeState {
   relation?: 'friend' | 'pending' | 'none'
   picked?: boolean
   detail?: string
+  labelWidth?: number
 }
 interface GroupData extends NodeState {
   name: string
@@ -135,7 +137,8 @@ function stateClass(data: NodeState, outline = true): string {
     'node-body relative',
     data.dim ? 'opacity-30' : '',
     data.subdued ? 'opacity-65' : '',
-    data.active ? `is-active ${outline ? 'outline-[3px] outline-lavender outline-offset-4' : ''}` : '',
+    data.active ? `is-active ${outline ? 'outline-[3px] outline-lavender outline-offset-4' : ''}`
+      : data.highlighted && outline ? 'outline-2 outline-lavender/65 outline-offset-4' : '',
     data.halo ? 'halo' : '',
     data.fresh ? 'pop-in' : '',
     outline ? drop : '',
@@ -152,7 +155,7 @@ function MatchBadge() {
   )
 }
 
-function DiscoveryBadge({ relation, match }: { relation?: 'friend' | 'pending'; match?: boolean }) {
+function DiscoveryBadge({ relation, match, compact }: { relation?: 'friend' | 'pending'; match?: boolean; compact: boolean }) {
   if (!relation && !match) return null
   const Icon = relation === 'friend' ? Check : relation === 'pending' ? Clock : Link2
   const label = relation === 'friend' ? 'Connected' : relation === 'pending' ? 'Pending request' : 'Can connect'
@@ -160,9 +163,9 @@ function DiscoveryBadge({ relation, match }: { relation?: 'friend' | 'pending'; 
     <span
       aria-hidden
       title={label}
-      className={`map-steady pointer-events-none absolute -top-1 -right-1 grid size-6 origin-bottom-left place-items-center rounded-full border-2 border-canvas ${relation === 'friend' ? 'bg-star text-sky' : 'bg-lavender-soft text-lavender-ink'}`}
+      className={`map-steady pointer-events-none absolute -top-1 -right-1 grid origin-bottom-left place-items-center rounded-full border-2 border-canvas ${compact ? 'size-[18px]' : 'size-6'} ${relation === 'friend' ? 'bg-star text-sky' : 'bg-lavender-soft text-lavender-ink'}`}
     >
-      <Icon size={14} strokeWidth={2.5} />
+      <Icon size={compact ? 10 : 14} strokeWidth={2.5} />
     </span>
   )
 }
@@ -270,8 +273,10 @@ const LABEL_ABOVE = `${LABEL_BASE} node-label-above bottom-full mb-1.5`
 /** A moment: a circular photo, ringed in its interest colour, labelled with who and where. */
 function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
   const size = width ?? 72
+  const halo = data.discoveryTarget && (data.drop === 'candidate' || data.drop === 'valid')
   return (
-    <div className={`${stateClass(data)} size-full rounded-full`}>
+    <div className={`${stateClass(halo ? { ...data, drop: undefined } : data)} size-full rounded-full`}>
+      {halo && <span aria-hidden className={`pointer-events-none absolute -inset-1.5 rounded-full ring-2 ${data.drop === 'valid' ? 'ring-lavender shadow-[0_0_18px_6px_#aeb8ff66]' : 'ring-lavender/70 shadow-[0_0_12px_3px_#aeb8ff44]'}`} />}
       <button
         type="button"
         onClick={useActivate(id)}
@@ -282,7 +287,7 @@ function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
       >
         <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
       </button>
-      {data.discoveryTarget ? <DiscoveryBadge relation={data.relation} match={data.match} /> : data.match && <MatchBadge />}
+      {data.discoveryTarget ? <DiscoveryBadge relation={data.relation} match={data.match} compact={size < 58} /> : data.match && <MatchBadge />}
       {data.tag && (
         <span className="map-steady pointer-events-none absolute -top-1 -right-1 origin-bottom-left rounded-full bg-ink px-1.5 py-0.5 text-sm font-semibold text-canvas">{data.tag}</span>
       )}
@@ -325,7 +330,7 @@ function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
         )}
       </button>
       {data.detail && !data.picked
-        ? <DiscoveryBadge relation={data.relation === 'none' ? undefined : data.relation} match={data.match} />
+        ? <DiscoveryBadge relation={data.relation === 'none' ? undefined : data.relation} match={data.match} compact={size < 58} />
         : data.match && !data.picked && <MatchBadge />}
       {data.picked && (
         <span className="pointer-events-none absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full bg-lavender-ink text-surface">
@@ -337,9 +342,9 @@ function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
           <Check size={12} strokeWidth={3} aria-hidden />
         </span>
       )}
-      <span className={`${LABEL} text-sm font-semibold`}>
-        {data.me ? 'You' : data.name}
-        {data.detail && <span className="block truncate font-medium text-ink-muted">{data.detail}</span>}
+      <span className={`${LABEL} text-sm font-semibold`} style={data.labelWidth ? { maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
+        {data.labelWidth ? <span className="block truncate">{data.name}</span> : data.me ? 'You' : data.name}
+        {data.detail && <span className="node-sub block truncate font-medium text-ink-muted">{data.detail}</span>}
       </span>
       <Anchors />
     </div>
