@@ -76,9 +76,56 @@ export function MomentTray({ items, selected, postHref, defaultOpen, previewLink
     if (target) onDrop(current.ownId, target)
   }
 
+  const renderMoment = ({ moment, criteria, shared, targets }: Contribution) => {
+    const title = moment.caption.trim() || moment.place
+    const tags = formatInterests([...new Set([...criteria, ...shared])], 3)
+    const dragging = ghost?.id === moment.id
+    const active = selected === moment.id || dragging
+    return (
+      <li key={moment.id}>
+        <button
+          type="button"
+          aria-pressed={selected === moment.id}
+          onPointerDown={(event) => start(event, moment.id)}
+          onPointerMove={move}
+          onPointerUp={(event) => end(event, true)}
+          onPointerCancel={(event) => end(event, false)}
+          onLostPointerCapture={(event) => end(event, false)}
+          onKeyDown={(event) => {
+            const current = gesture.current
+            if (event.key === 'Escape' && current && event.currentTarget.hasPointerCapture(current.pointer)) {
+              event.currentTarget.releasePointerCapture(current.pointer)
+            }
+          }}
+          onClick={(event) => {
+            if (event.detail > 0 && suppressClick.current) return
+            onChoose(moment.id, event.detail === 0)
+          }}
+          className={`group flex w-full cursor-grab select-none items-center gap-3 rounded-2xl border px-2.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-lavender active:cursor-grabbing ${active ? 'border-lavender bg-lavender-soft' : 'border-line bg-surface hover:border-lavender/55 hover:bg-[#faf9fe]'}`}
+        >
+          <span className="sr-only">Your moment at {moment.place}: </span>
+          <span data-drag-photo className={`w-[4.25rem] shrink-0 rounded-full touch-none ${dragging ? 'outline outline-dashed outline-lavender/60 -outline-offset-1' : ''}`}>
+            <Photo photo={moment.photo} alt="" width={68} ratio={1} className={`rounded-full ${dragging ? 'opacity-0' : ''}`} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 break-words text-sm font-semibold leading-snug" title={title}>{title}</span>
+            <span className="mt-0.5 block truncate text-xs text-ink-muted" title={tags}>{tags}</span>
+            <span className="mt-1 flex items-center gap-1 text-xs font-medium text-lavender-ink" title="Includes all matches in this constellation">
+              <Link2 size={13} className="shrink-0" aria-hidden />
+              <span>{targets.length} matching {targets.length === 1 ? 'moment' : 'moments'}<span className="sr-only"> in this constellation</span></span>
+            </span>
+          </span>
+          <span data-drag-grip className="flex h-11 w-6 shrink-0 touch-none items-center justify-center rounded-lg text-ink-muted group-hover:text-lavender-ink" aria-hidden>
+            <Grip size={16} className="pointer-events-none" />
+          </span>
+        </button>
+      </li>
+    )
+  }
+
   return (
-    <section aria-label="Your moments" className="flex min-h-0 flex-1 flex-col px-3 py-3 md:px-4 md:py-4">
-      <div className="flex shrink-0 items-center gap-2">
+    <section aria-label="Your moments" className="px-4 py-3.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
           aria-expanded={open}
@@ -93,68 +140,22 @@ export function MomentTray({ items, selected, postHref, defaultOpen, previewLink
         <h2 className="hidden flex-1 font-display text-xl md:block">Your moments</h2>
         {items.length === 0 && <Link to={postHref} className={buttonClass({ size: 'sm', variant: 'secondary' })}><Plus size={16} aria-hidden /> Post a moment</Link>}
       </div>
-      <div id={itemsId} className={`min-h-0 flex-1 flex-col ${open ? 'flex' : 'hidden md:flex'}`}>
-        {items.length > 0 && (
+      <div id={itemsId} className={open ? undefined : 'hidden md:block'}>
+        {items.length > 0 ? (
           <>
-          <p className="flex shrink-0 items-center gap-2.5 px-1 pb-3 pt-2 text-sm leading-snug text-ink-muted md:pb-4 md:pt-3">
-            <svg aria-hidden viewBox="0 0 34 16" className="h-4 w-[2.125rem] shrink-0 text-lavender-ink" fill="none" stroke="currentColor" strokeWidth="1.25">
-              <circle cx="6" cy="8" r="4.5" fill="currentColor" fillOpacity=".2" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13 8h8m-3-3 3 3-3 3" />
-              <circle cx="28" cy="8" r="4.5" />
-            </svg>
-            Drag one of your moments onto a matching photo to connect.
-          </p>
-          <ul className="explore-panel-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-1" aria-label="Moments you can contribute">
-            {items.map(({ moment, criteria, shared, targets }) => {
-              const title = moment.caption.trim() || moment.place
-              const tags = formatInterests([...new Set([...criteria, ...shared])], 3)
-              const dragging = ghost?.id === moment.id
-              const active = selected === moment.id || dragging
-              return (
-                <li key={moment.id}>
-                  <button
-                    type="button"
-                    aria-pressed={selected === moment.id}
-                    onPointerDown={(event) => start(event, moment.id)}
-                    onPointerMove={move}
-                    onPointerUp={(event) => end(event, true)}
-                    onPointerCancel={(event) => end(event, false)}
-                    onLostPointerCapture={(event) => end(event, false)}
-                    onKeyDown={(event) => {
-                      const current = gesture.current
-                      if (event.key === 'Escape' && current && event.currentTarget.hasPointerCapture(current.pointer)) {
-                        event.currentTarget.releasePointerCapture(current.pointer)
-                      }
-                    }}
-                    onClick={(event) => {
-                      if (event.detail > 0 && suppressClick.current) return
-                      onChoose(moment.id, event.detail === 0)
-                    }}
-                    className={`group flex w-full cursor-grab select-none items-center gap-3 rounded-2xl border px-2.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-lavender active:cursor-grabbing ${active ? 'border-lavender bg-lavender-soft' : 'border-line bg-surface hover:border-lavender/55 hover:bg-[#faf9fe]'}`}
-                  >
-                    <span className="sr-only">Your moment at {moment.place}: </span>
-                    <span data-drag-photo className={`w-[4.25rem] shrink-0 rounded-full touch-none ${dragging ? 'outline outline-dashed outline-lavender/60 -outline-offset-1' : ''}`}>
-                      <Photo photo={moment.photo} alt="" width={68} ratio={1} className={`rounded-full ${dragging ? 'opacity-0' : ''}`} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 break-words text-sm font-semibold leading-snug" title={title}>{title}</span>
-                      <span className="mt-0.5 block truncate text-xs text-ink-muted" title={tags}>{tags}</span>
-                      <span className="mt-1 flex items-center gap-1 text-xs font-medium text-lavender-ink" title="Includes matches in collapsed clusters">
-                        <Link2 size={13} className="shrink-0" aria-hidden />
-                        <span>{targets.length} matching {targets.length === 1 ? 'moment' : 'moments'}<span className="sr-only"> in this constellation</span></span>
-                      </span>
-                    </span>
-                    <span data-drag-grip className="flex h-11 w-6 shrink-0 touch-none items-center justify-center rounded-lg text-ink-muted group-hover:text-lavender-ink" aria-hidden>
-                      <Grip size={16} className="pointer-events-none" />
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+            <p className="flex items-center gap-2.5 pt-2 pb-3 text-sm leading-snug text-ink-muted">
+              <svg aria-hidden viewBox="0 0 34 16" className="h-4 w-[2.125rem] shrink-0 text-lavender-ink" fill="none" stroke="currentColor" strokeWidth="1.25">
+                <circle cx="6" cy="8" r="4.5" fill="currentColor" fillOpacity=".2" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 8h8m-3-3 3 3-3 3" />
+                <circle cx="28" cy="8" r="4.5" />
+              </svg>
+              Drag one of your moments onto a matching photo to connect.
+            </p>
+            <ul className="space-y-3" aria-label="Moments you can contribute">
+              {items.map(renderMoment)}
+            </ul>
           </>
-        )}
-        {items.length === 0 && <p className="pb-1 text-sm text-ink-muted">Post a moment with a shared interest to connect through it.</p>}
+        ) : <p className="mt-1 text-sm text-ink-muted">Post a moment with a shared interest to connect through it.</p>}
       </div>
       {ghost && photo && createPortal(
         <div aria-hidden className="pointer-events-none fixed inset-0 z-[70]">

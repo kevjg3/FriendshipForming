@@ -9,6 +9,16 @@ export async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(SETTLE_MS)
 }
 
+export async function uploadMomentPhoto(page: Page): Promise<void> {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Upload a photo', exact: true }).click()
+  await (await chooser).setFiles({
+    name: 'moment.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64'),
+  })
+  await page.getByRole('img', { name: 'Your photo', exact: true }).waitFor()
+}
+
 /** Press on one element, move in steps (so drag handlers see real movement), and release on another. */
 export async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
   const start = await from.boundingBox()

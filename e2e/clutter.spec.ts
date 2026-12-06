@@ -85,7 +85,7 @@ test('choosing a tray moment keeps other photos and captions clear', async ({ pa
   expect(await coveredPairs(page)).toEqual([])
 })
 
-test('a linked photo and its caption remain visible with the detail panel open', async ({ page }) => {
+test('a linked photo opens its full moment over the map', async ({ page }) => {
   await arrange(page, {
     posts: [
       { id: 'my-summit', owner: 'maya', interests: ['music'], caption: 'John Summit at the warehouse' },
@@ -96,15 +96,16 @@ test('a linked photo and its caption remain visible with the detail panel open',
   await page.goto('/?view=moments&i=music&focus=their-show')
   await settle(page)
   const photo = page.getByTestId('rf__node-their-show')
-  const label = photo.locator('.node-label')
-  const detail = page.getByRole('region', { name: 'Moment details' })
-  await expect(detail.getByRole('link', { name: 'Open shared space' })).toBeVisible()
   const photoBox = (await photo.boundingBox())!
-  const labelBox = (await label.boundingBox())!
-  const panelBox = (await detail.boundingBox())!
   const breadcrumbBox = (await page.getByRole('navigation', { name: 'Where you are on the map' }).boundingBox())!
-  const beside = labelBox.x + labelBox.width < panelBox.x
-  expect(beside || labelBox.y + labelBox.height <= panelBox.y).toBe(true)
   expect(photoBox.y).toBeGreaterThanOrEqual(breadcrumbBox.y + breadcrumbBox.height)
   expect(await coveredPairs(page)).toEqual([])
+
+  await photo.getByRole('button').click()
+  const detail = page.getByRole('dialog', { name: "Alex's moment" })
+  await expect(detail.getByText('The Liacouras Center', { exact: true })).toBeVisible()
+  await expect(detail.getByRole('link', { name: 'Open shared space' })).toBeVisible()
+  await detail.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(detail).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Your moments' })).toBeVisible()
 })

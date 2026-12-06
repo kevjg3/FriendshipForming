@@ -1,4 +1,4 @@
-import { Expand, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Canvas, type CanvasFocus } from '../../canvas/Canvas'
@@ -6,12 +6,8 @@ import { link } from '../../canvas/edges'
 import { DETAIL_ZOOM } from '../../canvas/labelScale'
 import type { CanvasNode } from '../../canvas/nodes'
 import { useSyncedNodes } from '../../canvas/useSyncedNodes'
-import { MomentConnections } from '../../components/MomentConnections'
 import { NoMomentsState } from '../../components/NoMomentsState'
-import { momentCta } from '../../components/momentCta'
-import { Button, buttonClass } from '../../components/ui/Button'
-import { InterestTag } from '../../components/ui/Chip'
-import { Photo } from '../../components/ui/Photo'
+import { IconButton, buttonClass } from '../../components/ui/Button'
 import { toast } from '../../components/ui/Toast'
 import type { Id } from '../../data/types'
 import { useCloseOnEscape, useIsDesktop } from '../../lib/hooks'
@@ -19,14 +15,14 @@ import { formatInterests, interestName, matchesAll } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import { filterSummary } from '../../lib/momentCopy'
 import { connectVerdict } from '../../lib/rules'
-import { canDiscoverMoment, getMoment, getProfile, momentsBy, relationship } from '../../lib/selectors'
+import { getProfile, momentsBy, relationship } from '../../lib/selectors'
 import { useDb, useMe } from '../../lib/store'
 import { buildCommunityRegions, CommunityRegions } from './CommunityRegions'
 import { MomentTray, type TrayDrag } from './MomentTray'
 import { DISCOVERY_CENTER, discoveryAffinity, discoveryPositions, momentDiscoveries } from './discoveryLayout'
 import { neighborhoodDistance } from './discoveryLocation'
 import { postInterestHref, useExplore, useMomentSheet } from './useExplore'
-import { connectionPreviewHref, matchHref, momentContributions, useMapMatches, useMapResults } from './useMapMatches'
+import { connectionPreviewHref, momentContributions, useMapMatches, useMapResults } from './useMapMatches'
 
 const ME = 'me'
 const LEGEND = ['accepted', 'pending', 'suggested'] as const
@@ -105,7 +101,7 @@ export function MomentsCanvas() {
   }, [discoveries, linked, waiting, spec, isDesktop])
   const regions = useMemo(() => buildCommunityRegions(discoveries, positions, (cluster) => styleFor(cluster.replace(/^wider:/, '')).color), [discoveries, positions])
   const contributions = useMemo(() => momentContributions(own, discoveries.map(({ moment }) => moment), matches, interests), [own, discoveries, matches, interests])
-  const [selectedId, setSelectedId] = useState<Id | null>(explore.focus)
+  const [showYou, setShowYou] = useState(false)
   const [hoveredId, setHoveredId] = useState<Id | null>(null)
   const [hoveredCommunity, setHoveredCommunity] = useState<string | null>(null)
   const [camera, setCamera] = useState<CanvasFocus | null>(null)
@@ -113,6 +109,8 @@ export function MomentsCanvas() {
   const [armedId, setArmedId] = useState<Id | null>(null)
   const [drag, setDrag] = useState<TrayDrag | null>(null)
   const deepFocus = explore.focus && byId.has(explore.focus) ? explore.focus : null
+  const openMoment = sheet.openId && byId.has(sheet.openId) ? sheet.openId : null
+  const selectedId = openMoment ?? (showYou ? ME : deepFocus)
   const graph = useRef<HTMLDivElement>(null)
   useEffect(() => {
     setCamera(null)
@@ -122,21 +120,9 @@ export function MomentsCanvas() {
     setHoveredCommunity(null)
   }, [interestsKey, me.id])
   useEffect(() => {
-    setSelectedId(explore.focus)
+    setShowYou(false)
     setCamera(deepFocus ? { id: deepFocus } : null)
   }, [explore.focus, interestsKey, deepFocus])
-
-  const selected = selectedId ? byId.get(selectedId) : undefined
-  const adjacent = selected ? discoveries.filter(({ id, parent }) => parent === selected.id || selected.parent === id) : []
-  const inspected = selectedId ? getMoment(db, selectedId) : undefined
-  const detail = inspected && matchesAll(inspected.interestIds, interests) &&
-    (inspected.ownerId === me.id || canDiscoverMoment(db, me.id, inspected)) ? inspected : undefined
-  const distance = detail ? neighborhoodDistance(me.neighborhood, detail.neighborhood) : undefined
-  const owner = detail && getProfile(db, detail.ownerId)
-  const detailIsMine = detail?.ownerId === me.id
-  const detailMatch = detail && matches.get(detail.id)
-  const detailCta = detail && momentCta(db, me.id, detail)
-  const detailRelation = detail && relationship(db, me.id, detail.ownerId)
   const selectedOwnId = drag?.ownId ?? armedId
   const contributing = selectedOwnId && contributions.find(({ moment }) => moment.id === selectedOwnId)
   const compatible = new Set(contributing ? contributing.targets : [])
@@ -216,8 +202,8 @@ export function MomentsCanvas() {
     }
   }
 
-  const closeDetail = () => {
-    setSelectedId(null)
+  const clearFocus = () => {
+    setShowYou(false)
     setHoveredId(null)
     setHoveredCommunity(null)
     if (explore.focus) explore.set({ focus: null }, { replace: true })
@@ -227,7 +213,7 @@ export function MomentsCanvas() {
       setArmedId(null)
       setHoveredId(null)
       setHoveredCommunity(null)
-    } else closeDetail()
+    } else clearFocus()
   })
   const review = (ownId: Id, targetId: Id) => {
     const verdict = connectVerdict(db, me.id, ownId, targetId)
@@ -244,11 +230,7 @@ export function MomentsCanvas() {
     }
     const contribution = contributions.find(({ moment }) => moment.id === id)
     if (!contribution) return
-    if (detail && contribution.targets.includes(detail.id)) {
-      review(id, detail.id)
-      return
-    }
-    closeDetail()
+    clearFocus()
     setArmedId(id)
     const possible = new Set(contribution.targets)
     const targets = Array.from(graph.current?.querySelectorAll<HTMLButtonElement>('[data-discovery-target]') ?? [])
@@ -261,21 +243,21 @@ export function MomentsCanvas() {
     if (keyboard) (inView ?? targets[0])?.focus({ preventScroll: true })
   }
   const activate = (id: Id) => {
-    if (contributing && armedId && id !== ME) {
+    if (id === ME) {
+      if (showYou) clearFocus()
+      else setShowYou(true)
+      return
+    }
+    if (contributing && armedId) {
       review(armedId, id)
       return
     }
-    if (selectedId === id) closeDetail()
-    else setSelectedId(id)
+    if (byId.has(id)) sheet.open(id)
   }
   const yours = own.filter((moment) => matchesAll(moment.interestIds, interests)).length
   const status = dropVerdict?.ok ? `Release to review · Shares ${formatInterests(dropVerdict.shared, 3)}`
     : dropVerdict ? dropVerdict.reason : drag ? 'Drop onto an outlined photo to review the pair'
       : contributing ? 'Select an outlined photo to review the pair' : null
-  const showDetail = Boolean(detail || selectedId === ME)
-  const sidebarMoments = detail && !detailIsMine
-    ? [...contributions].sort((a, b) => Number(b.targets.includes(detail.id)) - Number(a.targets.includes(detail.id)))
-    : contributions
 
   return (
     <div className="absolute inset-x-0 top-[3.75rem] bottom-0 flex flex-col">
@@ -286,7 +268,7 @@ export function MomentsCanvas() {
         <div ref={graph} className="relative min-h-0 min-w-0 flex-1">
           <Canvas
             compact
-            label="Matching moments around you. Select a photo to see why it matches, or pair it with one of your own moments."
+            label="Matching moments around you. Open a photo to see the full moment, or pair it with one of your own moments."
             legend={LEGEND}
             legendDescription="Position blends neighborhood proximity, shared interests, and relationship paths. Rings guide exploration. Dotted lines get thicker with stronger overlap."
             nodes={nodes}
@@ -294,7 +276,7 @@ export function MomentsCanvas() {
             onNodesChange={onNodesChange}
             onActivate={activate}
             onNodeHover={selectedOwnId ? undefined : setHoveredId}
-            onBackgroundClick={closeDetail}
+            onBackgroundClick={clearFocus}
             fitKey={`${interestsKey}|${me.id}|${isDesktop}`}
             initialCenter={DISCOVERY_CENTER}
             onZoom={(zoom) => setEdgeDetail(zoom >= DETAIL_ZOOM)}
@@ -311,95 +293,39 @@ export function MomentsCanvas() {
           </div>
         </div>
         <div className="relative z-10 flex max-h-[46%] min-h-0 shrink-0 flex-col px-3 pb-3 md:max-h-none md:w-80 md:pt-3 md:pr-4 md:pl-0 xl:w-96">
-        <aside className="explore-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-        {(showDetail || results.length === 0) && <section
-          aria-label={showDetail ? 'Moment details' : 'Discovery results'}
-          tabIndex={-1}
-          className={`explore-panel-scroll relative overflow-y-auto px-4 py-4 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-lavender md:px-5 ${results.length > 0 ? 'max-h-[38%] shrink-0 border-b border-line md:max-h-[50%]' : ''}`}
-        >
-          {showDetail && (
-            <button type="button" onClick={closeDetail} aria-label="Close" className="absolute top-2 right-2 grid size-9 place-items-center rounded-full hover:bg-canvas"><X size={19} aria-hidden /></button>
-          )}
-          {detail ? (
-            <>
-              <div className="flex items-center gap-3 pr-7">
-                <div className="w-16 shrink-0"><Photo photo={detail.photo} alt="" width={64} ratio={1} className="rounded-lg" eager /></div>
-                <div className="min-w-0">
-                  <h2 className="font-display text-xl leading-tight">{detailIsMine ? 'Your moment' : `${owner?.name ?? 'Someone'}'s moment`}</h2>
-                  <p className="truncate text-sm text-ink-muted">{detail.place} · {detail.neighborhood}</p>
-                  {distance !== undefined && <p className="mt-1 text-xs text-ink-muted">
-                    {distance === 0 ? 'Same listed neighborhood'
-                      : distance < 1 ? 'Neighborhood centers are less than 1 mi apart' : `About ${Math.round(distance)} mi between neighborhood centers`}
-                  </p>}
-                  {!detailIsMine && <p className="mt-1 text-xs font-semibold text-lavender-ink">
-                    {detailRelation?.kind === 'friends' ? 'Connected' : detailRelation?.kind === 'pending-out' ? 'Request sent'
-                      : detailRelation?.kind === 'pending-in' ? 'Request waiting for you' : 'No connection yet'}
-                  </p>}
-                </div>
-              </div>
-              <p className="mt-2 text-sm">{detail.caption}</p>
-              {selected?.shared.length && !interests.length ? (
-                <p className="mt-2 text-sm text-ink-muted">
-                  {selected.parent ? `Related discovery · Shares ${formatInterests(selected.shared, 2)} with another moment.`
-                    : `For you · Shares ${formatInterests(selected.shared, 2)} with your interests or moments.`}
-                </p>
-              ) : null}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {[...new Set([...interests, ...detail.interestIds])].slice(0, 5).map((id) => <InterestTag key={id} id={id} />)}
-              </div>
-              <MomentConnections momentId={detail.id} />
-              {detailMatch && <p className="mt-2 text-sm font-medium">You and {owner?.name ?? 'this creator'} both posted about {formatInterests(detailMatch.shared, 3)}.</p>}
-              {!detailIsMine && adjacent.length > 0 && (
-                <div className="mt-3">
-                  <h3 className="text-sm font-semibold">Follow a shared interest</h3>
-                  <ul className="mt-1 space-y-1">
-                    {adjacent.slice(0, 5).map((item) => (
-                      <li key={item.id}><button type="button" className="w-full rounded-lg px-2 py-1 text-left text-sm hover:bg-lavender-soft" onClick={() => { setCamera({ id: item.id }); setSelectedId(item.id) }}>
-                        {item.moment.place || item.moment.caption} <span className="text-ink-muted">· {formatInterests(item.parent === detail.id ? item.shared : selected?.shared ?? [], 2)}</span>
-                      </button></li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {detailMatch && <Link to={matchHref(detailMatch)} className={buttonClass({ size: 'sm' })}>Connect moments</Link>}
-                {!detailMatch && detailCta?.hintAction && <Link to={detailCta.hintAction.to} className={buttonClass({ size: 'sm' })}>{detailCta.hintAction.label}</Link>}
-                {!detailMatch && detailCta?.to && (detailRelation?.kind === 'pending-out' || detailRelation?.kind === 'pending-in') &&
-                  <Link to={detailCta.to} className={buttonClass({ size: 'sm', variant: detailCta.variant })}>{detailCta.label}</Link>}
-                {!detailMatch && detailRelation?.kind === 'friends' && !linked.has(detail.id) &&
-                  <Link to={`/space/${detailRelation.space.id}`} className={buttonClass({ size: 'sm', variant: 'star' })}>Open shared space</Link>}
-                <Button size="sm" variant="secondary" icon={Expand} onClick={() => sheet.open(detail.id)}>Open</Button>
-              </div>
-            </>
-          ) : selectedId === ME ? (
-            <>
-              <h2 className="font-display text-xl">You are here</h2>
-              <p className="mt-1 text-sm text-ink-muted">Pick one of your moments to see where it could connect.</p>
-              <Link to="/profile?tab=interests" className={`${buttonClass({ size: 'sm', variant: 'secondary' })} mt-3`}>Edit your interests</Link>
-            </>
-          ) : (
-            <NoMomentsState docked interests={interests} onClear={() => explore.set({ interests: [], focus: null })} />
-          )}
-        </section>}
-      {results.length > 0 && (
-        <MomentTray
-          items={sidebarMoments}
-          selected={armedId}
-          defaultOpen={isDesktop}
-          previewLink={dropVerdict?.ok === true}
-          postHref={detail && !detailIsMine ? `/post?${new URLSearchParams({ connect: detail.id })}` : postInterestHref(interests)}
-          onChoose={chooseOwn}
-          onDrag={(next) => {
-            if (next) {
-              setHoveredId(null)
-              setHoveredCommunity(null)
-            }
-            setDrag(next)
-          }}
-          onDrop={review}
-        />
-      )}
-        </aside>
+          <aside aria-label="Explore sidebar" tabIndex={0}
+            className="explore-panel explore-panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lavender">
+            {showYou ? (
+              <section aria-label="Your place on the map" className={`relative p-4 ${results.length > 0 ? 'border-b border-line' : ''}`}>
+                <IconButton icon={X} label="Close" tone="plain" className="absolute top-1.5 right-1.5" onClick={clearFocus} />
+                <h2 className="pr-8 font-display text-xl">You are here</h2>
+                <p className="mt-1 text-sm text-ink-muted">Pick one of your moments to see where it could connect.</p>
+                <Link to="/profile?tab=interests" className={`${buttonClass({ size: 'sm', variant: 'secondary' })} mt-3`}>Edit your interests</Link>
+              </section>
+            ) : results.length === 0 && (
+              <section aria-label="Discovery results" className="p-4">
+                <NoMomentsState docked interests={interests} onClear={() => explore.set({ interests: [], focus: null })} />
+              </section>
+            )}
+            {results.length > 0 && (
+              <MomentTray
+                items={contributions}
+                selected={armedId}
+                defaultOpen={isDesktop}
+                previewLink={dropVerdict?.ok === true}
+                postHref={postInterestHref(interests)}
+                onChoose={chooseOwn}
+                onDrag={(next) => {
+                  if (next) {
+                    setHoveredId(null)
+                    setHoveredCommunity(null)
+                  }
+                  setDrag(next)
+                }}
+                onDrop={review}
+              />
+            )}
+          </aside>
         </div>
       </div>
     </div>

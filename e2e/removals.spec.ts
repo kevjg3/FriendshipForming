@@ -39,20 +39,21 @@ test('members can add a moment from another interest to the same shared map', as
   expect(await storedCount(page, 'spaceLinks')).toBe(before)
 })
 
-test('two linked posts can be unlinked from the map card, keeping the keyboard there, and undone', async ({ page }) => {
+test('two linked posts can be unlinked from the map drawer, keeping the keyboard there, and undone', async ({ page }) => {
   await page.goto('/?view=moments&focus=nia-firstfriday')
   await settle(page)
   const before = await storedCount(page, 'spaceLinks')
   const spaces = await storedCount(page, 'spaces')
   const linked = page.getByTestId('rf__edge-accepted-nia-firstfriday')
   await expect(linked).toHaveCount(1)
-  await page.getByRole('button', { name: 'Unlink from Half Light Gallery' }).press('Enter')
+  await page.getByTestId('rf__node-nia-firstfriday').getByRole('button').click()
+  const card = page.getByRole('dialog', { name: "Nia's moment" })
+  await card.getByRole('button', { name: 'Unlink from Half Light Gallery' }).press('Enter')
   // The link goes, the space stays, and the pair is a possible connection again.
   expect(await storedCount(page, 'spaceLinks')).toBe(before - 1)
   expect(await storedCount(page, 'spaces')).toBe(spaces)
   await expect(linked).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Connect moments' })).toBeVisible()
-  const card = page.getByRole('region', { name: 'Moment details' })
   expect(await card.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   await page.getByRole('button', { name: 'Undo' }).click()
   expect(await storedCount(page, 'spaceLinks')).toBe(before)

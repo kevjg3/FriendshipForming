@@ -57,8 +57,9 @@ export function postInterestHref(ids: readonly string[]): string {
 }
 
 /** Where a moment lives in the constellation. */
-export function momentGraphHref(moment: Moment): string {
-  return exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_MAP_INTERESTS), focus: moment.id })
+export function momentGraphHref(moment: Moment, { open = false } = {}): string {
+  const href = exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_MAP_INTERESTS), focus: moment.id })
+  return open ? `${href}&${new URLSearchParams({ m: moment.id })}` : href
 }
 
 /**

@@ -11,6 +11,7 @@ interface SheetProps {
   children: ReactNode
   /** Where the panel sits on a laptop. On a phone it is always a bottom sheet. */
   desktop?: 'side' | 'center'
+  toolbar?: ReactNode
   footer?: ReactNode
   hideTitle?: boolean
 }
@@ -23,7 +24,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea, input, select, [ta
  * One overlay for both devices: a swipeable bottom sheet on a phone, a side drawer or centred
  * dialog on a laptop. Escape and the scrim close it, and focus stays inside while it is open.
  */
-export function Sheet({ open, onClose, title, children, desktop = 'side', footer, hideTitle = false }: SheetProps) {
+export function Sheet({ open, onClose, title, children, desktop = 'side', toolbar, footer, hideTitle = false }: SheetProps) {
   const isDesktop = useIsDesktop()
   const reduceMotion = useReducedMotion()
   const dragControls = useDragControls()
@@ -127,7 +128,10 @@ export function Sheet({ open, onClose, title, children, desktop = 'side', footer
                 <X size={20} aria-hidden />
               </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
+            {toolbar && <div className="shrink-0 px-5 pb-3">{toolbar}</div>}
+            <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 ${toolbar ? 'border-t border-line/70 pt-1 [scrollbar-width:thin] [scrollbar-color:var(--color-line)_transparent]' : ''}`}>
+              {children}
+            </div>
             {footer && <footer className="shrink-0 border-t border-line px-5 py-3">{footer}</footer>}
           </motion.div>
         </div>

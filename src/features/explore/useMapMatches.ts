@@ -20,21 +20,26 @@ interface MapMatch {
   pairs: MatchPair[]
 }
 
+/** The best eligible reply and all other eligible pairs for one moment. */
+export function matchMoment(db: Db, viewerId: Id, target: Moment, mine: readonly Moment[] = momentsBy(db, viewerId)): MapMatch | undefined {
+  if (!canDiscoverMoment(db, viewerId, target)) return
+  const pairs = mine.flatMap<MatchPair>((own) => {
+    const score = overlapScore(own.interestIds, target.interestIds)
+    if (score === 0) return []
+    const verdict = connectVerdict(db, viewerId, own.id, target.id)
+    return verdict.ok ? [{ ownId: own.id, shared: verdict.shared, score }] : []
+  }).sort((a, b) => b.score - a.score)
+  const best = pairs[0]
+  if (best) return { target, ownId: best.ownId, shared: best.shared, pairs }
+}
+
 /** One entry per actionable post, even if several of your moments could connect to it. */
 export function mapMatches(db: Db, viewerId: Id): Map<Id, MapMatch> {
   const matches = new Map<Id, MapMatch>()
   const mine = momentsBy(db, viewerId)
   for (const target of db.moments) {
-    if (!canDiscoverMoment(db, viewerId, target)) continue
-    const pairs = mine
-      .flatMap<MatchPair>((own) => {
-        const score = overlapScore(own.interestIds, target.interestIds)
-        if (score === 0) return []
-        const verdict = connectVerdict(db, viewerId, own.id, target.id)
-        return verdict.ok ? [{ ownId: own.id, shared: verdict.shared, score }] : []
-      })
-      .sort((a, b) => b.score - a.score)
-    if (pairs.length > 0) matches.set(target.id, { target, ownId: pairs[0].ownId, shared: pairs[0].shared, pairs })
+    const match = matchMoment(db, viewerId, target, mine)
+    if (match) matches.set(target.id, match)
   }
   return matches
 }
