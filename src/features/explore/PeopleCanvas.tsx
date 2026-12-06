@@ -401,7 +401,8 @@ export function PeopleCanvas() {
             initialCenter={DISCOVERY_CENTER}
             onZoom={(zoom) => setShowCrossLinks(zoom >= CROSS_LINK_ZOOM)}
             focus={camera}
-            inset={{ bottom: 40 }}
+            // Room for the hint below the map: one line on a laptop, two on a phone.
+            inset={{ bottom: isDesktop ? 40 : 64 }}
           >
             <CommunityRegions regions={groupRegions.length ? [...regions, ...groupRegions] : regions}
               focused={highlightedCommunity} label={communityLabel} hidden={picking}

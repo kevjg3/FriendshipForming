@@ -63,7 +63,8 @@ test.describe('constellation gestures', () => {
       { id: 'match', owner: 'alex', interests: ['books'] },
       { id: 'unrelated', owner: 'taylor', interests: ['music'] },
     ] })
-    await page.goto('/?view=moments')
+    // The map opens around you; focus brings the unrelated photo into view, as panning to it would.
+    await page.goto('/?view=moments&focus=unrelated')
     await settle(page)
     const before = await storedCount(page, 'connections')
     await drag(page, page.getByRole('button', { name: /Your moment at mine place/ }), page.getByTestId('rf__node-unrelated'))

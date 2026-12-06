@@ -19,6 +19,19 @@ export async function uploadMomentPhoto(page: Page): Promise<void> {
   await page.getByRole('img', { name: 'Your photo', exact: true }).waitFor()
 }
 
+/**
+ * The first of these elements a person can see and tap. Maps open at a readable zoom and pan to the
+ * rest, so some photos sit past the edge or under the controls; hit-testing the centre skips those.
+ */
+export async function firstOnScreen(locator: Locator): Promise<Locator> {
+  const index = await locator.evaluateAll((elements) => elements.findIndex((element) => {
+    const { x, y, width, height } = element.getBoundingClientRect()
+    return element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  }))
+  if (index < 0) throw new Error('None of these elements is on screen')
+  return locator.nth(index)
+}
+
 /** Press on one element, move in steps (so drag handlers see real movement), and release on another. */
 export async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
   const start = await from.boundingBox()

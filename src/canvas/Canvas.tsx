@@ -58,10 +58,10 @@ export const EDGE_PADDING = { top: 64, left: 36, right: 68, bottom: 44 }
 /* On a phone the left margin is small, but the right keeps the zoom buttons' column clear (44px + margin). */
 const NARROW = { width: 640, left: 14, right: 62 }
 /*
- * Labels hang below or above (and spill either side of) their node, outside the box fitView measures. Keep
- * this much extra room when fitting so edge labels never fall into the clipped margin.
+ * Labels hang below (and spill either side of) their node, outside the box fitView measures. Keep this much
+ * extra room when fitting so edge labels never fall into the clipped margin. Below holds a name and a place line.
  */
-const LABEL_ROOM = { top: 40, bottom: 40, side: 40 }
+const LABEL_ROOM = { top: 40, bottom: 56, side: 40 }
 /* Labels keep their on-screen size down to the smallest fitted zoom (zooming out further by hand
    shrinks them), and drop their second line below DETAIL_ZOOM unless hovered, focused or selected. */
 const MAX_FIT_ZOOM = 1.15
