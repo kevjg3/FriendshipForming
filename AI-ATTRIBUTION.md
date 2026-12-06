@@ -102,6 +102,8 @@ An existing test required map text to remain at least 14px on a laptop. When one
 
 **34. Colors for plan answers (12/3).** I wanted the answer buttons on a plan to show what someone picked at a glance, so I decided a chosen "I'm in" should be green, "Maybe" yellow, and "Can't make it" red. AI made the change, added a green color for light and dark mode, and added a test that checks each color. It also colored the answers shown next to each person's name to match.
 
+**35. Checking the map redesign (12/6).** After a teammate's map redesign was merged (PR #68), I asked AI to make sure it did not break the app and that the tests still passed. Build, lint and unit tests passed, but 12 browser tests failed. Most assumed the old maps that fit every photo on screen, while the new moments and people maps open zoomed in around you and pan to the rest. I chose to keep the new design and update those tests. AI also fixed two real problems the tests found: on a shared space map, the label under the bottom photo was hidden by the plan bar, and on a phone the people map's tip covered photos.
+
 ## Code and assets from other sources
 
 - Photos are hot-linked from Unsplash by fixed photo ID (see `src/data/people.ts` and `src/data/moments.ts`).

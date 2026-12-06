@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import type { Db } from '../src/data/types'
-import { arrange, settle, storedCount } from './helpers'
+import { arrange, firstOnScreen, settle, storedCount } from './helpers'
 
 /** The map is a drill-down: interests first, then into one interest's moments or people, and back out. */
 
@@ -61,7 +61,7 @@ test('match cues lead to a specific pair of moments from both map views', async 
   await expect(page.getByText(/\d+ moments? match(es)? one of yours/)).toBeVisible()
   await page.getByRole('button', { name: /^See \d+ moments?$/ }).click()
   await settle(page)
-  await page.getByRole('button', { name: /, Match$/ }).first().click()
+  await (await firstOnScreen(page.getByRole('button', { name: /, Match$/ }))).click()
   await expect(page.getByRole('dialog').getByText(/both posted about/)).toBeVisible()
   const connect = page.getByRole('link', { name: 'Connect moments' })
   await expect(connect).toHaveAttribute('href', /\/connect\/.+\?with=.+/)
@@ -69,7 +69,7 @@ test('match cues lead to a specific pair of moments from both map views', async 
   await expect(page.getByRole('button', { name: /Send connection|Add to (our |the )?space/i }).first()).toBeVisible()
   await page.goto('/?view=people&i=books')
   await settle(page)
-  await page.getByRole('button', { name: /, Match$/ }).first().click()
+  await (await firstOnScreen(page.getByRole('button', { name: /, Match$/ }))).click()
   await expect(connect).toHaveAttribute('href', /\/connect\/.+\?with=.+/)
 })
 

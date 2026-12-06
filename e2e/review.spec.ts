@@ -272,7 +272,8 @@ test('buttons that do different things have different names for screen readers',
   expect(new Set(addNames).size).toBe(addNames.length)
 
   await page.goto('/?view=moments')
-  const mine = await page.getByRole('button', { name: /^Your moment at / }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
+  // These take their name from their content (a hidden "Your moment at" line, then the caption).
+  const mine = await page.getByRole('button', { name: /^Your moment at / }).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent))
   expect(new Set(mine).size).toBe(mine.length)
 })
 
