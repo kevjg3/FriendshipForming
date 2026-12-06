@@ -20,7 +20,7 @@ export function SpaceRow({ space }: { space: Space }) {
   const unread = unreadMessages(db, space.id, me.id)
   const planLabel = plan ? (planIsSet(plan, space) ? 'Plan set' : plan.status === 'proposed' ? 'Plan proposed' : plan.status === 'cancelled' ? 'Plan cancelled' : 'Plan in draft') : null
   return (
-    <Link to={`/space/${space.id}`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-soft hover:border-ink/25">
+    <Link to={`/space/${space.id}?tab=chat`} className="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-soft hover:border-ink/25">
       {space.kind === 'pair' && others[0] ? <Avatar profile={others[0]} size={52} /> : <AvatarStack profiles={others} size={36} max={3} />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
