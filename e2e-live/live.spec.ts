@@ -271,6 +271,7 @@ for (const where of ['Profile', 'Post'] as const) {
     if (where === 'Post') await chip('Chess').click()
     await expect(chip('Chess')).toHaveAttribute('aria-pressed', 'true')
 
+    await page.getByText('Interests you created').click()
     await remove.click()
     await expect(chip('Chess')).toHaveCount(0)
     await chip('Film').click()
@@ -291,6 +292,7 @@ test('when the server refuses to delete an interest, it comes back still ticked,
   const { api, chip, remove } = await interestsBackend(page, ['books', 'chess'])
   await page.route(SAVE, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: '40001', message: 'Interest is in use' }) }))
   await page.goto('/profile?tab=interests')
+  await page.getByText('Interests you created').click()
   await remove.click()
   await expect(page.getByText('That interest wasn’t deleted. It may be in use, or your profile may have changed.')).toBeVisible()
   await expect(chip('Chess')).toHaveAttribute('aria-pressed', 'true')
