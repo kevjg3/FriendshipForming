@@ -217,11 +217,11 @@ export function MomentsCanvas() {
             {armedId && !drag && <button type="button" className="pointer-events-auto grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface" aria-label="Cancel pairing" onClick={() => setArmedId(null)}><X size={16} aria-hidden /></button>}
           </div>
         </div>
-        <aside className="relative z-10 flex max-h-[42%] min-h-0 shrink-0 flex-col border-t border-line/70 bg-surface text-ink md:max-h-none md:w-80 md:border-t-0 md:border-l xl:w-96">
+        <aside className="relative z-10 flex max-h-[46%] min-h-0 shrink-0 flex-col border-t border-line/70 bg-surface text-ink [--color-surface:#292d43] [--color-ink:#f4f5fa] [--color-ink-muted:#b5b9ce] [--color-line:#484d67] md:max-h-none md:w-80 md:border-t-0 md:border-l xl:w-96">
         {(showDetail || results.length === 0) && <section
           aria-label={showDetail ? 'Moment details' : 'Discovery results'}
           tabIndex={-1}
-          className={`relative overflow-y-auto px-4 py-3 focus-visible:outline focus-visible:outline-lavender md:px-5 md:py-4 ${results.length > 0 ? 'max-h-[42%] shrink-0 border-b border-line/70 md:max-h-[53%]' : ''}`}
+          className={`relative overflow-y-auto px-4 py-3 [scrollbar-color:#626880_#292d43] [scrollbar-width:thin] focus-visible:outline focus-visible:outline-lavender md:px-5 md:py-4 ${results.length > 0 ? 'max-h-[38%] shrink-0 border-b border-line/70 md:max-h-[50%]' : ''}`}
         >
           {showDetail && (
             <button type="button" onClick={closeDetail} aria-label="Close" className="absolute top-2 right-2 grid size-9 place-items-center rounded-full hover:bg-canvas"><X size={19} aria-hidden /></button>

@@ -93,14 +93,15 @@ export function MomentTray({ items, selected, postHref, defaultOpen, previewLink
         <h2 className="hidden flex-1 font-display text-xl md:block">Your moments</h2>
         {items.length === 0 && <Link to={postHref} className={buttonClass({ size: 'sm', variant: 'secondary' })}><Plus size={16} aria-hidden /> Post a moment</Link>}
       </div>
-      <div id={itemsId} className={`min-h-0 flex-1 overflow-y-auto ${open ? '' : 'hidden md:block'}`}>
+      <div id={itemsId} className={`min-h-0 flex-1 flex-col ${open ? 'flex' : 'hidden md:flex'}`}>
         {items.length > 0 && (
           <>
-          <p className="mb-3 mt-1 text-sm text-ink-muted">Drag one of your moments onto a matching photo to connect. You can also select both photos.</p>
-          <ul className="space-y-2 pb-1" aria-label="Moments you can contribute">
+          <p className="shrink-0 pb-3 pt-2 text-sm leading-snug text-ink-muted">Drag one of your moments onto a matching photo to connect.</p>
+          <ul className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-1 [scrollbar-color:#626880_#292d43] [scrollbar-width:thin]" aria-label="Moments you can contribute">
             {items.map(({ moment, criteria, shared, targets }) => {
               const title = moment.caption.trim() || moment.place
               const tags = formatInterests([...new Set([...criteria, ...shared])], 3)
+              const active = selected === moment.id || ghost?.id === moment.id
               return (
                 <li key={moment.id}>
                   <button
@@ -121,18 +122,18 @@ export function MomentTray({ items, selected, postHref, defaultOpen, previewLink
                       if (event.detail > 0 && suppressClick.current) return
                       onChoose(moment.id, event.detail === 0)
                     }}
-                    className={`flex w-full cursor-grab select-none items-center gap-3 rounded-xl border p-2 text-left active:cursor-grabbing ${selected === moment.id || ghost?.id === moment.id ? 'border-lavender bg-lavender-soft' : 'border-line/55 bg-canvas/65 hover:border-lavender'}`}
+                    className={`group flex w-full cursor-grab select-none items-center gap-2.5 rounded-2xl bg-[#363b54] p-2.5 text-left hover:bg-[#404660] focus-visible:outline-2 focus-visible:outline-lavender active:cursor-grabbing ${active ? 'ring-1 ring-inset ring-star' : ''}`}
                   >
                     <span className="sr-only">Your moment at {moment.place}: </span>
-                    <span className="w-16 shrink-0">
-                      <Photo photo={moment.photo} alt="" width={64} ratio={1} className="rounded-lg" />
+                    <span className="w-16 shrink-0 rounded-full xl:w-[4.25rem]">
+                      <Photo photo={moment.photo} alt="" width={68} ratio={1} className="rounded-full" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-sm font-semibold leading-tight">{title}</span>
-                      <span className="mt-1 block truncate text-xs text-ink-muted">{tags}</span>
-                      <span className="mt-1 block text-xs font-semibold text-lavender-ink">Matches {targets.length} {targets.length === 1 ? 'moment' : 'moments'}</span>
+                      <span className="block break-words text-sm font-semibold leading-snug">{title}</span>
+                      <span className="mt-1 block break-words text-xs text-ink-muted">{tags}</span>
+                      <span className="mt-1.5 block text-xs text-ink-muted">Matches {targets.length} {targets.length === 1 ? 'moment' : 'moments'} across all pages</span>
                     </span>
-                    <span data-drag-grip className="flex h-12 w-6 shrink-0 touch-none items-center justify-center rounded-md border border-line text-ink-muted" aria-hidden>
+                    <span data-drag-grip className="flex h-11 w-7 shrink-0 touch-none items-center justify-center rounded-lg text-ink-muted group-hover:bg-surface group-hover:text-ink" aria-hidden>
                       <Grip size={16} className="pointer-events-none" />
                     </span>
                   </button>
@@ -152,7 +153,7 @@ export function MomentTray({ items, selected, postHref, defaultOpen, previewLink
             </svg>
           )}
           <div className="absolute w-16 -translate-x-1/2 -translate-y-full drop-shadow-lg" style={{ left: ghost.x + 24, top: ghost.y - 14 }}>
-            <Photo photo={photo} alt="" width={64} ratio={1} className="rounded-xl border-2 border-lavender" eager />
+            <Photo photo={photo} alt="" width={64} ratio={1} className="rounded-full border-2 border-lavender" eager />
           </div>
         </div>, document.body,
       )}
