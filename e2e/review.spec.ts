@@ -255,6 +255,21 @@ test('on a phone, a space with unread messages opens on the chat', async ({ page
   await expect(page.getByPlaceholder('Write a message')).toBeVisible()
 })
 
+test('reopening a read conversation from Chats shows the message composer', async ({ page }) => {
+  await page.goto('/chats')
+  const conversation = page.getByRole('link', { name: /You \+ Nia/ })
+  const composer = page.getByPlaceholder('Write a message')
+  await expect(conversation).toContainText(/\d+ unread/)
+  await conversation.click()
+  await expect(composer).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(conversation).toBeVisible()
+  await expect(conversation).not.toContainText('unread')
+  await conversation.click()
+  await expect(composer).toBeVisible()
+})
+
 test('a map key explains what the lines mean', async ({ page }) => {
   await page.goto('/?view=moments')
   await page.getByRole('button', { name: 'Map key' }).click()
