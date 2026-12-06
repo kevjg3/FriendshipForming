@@ -96,9 +96,11 @@ export function InterestPicker({ value, onChange, suggested = [], initialQuery =
   const trimmed = query.trim()
   const matches = searchInterests(trimmed)
   const exact = existingInterest(trimmed)
-  const duplicate = draftName !== null ? existingInterest(draftName) : undefined
-  const problem = draftName !== null ? interestNameProblem(draftName) : null
-  const similar = draftName !== null ? similarInterests(draftName) : []
+  // the new interest appears in local searches before its save finishes
+  const editingName = draftName !== null && !creating
+  const duplicate = editingName ? existingInterest(draftName) : undefined
+  const problem = editingName ? interestNameProblem(draftName) : null
+  const similar = editingName ? similarInterests(draftName) : []
   const canShowAll = !trimmed && shownRoots.length < roots.length
   const canOfferCreation = !trimmed || (trimmed.length >= 3 && !exact && !interestNameProblem(trimmed))
 
