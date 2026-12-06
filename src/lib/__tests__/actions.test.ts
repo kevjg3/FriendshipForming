@@ -239,10 +239,11 @@ describe('moments and profile', () => {
 })
 
 describe('merging interests', () => {
-  it('combines two different interests and refuses a third', () => {
-    expect(mergeVerdict([], 'coffee', 'books')).toEqual({ ok: true, pair: ['books', 'coffee'] })
-    expect(mergeVerdict([], 'books', 'books')).toMatchObject({ ok: false })
-    expect(mergeVerdict(['books', 'coffee'], 'art', 'music')).toMatchObject({ ok: false, reason: expect.stringContaining('Separate') })
+  it('adds up to three distinct interests without replacing a criterion', () => {
+    expect(mergeVerdict(['books'], 'coffee')).toEqual({ ok: true, interests: ['books', 'coffee'] })
+    expect(mergeVerdict(['books', 'coffee'], 'art')).toEqual({ ok: true, interests: ['books', 'coffee', 'art'] })
+    expect(mergeVerdict(['books'], 'books')).toMatchObject({ ok: false })
+    expect(mergeVerdict(['books', 'coffee', 'art'], 'music')).toMatchObject({ ok: false, reason: expect.stringContaining('Remove') })
   })
 })
 

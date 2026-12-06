@@ -3,9 +3,12 @@ import { TaggedFriends } from './TaggedFriends'
 import { ConnectionTip } from './ConnectionTip'
 import { DeleteMoment } from './DeleteMoment'
 import { MomentConnections } from './MomentConnections'
-import { Bookmark, CalendarDays, MapPin, Network } from 'lucide-react'
-import { Link } from 'react-router'
-import { momentGraphHref, useMomentSheet } from '../features/explore/useExplore'
+import { Bookmark, CalendarDays, Link2, MapPin, Network } from 'lucide-react'
+import { Link, useMatch } from 'react-router'
+import { neighborhoodDistance } from '../features/explore/discoveryLocation'
+import { momentGraphHref, useExplore, useMomentSheet } from '../features/explore/useExplore'
+import { matchHref, matchMoment } from '../features/explore/useMapMatches'
+import { formatInterests } from '../lib/interests'
 import { discoverMoments, getMoment, getProfile, isSaved } from '../lib/selectors'
 import { overlapScore } from '../lib/score'
 import { useDb, useMe } from '../lib/store'
@@ -26,6 +29,8 @@ export function MomentSheet() {
   const db = useDb()
   const me = useMe()
   const sheet = useMomentSheet()
+  const onExplore = useMatch('/')
+  const { mode, view } = useExplore()
   const moment = sheet.openId ? getMoment(db, sheet.openId) : undefined
   const owner = moment ? getProfile(db, moment.ownerId) : undefined
 
@@ -40,6 +45,10 @@ export function MomentSheet() {
   const mine = owner.id === me.id
   const saved = isSaved(db, me.id, moment.id)
   const cta = momentCta(db, me.id, moment)
+  const onMomentsMap = Boolean(onExplore && mode === 'constellation' && view === 'moments')
+  const match = onMomentsMap && !mine ? matchMoment(db, me.id, moment) : undefined
+  const distance = onMomentsMap && !mine ? neighborhoodDistance(me.neighborhood, moment.neighborhood) : undefined
+  const action = match ? { to: matchHref(match), label: 'Connect moments', icon: Link2, variant: 'primary' as const } : cta
   const related = discoverMoments(db, me, [])
     .filter((other) => other.id !== moment.id && overlapScore(other.interestIds, moment.interestIds) > 0)
     .sort((a, b) => overlapScore(b.interestIds, moment.interestIds) - overlapScore(a.interestIds, moment.interestIds))
@@ -53,9 +62,9 @@ export function MomentSheet() {
       title={mine ? 'Your moment' : `${owner.name}'s moment`}
       footer={
         <div className="flex items-center gap-2">
-          {cta?.to ? (
-            <Link replace to={cta.to} className={`${buttonClass({ variant: cta.variant })} flex-1`}>
-              <cta.icon size={18} aria-hidden /> {cta.label}
+          {action?.to ? (
+            <Link replace to={action.to} className={`${buttonClass({ variant: action.variant })} flex-1`}>
+              <action.icon size={18} aria-hidden /> {action.label}
             </Link>
           ) : (
             <Link replace to="/profile" className={`${buttonClass({ variant: 'secondary' })} flex-1`}>
@@ -89,6 +98,10 @@ export function MomentSheet() {
             <dt className="sr-only">Place</dt>
             <dd>
               {moment.place} · {moment.neighborhood}
+              {distance !== undefined && <span className="block text-sm">
+                {distance === 0 ? 'Same listed neighborhood'
+                  : distance < 1 ? 'Neighborhood centers are less than 1 mi apart' : `About ${Math.round(distance)} mi between neighborhood centers`}
+              </span>}
             </dd>
           </div>
           <div className="flex items-center gap-2">
@@ -102,7 +115,9 @@ export function MomentSheet() {
             <InterestTag key={id} id={id} />
           ))}
         </div>
-        {cta?.hint && <ConnectionTip hint={cta.hint} action={cta.hintAction} />}
+        {onMomentsMap && moment.activity && <p className="text-sm text-ink-muted">{moment.activity}</p>}
+        {match ? <ConnectionTip hint={`You and ${owner.name} both posted about ${formatInterests(match.shared, 3)}.`} />
+          : cta?.hint && <ConnectionTip hint={cta.hint} action={cta.hintAction} />}
         {!mine && <SharedLine mine={me.interestIds} theirs={moment.interestIds} />}
         <Link replace to={momentGraphHref(moment)} className={buttonClass({ variant: 'ghost', size: 'sm' })}>
           <Network size={16} aria-hidden /> See where this sits on the map

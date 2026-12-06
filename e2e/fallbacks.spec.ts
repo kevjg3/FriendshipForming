@@ -9,7 +9,7 @@ test.describe('without dragging', () => {
     await page.getByRole('button', { name: 'Coffee', exact: true }).click()
     await expect(page).toHaveURL(/i=books%2Ccoffee/)
     await expect(page.getByRole('heading', { name: 'Books + Coffee' })).toBeVisible()
-    await page.getByRole('button', { name: /^Separate Books/ }).click()
+    await page.getByRole('button', { name: 'Clear combination' }).click()
     await expect(page).not.toHaveURL(/i=/)
   })
 
@@ -70,11 +70,10 @@ test.describe('without dragging', () => {
     await expect(page.getByRole('heading', { name: 'Books', exact: true })).toBeVisible()
 
     // "Combine with" in the card is the keyboard path to the merge.
-    await page.getByRole('button', { name: /^Coffee \d+$/ }).focus()
-    await page.keyboard.press('Enter')
+    await page.getByLabel('Combine with').selectOption('coffee')
     await expect(page.getByRole('heading', { name: 'Books + Coffee' })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Explore both' }).focus()
+    await page.getByRole('button', { name: /^Explore \d+ moments?$/ }).focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/view=moments/)
   })

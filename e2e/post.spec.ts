@@ -1,6 +1,16 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { settle, storedCount } from './helpers'
+import { settle, storedCount, uploadMomentPhoto } from './helpers'
+
+const interestSearch = (page: Page) => page.getByLabel('Search interests', { exact: true })
+const createInterest = (page: Page) => page.getByRole('button', { name: 'Create interest', exact: true })
+const confirmInterest = (page: Page) => page.getByRole('button', { name: 'Create', exact: true })
+
+async function startInterest(page: Page, name: string) {
+  await interestSearch(page).fill(name)
+  await createInterest(page).click()
+  await expect(page.getByLabel('Interest name')).toHaveValue(name)
+}
 
 test('posting a moment validates the form, then shows it in the constellation, the profile and other people’s feeds', async ({ page }) => {
   await page.goto('/post')
@@ -12,13 +22,11 @@ test('posting a moment validates the form, then shows it in the constellation, t
   await expect(page.getByText('Tag at least one interest so the right people find it.')).toBeVisible()
   expect(await storedCount(page, 'moments')).toBe(before)
 
-  const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Upload a photo' }).click()
-  await (await chooser).setFiles({
-    name: 'gallery-photo.png', mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64'),
-  })
-  await expect(page.getByRole('button', { name: 'Choose a different photo' })).toBeVisible()
+  await uploadMomentPhoto(page)
+  await expect(page.getByRole('button', { name: 'Replace photo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Remove photo' }).click()
+  await expect(page.getByText('Your photo goes here')).toBeVisible()
+  await uploadMomentPhoto(page)
   const nia = page.getByRole('button', { name: 'Nia', exact: true })
   await nia.click()
   await expect(nia).toHaveAttribute('aria-pressed', 'true')
@@ -34,7 +42,9 @@ test('posting a moment validates the form, then shows it in the constellation, t
   await expect(page.getByText('Your moment is live')).toBeVisible()
   await expect(page).toHaveURL(/view=moments/)
   expect(await storedCount(page, 'moments')).toBe(before + 1)
-  await expect(page.getByRole('button', { name: /^Your moment at Second Story Books/ })).toBeVisible()
+  const detail = page.getByRole('dialog', { name: 'Your moment' })
+  await expect(detail.getByRole('heading', { name: 'Your moment' })).toBeVisible()
+  await expect(detail.getByText('Second Story Books · Old City', { exact: true })).toBeVisible()
 
   await page.goto('/profile')
   await expect(page.getByRole('button', { name: /Second Story Books/ }).first()).toBeVisible()
@@ -58,21 +68,20 @@ test('posting a moment validates the form, then shows it in the constellation, t
 
 test('posting about something new starts that interest for everyone, as its own cluster', async ({ page }) => {
   await page.goto('/post')
-  await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
+  await uploadMomentPhoto(page)
   await page.getByLabel("What's the moment?").fill('First time on the wall at the bouldering gym.')
   await page.getByLabel('Place').fill('Iron Rock Gym')
 
   // Nothing called this exists yet, so the picker offers to start it.
-  await page.getByLabel('Find or start an interest').fill('Rock climbing')
-  await expect(page.getByText('Start “Rock climbing”')).toBeVisible()
-  await page.getByRole('button', { name: 'Start it' }).click()
+  await startInterest(page, 'Rock climbing')
+  await expect(page.getByLabel('Parent interest (optional)')).toHaveValue('')
+  await confirmInterest(page).click()
   await expect(page.getByRole('button', { name: 'Remove Rock climbing' })).toBeVisible()
 
   // A subtopic under it, started the same way.
-  await page.getByLabel('Find or start an interest').fill('Bouldering')
-  await page.getByRole('button', { name: /^Where it belongs/ }).click()
-  await page.locator('[data-id="rock-climbing"]').click()
-  await page.getByRole('button', { name: 'Start it' }).click()
+  await startInterest(page, 'Bouldering')
+  await page.getByLabel('Parent interest (optional)').selectOption('rock-climbing')
+  await confirmInterest(page).click()
   await expect(page.getByRole('button', { name: 'Remove Rock climbing › Bouldering' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Publish moment' }).click()
@@ -102,17 +111,17 @@ function overlaps(a: { x: number; y: number; width: number; height: number }, b:
 test('when a filter matches nobody else, the message sits beside you on the map instead of over you', async ({ page }) => {
   // An interest only you have posted in, so the filtered maps have nobody else to show.
   await page.goto('/post')
-  await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
+  await uploadMomentPhoto(page)
   await page.getByLabel("What's the moment?").fill('Trying the new wall.')
   await page.getByLabel('Place').fill('Iron Rock Gym')
-  await page.getByLabel('Find or start an interest').fill('Rock climbing')
-  await page.getByRole('button', { name: 'Start it' }).click()
+  await startInterest(page, 'Rock climbing')
+  await confirmInterest(page).click()
   await page.getByRole('button', { name: 'Publish moment' }).click()
   await expect(page.getByText('Your moment is live')).toBeVisible()
 
   for (const [view, message] of [
     ['moments', 'Other people’s moments under Rock climbing show up here when they post.'],
-    ['people', 'Nobody here matches this filter yet.'],
+    ['people', 'Nobody has posted a moment matching every selected interest yet.'],
   ] as const) {
     await page.goto(`/?view=${view}&i=rock-climbing`)
     await settle(page)
@@ -131,32 +140,17 @@ test('when a filter matches nobody else, the message sits beside you on the map 
   }
 })
 
-test('custom interests can nest under a subtopic', async ({ page }, info) => {
+test('custom interests can nest under a subtopic', async ({ page }) => {
   await page.goto('/post')
-  await page.getByLabel('Find or start an interest').fill('Pocket poetry')
-  const trigger = page.getByRole('button', { name: /^Where it belongs/ })
-  await trigger.click()
-  const books = page.locator('[data-id="books"]')
-  const poetry = page.getByRole('button', { name: 'Poetry & zines', exact: true })
-  await expect(poetry).toBeHidden()
-  if (info.project.name === 'phone') {
-    await books.tap()
-    await page.getByRole('button', { name: 'Back', exact: true }).last().tap()
-    await books.tap()
-  } else {
-    await books.hover()
-    await expect(poetry).toBeVisible()
-    await books.focus()
-    await books.press('ArrowRight')
-    await expect(page.getByRole('button', { name: 'Use Books' })).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(trigger).toBeFocused()
-    await trigger.click()
-    await books.hover()
-  }
-  await poetry.click()
-  await expect(trigger).toContainText('Books › Poetry & zines')
-  await page.getByRole('button', { name: 'Start it' }).click()
+  await startInterest(page, 'Pocket poetry')
+  await expect(page.getByRole('list', { name: 'Similar interests' })).toContainText('Poetry & zines')
+  const name = page.getByLabel('Interest name')
+  await name.fill('pOeTrY & ZiNeS')
+  await expect(page.getByText(/already exists/)).toBeVisible()
+  await expect(confirmInterest(page)).toBeDisabled()
+  await name.fill('Pocket poetry')
+  await page.getByLabel('Parent interest (optional)').selectOption({ label: 'Books › Poetry & zines' })
+  await confirmInterest(page).click()
   await expect(page.getByRole('button', { name: 'Remove Books › Poetry & zines › Pocket poetry' })).toBeVisible()
 })
 
@@ -179,30 +173,32 @@ const myInterests = (page: Page): Promise<string[]> =>
 async function openInterests(page: Page) {
   await page.goto('/profile')
   await page.getByRole('tab', { name: /^Interests/ }).click()
-  await expect(page.getByLabel('Find or start an interest')).toBeVisible()
+  await expect(interestSearch(page)).toBeVisible()
 }
 
+const openCreatedInterests = (page: Page) => page.getByText('Interests you created', { exact: true }).click()
 const chip = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const deleteButton = (page: Page, name: string) => chip(page, `Delete interest “${name}”`)
 const undoDelete = (page: Page, name: string) => page.getByRole('status').filter({ hasText: `Deleted “${name}”` }).getByRole('button', { name: 'Undo' })
 
 test('a creator can delete an accidental interest after reopening the picker, without searching', async ({ page }) => {
   await page.goto('/post')
-  const search = page.getByLabel('Find or start an interest')
-  await search.fill('Accidental interest')
-  await page.getByRole('button', { name: 'Start it' }).click()
+  const search = interestSearch(page)
+  await startInterest(page, 'Accidental interest')
+  await confirmInterest(page).click()
   await page.getByRole('button', { name: 'Remove Accidental interest' }).click()
   await page.reload()
   await expect(search).toHaveValue('')
   await expect(chip(page, 'Accidental interest')).toHaveAttribute('aria-pressed', 'false')
+  await openCreatedInterests(page)
   await deleteButton(page, 'Accidental interest').click()
   await expect(chip(page, 'Accidental interest')).toHaveCount(0)
   await page.reload()
   await search.fill('Accidental interest')
-  await expect(page.getByText('Start “Accidental interest”')).toBeVisible()
+  await expect(createInterest(page)).toBeVisible()
 })
 
-test('only interests you created can be deleted from their strips, with Undo, on Profile and Post', async ({ page }) => {
+test('only interests you created can be deleted, with Undo, on Profile and Post', async ({ page }) => {
   const anyDelete = page.getByRole('button', { name: /^Delete interest/ })
   const poetry = { id: 'pocket-poetry', name: 'Pocket poetry', parentId: 'books', createdBy: 'maya' }
   await openInterests(page)
@@ -211,39 +207,45 @@ test('only interests you created can be deleted from their strips, with Undo, on
   await storeInterests(page, [poetry, { id: 'kite-flying', name: 'Kite flying', parentId: null, createdBy: 'alex' }])
   await openInterests(page)
   await expect(chip(page, 'Kite flying')).toBeVisible()
+  await openCreatedInterests(page)
   await expect(anyDelete).toHaveCount(1)
   await expect(page.getByText('Yours · in use')).toHaveCount(0)
 
   await deleteButton(page, 'Pocket poetry').click()
   await expect(chip(page, 'Pocket poetry')).toHaveCount(0)
   await undoDelete(page, 'Pocket poetry').click()
+  await openCreatedInterests(page)
   await expect(deleteButton(page, 'Pocket poetry')).toBeVisible()
   expect(await storedInterest(page, 'pocket-poetry')).toEqual(poetry)
   // It was not on the profile before, so Undo does not add it.
   expect(await myInterests(page)).not.toContain('pocket-poetry')
 
   await page.goto('/post')
-  await page.getByLabel('Find or start an interest').fill('Urban beekeeping')
-  await page.getByRole('button', { name: 'Start it' }).click()
+  await startInterest(page, 'Urban beekeeping')
+  await confirmInterest(page).click()
+  await openCreatedInterests(page)
   await expect(anyDelete).toHaveCount(2)
   await expect(deleteButton(page, 'Pocket poetry')).toBeVisible()
   await expect(deleteButton(page, 'Urban beekeeping')).toBeVisible()
 
   // Deleting from the keyboard keeps your place, even though the button you pressed is gone.
   await openInterests(page)
+  await openCreatedInterests(page)
   await deleteButton(page, 'Pocket poetry').press('Enter')
   await expect(chip(page, 'Pocket poetry')).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Choose interests', exact: true })).toBeFocused()
   await openInterests(page)
+  await openCreatedInterests(page)
   await expect(deleteButton(page, 'Urban beekeeping')).toBeVisible()
   await expect(anyDelete).toHaveCount(1)
 })
 
 test('an interest only your profile uses can be deleted right away, and Undo restores it and its tick', async ({ page }) => {
   await openInterests(page)
-  await page.getByLabel('Find or start an interest').fill('Chess club')
-  await page.getByRole('button', { name: 'Start it' }).click()
+  await startInterest(page, 'Chess club')
+  await confirmInterest(page).click()
   await expect(chip(page, 'Chess club')).toHaveAttribute('aria-pressed', 'true')
+  await openCreatedInterests(page)
   await expect(page.getByText('Yours · in use')).toHaveCount(0)
 
   await deleteButton(page, 'Chess club').click()
@@ -260,6 +262,7 @@ test('an interest only your profile uses can be deleted right away, and Undo res
   await openInterests(page)
   await expect(chip(page, 'Chess club')).toHaveAttribute('aria-pressed', 'true')
   await expect(chip(page, 'Music')).toHaveAttribute('aria-pressed', 'true')
+  await openCreatedInterests(page)
   await expect(deleteButton(page, 'Chess club')).toBeVisible()
 })
 
@@ -268,6 +271,7 @@ test('an interest of yours that someone else uses says so instead of offering to
   await storeInterests(page, [{ id: 'chess-club', name: 'Chess club', parentId: null, createdBy: 'maya' }], { maya: ['chess-club'], alex: ['chess-club'] })
   await openInterests(page)
   await expect(chip(page, 'Chess club')).toBeVisible()
+  await openCreatedInterests(page)
   await expect(page.getByText('Yours · in use')).toHaveCount(1)
   await expect(deleteButton(page, 'Chess club')).toHaveCount(0)
   // Taking it off your own profile does not free it.
@@ -276,7 +280,7 @@ test('an interest of yours that someone else uses says so instead of offering to
   await expect(page.getByText('Yours · in use')).toHaveCount(1)
 })
 
-test('interests you created are never hidden under a closed interest or behind "Show all"', async ({ page }) => {
+test('created interests can be managed without opening their categories and picked directly through search', async ({ page }) => {
   await openInterests(page)
   await storeInterests(page, [
     ...Array.from({ length: 12 }, (_, index) => ({ id: `filler-${index}`, name: `Filler ${String(index).padStart(2, '0')}`, parentId: null, createdBy: 'alex' })),
@@ -287,16 +291,17 @@ test('interests you created are never hidden under a closed interest or behind "
   await page.goto('/post')
   await expect(page.getByRole('button', { name: /^Show all/ })).toBeVisible()
   await expect(chip(page, 'Filler 11')).toHaveCount(0)
-  for (const name of ['Zither', 'Tape loops', 'Bebop nights']) {
-    await expect(chip(page, name)).toBeVisible()
-    await expect(deleteButton(page, name)).toBeVisible()
-  }
-  // What they sit under stays unticked, and the rest of it stays closed.
-  for (const name of ['Music', 'Live jazz']) await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'false')
-  for (const name of ['Vinyl digging', 'Late sets']) await expect(chip(page, name)).toHaveCount(0)
+  await expect(chip(page, 'Zither')).toBeVisible()
+  await openCreatedInterests(page)
+  for (const name of ['Zither', 'Tape loops', 'Bebop nights']) await expect(deleteButton(page, name)).toBeVisible()
+  await expect(chip(page, 'Music')).toHaveAttribute('aria-pressed', 'false')
+  await expect(chip(page, 'Live jazz')).toHaveCount(0)
 
-  await chip(page, 'Bebop nights').click()
-  for (const name of ['Music', 'Live jazz', 'Bebop nights']) await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'true')
+  await interestSearch(page).fill('Bebop')
+  await chip(page, 'Music › Live jazz › Bebop nights').click()
+  await expect(chip(page, 'Remove Music › Live jazz › Bebop nights')).toBeVisible()
+  await expect(chip(page, 'Music')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Make it more specific' }).click()
   await expect(chip(page, 'Late sets')).toBeVisible()
 })
 
@@ -311,9 +316,11 @@ test('a long interest name leaves room for its delete button or label', async ({
     { maya: [root.toLowerCase()], alex: [usedRoot.toLowerCase()] },
   )
   await openInterests(page)
+  await openCreatedInterests(page)
   const width = page.viewportSize()!.width
   const controls = [...[root, nested, deepest].map((name) => deleteButton(page, name)), page.getByText('Yours · in use')]
-  for (const control of [...controls, ...names.map((name) => chip(page, name))]) {
+  const namesInList = names.map((name) => page.locator('details').getByText(name, { exact: false }))
+  for (const control of [...controls, ...namesInList]) {
     await expect(control).toBeVisible()
     const box = (await control.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
@@ -326,10 +333,10 @@ test('a long interest name leaves room for its delete button or label', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
 })
 
-for (const how of ['Enter', 'Start it'] as const) {
+for (const how of ['Enter', 'Create interest'] as const) {
   test(`an interest that is not allowed is cleared, with a one-second message (${how})`, async ({ page }) => {
     await page.goto('/post')
-    const search = page.getByLabel('Find or start an interest')
+    const search = interestSearch(page)
     await search.fill('Porn')
     // Timed inside the page, so a busy test machine cannot miss the message or stretch how long it shows.
     const message = page.evaluate(() => new Promise<{ shownFor: number; color: string; danger: string; role: string | null }>((resolve) => {
@@ -350,7 +357,7 @@ for (const how of ['Enter', 'Start it'] as const) {
       watch.observe(document.body, { childList: true, subtree: true, characterData: true })
     }))
     if (how === 'Enter') await search.press('Enter')
-    else await page.getByRole('button', { name: 'Start it' }).click()
+    else await createInterest(page).click()
 
     await expect(search).toHaveValue('')
     const { shownFor, color, danger, role } = await message
@@ -365,7 +372,7 @@ for (const how of ['Enter', 'Start it'] as const) {
 
 test('an interest that is not allowed cannot be chosen with Enter even if it already exists', async ({ page }) => {
   await page.goto('/post')
-  const search = page.getByLabel('Find or start an interest')
+  const search = interestSearch(page)
   await search.waitFor()
   await page.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('moment.db')!)
@@ -388,12 +395,7 @@ test('a tagged friend is told straight away, and finds the post in their own Tag
   await expect(nia.getByRole('heading', { name: 'Connections' }).first()).toBeVisible()
 
   await page.goto('/post')
-  const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Upload a photo' }).click()
-  await (await chooser).setFiles({
-    name: 'photo.png', mimeType: 'image/png',
-    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==', 'base64'),
-  })
+  await uploadMomentPhoto(page)
   await page.getByRole('button', { name: 'Nia', exact: true }).click()
   await page.getByLabel("What's the moment?").fill('Found the zine shelf together.')
   await page.getByLabel('Place').fill('Second Story Books')

@@ -7,6 +7,7 @@ import { LINK_MEANING, LINK_STYLE, type LinkKind } from './edges'
 interface CanvasLegendProps {
   /** The kinds of line this map draws, in the order to explain them. */
   kinds: readonly LinkKind[]
+  description?: string
 }
 
 const SWATCH = { width: 36, height: 10 }
@@ -31,7 +32,7 @@ function Swatch({ kind }: { kind: LinkKind }) {
  * "What do the lines mean?": a small key opened from the map's controls. Closed by default so the
  * map stays uncluttered; Escape or the button closes it again.
  */
-export function CanvasLegend({ kinds }: CanvasLegendProps) {
+export function CanvasLegend({ kinds, description }: CanvasLegendProps) {
   const [open, setOpen] = useState(false)
   const id = useId()
   useCloseOnEscape(open, setOpen)
@@ -41,7 +42,8 @@ export function CanvasLegend({ kinds }: CanvasLegendProps) {
       <IconButton icon={Info} label="Map key" className={open ? '!bg-lavender-soft' : ''} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)} />
       {open && (
         <div id={id} role="group" aria-label="Map key" className="paper absolute top-0 right-full mr-2 w-64 rounded-card border border-line bg-surface p-3 text-ink shadow-lift">
-          <p className="text-sm font-semibold">What the lines mean</p>
+          <p className="text-sm font-semibold">{description ? 'How to read the map' : 'What the lines mean'}</p>
+          {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
           <ul className="mt-2 space-y-2">
             {kinds.map((kind) => (
               <li key={kind} className="flex items-center gap-2.5 text-sm">

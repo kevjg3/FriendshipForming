@@ -1,11 +1,11 @@
 import { expect, test } from './fixtures'
-import { coveredPairs, settle } from './helpers'
+import { coveredPairs, settle, uploadMomentPhoto } from './helpers'
 
 test('post and connection drafts survive refresh and stay scoped to the intended task', async ({ page }) => {
   await page.goto('/post')
   await page.getByLabel("What's the moment?").fill('A draft worth keeping.')
   await page.getByLabel('Place', { exact: true }).fill('Second Story')
-  await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
+  await uploadMomentPhoto(page)
   await page.reload()
   await expect(page.getByLabel("What's the moment?")).toHaveValue('A draft worth keeping.')
   await expect(page.getByLabel('Place', { exact: true })).toHaveValue('Second Story')
@@ -35,7 +35,7 @@ test('posting a first moment returns to the person you wanted to connect with', 
   await page.goto('/connect/alex-corner')
   await page.getByRole('link', { name: 'Post a moment about Indie bookstores', exact: true }).click()
   await expect(page).toHaveURL(/post\?connect=alex-corner/)
-  await page.getByRole('button', { name: 'Use sample photo: Shelves of old books' }).click()
+  await uploadMomentPhoto(page)
   await page.getByLabel("What's the moment?").fill('The poetry shelf at my local bookshop.')
   await page.getByLabel('Place', { exact: true }).fill('Second Story')
   await page.getByRole('button', { name: 'Publish moment', exact: true }).click()

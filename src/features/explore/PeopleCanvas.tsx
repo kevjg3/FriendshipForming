@@ -1,11 +1,9 @@
-import { HandHeart, MessageCircle, UserRound, UserRoundPen, Users, UsersRound } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { HandHeart, MessageCircle, UserRound, UserRoundPen, Users, UsersRound, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Canvas, FOCUS_ZOOM, type CanvasFocus } from '../../canvas/Canvas'
-import { DOCK_WIDTH, DockCard } from '../../canvas/DockCard'
+import { Canvas, type CanvasFocus } from '../../canvas/Canvas'
 import { CanvasHint } from '../../canvas/CanvasHint'
-import { link, type LinkEdge } from '../../canvas/edges'
-import { concentric, distance, type Point } from '../../canvas/geometry'
+import { link } from '../../canvas/edges'
 import type { CanvasNode } from '../../canvas/nodes'
 import { useSyncedNodes } from '../../canvas/useSyncedNodes'
 import { momentCta } from '../../components/momentCta'
@@ -14,72 +12,29 @@ import { Avatar, AvatarStack } from '../../components/ui/Avatar'
 import { Button, buttonClass } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { InterestTag } from '../../components/ui/Chip'
-import { Segmented } from '../../components/ui/Segmented'
 import { toast } from '../../components/ui/Toast'
 import type { Id, Profile, Space } from '../../data/types'
 import { act } from '../../lib/act'
-import { useIsDesktop } from '../../lib/hooks'
-import { formatInterests, matchesAll, sharedInterests } from '../../lib/interests'
+import { useCloseOnEscape, useIsDesktop } from '../../lib/hooks'
+import { commonInterests, formatInterests, interestName, matchesAll, rootOf, rootsOf, sharedInterests } from '../../lib/interests'
 import { photoUrl } from '../../lib/photo'
-import { matchHref, useMapMatches } from './useMapMatches'
-import { overlapScore, personScore } from '../../lib/score'
-import { friendIds, getProfile, momentsBy, peopleInto, relationship } from '../../lib/selectors'
+import { matchHref, useMapMatches, useMapResults } from './useMapMatches'
+import { overlapScore } from '../../lib/score'
+import { getProfile, isBlocked, peopleInto, relationship } from '../../lib/selectors'
+import { DISCOVERY_CENTER, discoveryPositions, socialPaths } from './discoveryLayout'
+import { neighborhoodDistance } from './discoveryLocation'
 import { useDb, useMe } from '../../lib/store'
+import { buildCommunityRegions, CommunityRegions } from './CommunityRegions'
 import { GroupSheet } from './GroupSheet'
 import { useExplore, useMomentSheet } from './useExplore'
 
-/* Lines this map draws, for the map key. */
-const LEGEND = ['accepted', 'pending', 'suggested', 'friend', 'member'] as const
-
+const LEGEND = ['accepted', 'pending', 'friend'] as const
 const ME = 'me'
-const MORE = 'more'
-const CENTER: Point = { x: 0, y: 0 }
-const SUGGESTED_EDGES = 6
 const MIN_GROUP_PICKS = 2
-/** Height of the controls row that floats under the level switch. */
-const SECOND_ROW = 48
-/** How far up (px) a selected node is moved on a phone so the docked card does not cover it. */
-const PHONE_CARD_LIFT = 130
+const CROSS_LINK_ZOOM = 1.2
+const DESKTOP = { me: 92, byDegree: [78, 64, 56, 50], unconnected: 46, label: 118 }
+const PHONE = { me: 82, byDegree: [74, 64, 58, 52], unconnected: 48, label: 98 }
 
-const DESKTOP = {
-  me: 80, person: 62, maxPeople: 17,
-  rings: [{ radiusX: 250, radiusY: 185, capacity: 7 }, { radiusX: 420, radiusY: 300, capacity: 12 }],
-  groupSlots: [{ x: -630, y: -170 }, { x: 630, y: -170 }, { x: -630, y: 170 }, { x: 630, y: 170 }, { x: -640, y: 0 }, { x: 640, y: 0 }],
-}
-const PHONE = {
-  me: 64, person: 52, maxPeople: 6,
-  rings: [{ radiusX: 132, radiusY: 148, capacity: 7 }, { radiusX: 150, radiusY: 290, capacity: 12 }],
-  groupSlots: [{ x: -92, y: -246 }, { x: 92, y: -246 }, { x: -92, y: 250 }, { x: 92, y: 250 }],
-}
-const PHONE_GROUP_SLOTS_EXPANDED = [{ x: -92, y: -390 }, { x: 92, y: -390 }, { x: -92, y: 392 }, { x: 92, y: 392 }]
-
-type Scope = 'everyone' | 'network'
-const SCOPES = [
-  { value: 'everyone', label: 'Everyone' },
-  { value: 'network', label: 'My network' },
-] as const
-
-/** Where a group should sit: the free slot nearest to its members. */
-function assignSlots(groups: Space[], slots: Point[], positions: Map<Id, Point>): Map<Id, Point> {
-  const free = [...slots]
-  const placed = new Map<Id, Point>()
-  for (const group of groups) {
-    if (free.length === 0) break
-    const members = group.memberIds.map((id) => positions.get(id)).filter((point): point is Point => Boolean(point))
-    const anchor = members.length
-      ? { x: members.reduce((sum, point) => sum + point.x, 0) / members.length, y: members.reduce((sum, point) => sum + point.y, 0) / members.length }
-      : free[0]
-    free.sort((a, b) => distance(a, anchor) - distance(b, anchor))
-    placed.set(group.id, free.shift()!)
-  }
-  return placed
-}
-
-/**
- * The people behind the moments. You are in the middle; your connections are placed first, then
- * possible matches, then whoever shares the most with you, and groups sit beside their members.
- * Select someone to see their corner of the network, or pick several people to start a group.
- */
 export function PeopleCanvas() {
   const db = useDb()
   const me = useMe()
@@ -89,193 +44,188 @@ export function PeopleCanvas() {
   const isDesktop = useIsDesktop()
   const spec = isDesktop ? DESKTOP : PHONE
   const [selectedId, setSelectedId] = useState<Id | null>(explore.focus)
-  const [scope, setScope] = useState<Scope>('everyone')
-  const [showAll, setShowAll] = useState(false)
+  const [hoveredId, setHoveredId] = useState<Id | null>(null)
+  const [hoveredCommunity, setHoveredCommunity] = useState<string | null>(null)
+  const [camera, setCamera] = useState<CanvasFocus | null>(explore.focus ? { id: explore.focus } : null)
+  const [showCrossLinks, setShowCrossLinks] = useState(false)
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<Id[]>([])
   const [groupOpen, setGroupOpen] = useState(false)
   const interestsKey = explore.interests.join(',')
+  const searching = explore.interests.length > 0
+  const results = useMapResults(db, me, explore.interests)
 
   useEffect(() => {
     setSelectedId(explore.focus)
-    setShowAll(false)
-  }, [explore.focus, interestsKey, scope])
+    setHoveredId(null)
+    setHoveredCommunity(null)
+    setCamera(explore.focus ? { id: explore.focus } : null)
+  }, [explore.focus, interestsKey])
 
   const matches = useMapMatches(db, me.id)
   const matchesByPerson = useMemo(() => {
-    const inView = Array.from(matches.values()).filter(({ target }) => matchesAll(target.interestIds, explore.interests))
-    return new Map(inView.map((match) => [match.target.ownerId, match]))
-  }, [matches, explore.interests])
+    return new Map([...results.people].flatMap(([id, posts]) => {
+      const first = posts.map((post) => matches.get(post.id)).find((match) => match !== undefined)
+      return first ? [[id, first] as const] : []
+    }))
+  }, [matches, results.people])
 
-  const friends = useMemo(() => new Set(friendIds(db, me.id)), [db, me.id])
-  const network = useMemo(() => {
-    const ids = new Set<Id>(friends)
-    friends.forEach((friend) => friendIds(db, friend).forEach((id) => ids.add(id)))
-    db.spaces.filter((space) => space.kind === 'group' && (space.memberIds.includes(me.id) || space.invitedIds.includes(me.id))).forEach((space) => space.memberIds.forEach((id) => ids.add(id)))
-    db.connections.filter((item) => item.status === 'pending' && (item.fromUserId === me.id || item.toUserId === me.id)).forEach((item) => ids.add(item.fromUserId).add(item.toUserId))
-    ids.delete(me.id)
-    return ids
-  }, [db, friends, me.id])
-
-  const { people, hiddenCount, groups } = useMemo(() => {
-    const matching = peopleInto(db, me.id, explore.interests)
-      .filter((profile) => scope === 'everyone' || network.has(profile.id))
-      .sort((a, b) => Number(friends.has(b.id)) - Number(friends.has(a.id)) || Number(matchesByPerson.has(b.id)) - Number(matchesByPerson.has(a.id)) || personScore(me, b) - personScore(me, a))
-    const limit = showAll ? matching.length : spec.maxPeople
-    const focused = explore.focus ? matching.find((profile) => profile.id === explore.focus) : undefined
-    const top = matching.slice(0, limit)
-    const shown = focused && !top.includes(focused) ? [...top.slice(0, -1), focused] : top
-    const visibleGroups = db.spaces
-      .filter((space) => space.kind === 'group' && (space.isPublic || space.memberIds.includes(me.id) || space.invitedIds.includes(me.id)))
-      .filter((space) => matchesAll(space.interestIds, explore.interests))
-      .filter((space) => scope === 'everyone' || space.memberIds.includes(me.id) || space.invitedIds.includes(me.id) || space.memberIds.some((id) => friends.has(id)))
-      .sort((a, b) => Number(b.memberIds.includes(me.id) || b.invitedIds.includes(me.id)) - Number(a.memberIds.includes(me.id) || a.invitedIds.includes(me.id)) || overlapScore(me.interestIds, b.interestIds) - overlapScore(me.interestIds, a.interestIds))
-      .slice(0, spec.groupSlots.length)
-    return { people: shown, hiddenCount: matching.length - shown.length, groups: visibleGroups }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, me, interestsKey, scope, showAll, spec, network, friends, explore.focus, matchesByPerson])
-
-  const positions = useMemo(() => {
-    const map = new Map<Id, Point>([[me.id, CENTER]])
-    const slots = concentric(CENTER, people.length + (hiddenCount > 0 ? 1 : 0), spec.rings)
-    people.forEach((person, index) => map.set(person.id, slots[index]))
-    if (hiddenCount > 0) map.set(MORE, slots[people.length])
-    const groupSlots = !isDesktop && showAll ? PHONE_GROUP_SLOTS_EXPANDED : spec.groupSlots
-    assignSlots(groups, groupSlots, map).forEach((point, id) => map.set(id, point))
-    return map
-  }, [me.id, people, hiddenCount, groups, spec, isDesktop, showAll])
-
-  const selectedPerson = selectedId ? people.find((person) => person.id === selectedId) : undefined
-  const selectedGroup = selectedId ? groups.find((group) => group.id === selectedId) : undefined
-
-  /** Everyone and everything one step away from the selected node. */
-  const neighbours = useMemo(() => {
-    if (selectedPerson) {
-      const ids = new Set<Id>([selectedPerson.id, ...friendIds(db, selectedPerson.id)])
-      groups.filter((group) => group.memberIds.includes(selectedPerson.id)).forEach((group) => ids.add(group.id))
-      if (relationship(db, me.id, selectedPerson.id).kind !== 'none') ids.add(me.id)
-      return ids
+  const { profiles, network, groups } = useMemo(() => {
+    const profiles = peopleInto(db, me.id, [])
+    return {
+      profiles,
+      network: socialPaths(db, me.id, new Set(profiles.map(({ id }) => id))),
+      groups: db.spaces.filter((space) => space.kind === 'group' &&
+        !isBlocked(db, me.id, space.ownerId) &&
+        (space.isPublic || space.memberIds.includes(me.id) || space.invitedIds.includes(me.id)) &&
+        matchesAll(space.interestIds, explore.interests)),
     }
-    if (selectedGroup) return new Set<Id>([selectedGroup.id, ...selectedGroup.memberIds])
-    return null
-  }, [db, groups, me.id, selectedGroup, selectedPerson])
-
-  const derived = useMemo<CanvasNode[]>(() => {
-    const at = (id: Id) => positions.get(id) ?? CENTER
-    const dim = (id: Id) => Boolean(neighbours && !neighbours.has(id))
-    const nodes: CanvasNode[] = [
-      {
-        id: ME, type: 'person', position: CENTER, width: spec.me, height: spec.me, className: '', draggable: false, zIndex: 4,
-        data: { name: me.name, avatar: me.avatar, me: true, active: selectedId === ME, dim: dim(me.id) },
-      },
-      ...people.map<CanvasNode>((person) => {
-        const relation = relationship(db, me.id, person.id).kind
-        return {
-          id: person.id, type: 'person', position: at(person.id), width: spec.person, height: spec.person, className: '', draggable: false, zIndex: 3,
-          data: {
-            match: matchesByPerson.has(person.id), name: person.name, avatar: person.avatar, active: selectedId === person.id, halo: explore.focus === person.id,
-            relation: relation === 'friends' ? 'friend' : relation === 'none' ? 'none' : 'pending',
-            picked: picked.includes(person.id), dim: dim(person.id),
-          },
-        }
-      }),
-      ...groups.map<CanvasNode>((group) => ({
-        id: group.id, type: 'group', position: at(group.id), className: '', draggable: false, zIndex: 3,
-        data: {
-          name: group.name, count: group.memberIds.length, member: group.memberIds.includes(me.id),
-          avatars: group.memberIds.map((id) => getProfile(db, id)?.avatar).filter((avatar): avatar is string => Boolean(avatar)),
-          active: selectedId === group.id, dim: dim(group.id), labelAbove: at(group.id).y < 0,
-        },
-      })),
-    ]
-    if (hiddenCount > 0) nodes.push({ id: MORE, type: 'more', position: at(MORE), width: spec.person, height: spec.person, className: '', draggable: false, zIndex: 2, data: { destination: 'people', count: hiddenCount } })
-    return nodes
-  }, [db, me, people, groups, hiddenCount, positions, spec, selectedId, neighbours, picked, explore.focus, matchesByPerson])
-
+  }, [db, me.id, explore.interests])
+  const { paths, neighbours, pairs, islands } = network
+  const candidates = useMemo(() => {
+    const context = new Set(searching ? [...results.people.keys()].flatMap((id) => paths.get(id)?.slice(1, -1) ?? []) : [])
+    const relevance = (person: Profile) => Math.max(overlapScore(me.interestIds, person.interestIds),
+      ...(results.people.get(person.id) ?? []).map((moment) => overlapScore(me.interestIds, moment.interestIds)))
+    const ranked = profiles.filter(({ id }) => !searching || results.people.has(id) || context.has(id))
+      .map((person) => ({ person, rank: relevance(person), degree: (paths.get(person.id)?.length ?? Infinity) - 1, relation: relationship(db, me.id, person.id).kind }))
+      .sort((a, b) => (a.degree === b.degree ? 0 : a.degree - b.degree) ||
+        Number(b.relation.startsWith('pending')) - Number(a.relation.startsWith('pending')) ||
+        Number(matchesByPerson.has(b.person.id)) - Number(matchesByPerson.has(a.person.id)) || b.rank - a.rank ||
+        a.person.id.localeCompare(b.person.id))
+    return ranked.map(({ person, degree, relation, rank }) => {
+      const path = paths.get(person.id)
+      const island = islands.get(person.id)
+      const tags = [...person.interestIds, ...(results.people.get(person.id) ?? []).flatMap((moment) => moment.interestIds)]
+      const shared = sharedInterests(tags, me.interestIds)
+      const interest = rootOf(shared[0] ?? '') ?? rootsOf(tags)[0]
+      const cluster = path ? `network:${path[1]}`
+        : island ? `island:${island.root}` : relation.startsWith('pending') ? 'pending' : interest ? `strangers:${interest}` : ''
+      const diameter = path ? spec.byDegree[Math.min(degree, spec.byDegree.length) - 1] : spec.unconnected
+      const band = path ? Math.min(1.4 + (degree - 1) * 1.15, 5) : relation.startsWith('pending') ? 2
+        : island ? 3.65 + (1.2 * island.depth) / (island.depth + 3) : matchesByPerson.has(person.id) ? 2.85 : 3.55
+      return { id: person.id, person, cluster, degree, parent: degree > 1 && path ? path.at(-2) : island?.parent, relation,
+        contextOnly: searching && !results.people.has(person.id), diameter, relevance: rank, band,
+        miles: neighborhoodDistance(me.neighborhood, person.neighborhood) }
+    })
+  }, [profiles, searching, results.people, me, db, paths, islands, matchesByPerson, spec])
+  const positions = useMemo(() => discoveryPositions(candidates, { id: me.id, diameter: spec.me }, spec.label,
+    { wide: isDesktop, links: pairs }), [candidates, me.id, spec, isDesktop, pairs])
+  const byId = useMemo(() => new Map(candidates.map((item) => [item.id, item])), [candidates])
+  const regions = useMemo(() => buildCommunityRegions(candidates, positions), [candidates, positions])
+  const selectedPerson = selectedId ? byId.get(selectedId)?.person : undefined
+  const selectedGroup = groups.find(({ id }) => id === selectedId)
+  const focusId = selectedId ?? hoveredId
+  const focused = !picking && !selectedGroup && focusId ? byId.get(focusId) : undefined
+  const communityPreview = !picking && !focusId ? hoveredCommunity : null
+  const hasFocus = Boolean(focused || communityPreview || selectedGroup)
+  const focusPath = focused ? paths.get(focused.id) : undefined
+  const localConnections = focused ? neighbours.get(focused.id) : undefined
+  const related = new Set(focused ? [focused.id, ...(focusPath ?? []), ...(localConnections ?? [])] : [])
+  const secondary = new Set<Id>()
+  for (const id of localConnections ?? []) {
+    if (id === me.id) continue
+    for (const next of neighbours.get(id) ?? []) secondary.add(next)
+  }
+  if (focused?.cluster) {
+    for (const { id, cluster } of candidates) if (cluster === focused.cluster) secondary.add(id)
+  }
+  if (communityPreview) {
+    for (const { id, cluster } of candidates) if (cluster === communityPreview) related.add(id)
+    for (const id of related) for (const next of neighbours.get(id) ?? []) secondary.add(next)
+  }
+  const mutual = new Set([...(localConnections ?? [])].filter((id) => neighbours.get(me.id)?.has(id)))
+  const groupRegionId = selectedGroup ? `group:${selectedGroup.id}` : undefined
+  const groupRegions = selectedGroup && groupRegionId ? buildCommunityRegions(selectedGroup.memberIds.map((id) => ({
+    id, cluster: groupRegionId, diameter: id === me.id ? spec.me : byId.get(id)?.diameter ?? 0,
+  })), positions) : []
+  const highlightedCommunity = groupRegionId ?? (focused ? focused.cluster || focused.id : communityPreview ?? undefined)
+  const communityInterest = highlightedCommunity?.startsWith('strangers:') ? highlightedCommunity.slice('strangers:'.length)
+    : selectedGroup ? rootsOf(selectedGroup.interestIds)[0]
+      : highlightedCommunity ? rootsOf(commonInterests(candidates.filter(({ id, cluster }) => (cluster || id) === highlightedCommunity)
+        .map(({ person }) => person.interestIds)))[0] : undefined
+  const communityLabel = communityInterest ? interestName(communityInterest)
+    : selectedGroup?.name ?? (highlightedCommunity === 'pending' ? 'Pending requests' : 'Social connections')
+  const count = candidates.filter(({ contextOnly }) => !contextOnly).length
+  const derived: CanvasNode[] = [
+    { id: ME, type: 'person', position: DISCOVERY_CENTER, width: spec.me, height: spec.me, draggable: false, zIndex: 4,
+      data: { name: me.name, avatar: me.avatar, me: true, active: selectedId === ME || selectedGroup?.memberIds.includes(me.id) } },
+    ...candidates.map<CanvasNode>(({ person, degree, relation, diameter, contextOnly }) => {
+      const detail = contextOnly ? 'On the path' : degree === 1 ? 'Connected'
+        : relation === 'pending-out' ? 'Request sent' : relation === 'pending-in' ? 'Request waiting'
+          : Number.isFinite(degree) ? `${degree} hops away` : 'New to you'
+      return {
+        id: person.id, type: 'person', position: positions.get(person.id)!, width: diameter, height: diameter, className: '!cursor-pointer', draggable: false, zIndex: 3,
+        data: { name: person.name, avatar: person.avatar, active: selectedId === person.id || selectedGroup?.memberIds.includes(person.id), halo: explore.focus === person.id,
+          relation: relation === 'friends' ? 'friend' : relation.startsWith('pending') ? 'pending' : 'none',
+          match: matchesByPerson.has(person.id), detail, labelWidth: spec.label, picked: picked.includes(person.id),
+          highlighted: focused?.id === person.id,
+          dim: selectedGroup ? !selectedGroup.memberIds.includes(person.id) : hasFocus && !related.has(person.id) && !secondary.has(person.id),
+          subdued: hasFocus && !related.has(person.id) && secondary.has(person.id) },
+      }
+    }),
+  ]
   const { nodes, onNodesChange } = useSyncedNodes(derived)
-
-  const edges = useMemo<LinkEdge[]>(() => {
-    const visible = new Set(people.map((person) => person.id))
-    const nodeId = (id: Id) => (id === me.id ? ME : id)
-    const faded = (a: Id, b: Id) => Boolean(neighbours && !(neighbours.has(a) && neighbours.has(b) && (selectedId === nodeId(a) || selectedId === nodeId(b) || selectedGroup)))
-    const result: LinkEdge[] = []
-    let suggested = 0
-
-    for (const person of people) {
-      const relation = relationship(db, me.id, person.id)
-      // What your matching posts share, or else what your profiles do.
-      const shared = matchesByPerson.get(person.id)?.shared ?? sharedInterests(me.interestIds, person.interestIds)
-      const selected = selectedId === person.id
-      if (relation.kind === 'friends') {
-        result.push(link(`me-${person.id}`, ME, person.id, { kind: 'accepted', label: selected ? formatInterests(relation.space.interestIds, 1) : undefined, dim: faded(me.id, person.id) }))
-      } else if (relation.kind === 'pending-in' || relation.kind === 'pending-out') {
-        result.push(link(`me-${person.id}`, ME, person.id, { kind: 'pending', label: selected ? (relation.kind === 'pending-in' ? 'Waiting for you' : `Waiting for ${person.name}`) : undefined, dim: faded(me.id, person.id) }))
-      } else if (suggested < SUGGESTED_EDGES && shared.length > 0) {
-        result.push(link(`me-${person.id}`, ME, person.id, { kind: 'suggested', label: selected ? formatInterests(shared, 1) : undefined, dim: Boolean(neighbours) && !selected }))
-        suggested += 1
-      }
+  const routeEdges = new Set(focusPath?.slice(1).map((id, i) => [focusPath[i], id].sort().join('|')))
+  const edges = pairs.flatMap(({ id, a, b }) => {
+    if (!positions.has(a) || !positions.has(b)) return []
+    const direct = a === me.id || b === me.id
+    const followsPath = routeEdges.has([a, b].sort().join('|'))
+    const withinCommunity = Boolean(communityPreview && (a === me.id || related.has(a)) && (b === me.id || related.has(b)))
+    const emphasized = selectedGroup ? selectedGroup.memberIds.includes(a) && selectedGroup.memberIds.includes(b)
+      : followsPath || withinCommunity || a === focused?.id || b === focused?.id || (direct && mutual.has(a === me.id ? b : a))
+    const nearby = a !== me.id && b !== me.id && ((related.has(a) && (related.has(b) || secondary.has(b))) || (related.has(b) && secondary.has(a)))
+    const onDiscoveryPath = !paths.has(a) || !paths.has(b) || byId.get(a)?.parent === b || byId.get(b)?.parent === a
+    if (!showCrossLinks && !direct && !onDiscoveryPath && !emphasized && !nearby) return []
+    const opacity = hasFocus && !emphasized ? (nearby ? 0.52 : direct ? 0.42 : 0.16) : 1
+    return [link(direct ? `me-${a === me.id ? b : a}` : `friends-${id}`, a === me.id ? ME : a, b === me.id ? ME : b,
+      { kind: direct || followsPath ? 'accepted' : 'friend', opacity, emphasized })]
+  })
+  for (const { id, relation } of candidates) {
+    if (relation === 'pending-in' || relation === 'pending-out') {
+      const visible = selectedGroup ? selectedGroup.memberIds.includes(id) : !hasFocus || related.has(id)
+      edges.push(link(`pending-${id}`, ME, id, { kind: 'pending', opacity: visible ? 1 : 0.42, emphasized: focused?.id === id }))
     }
-    for (const space of db.spaces) {
-      if (space.kind !== 'pair' || space.memberIds.includes(me.id)) continue
-      const [a, b] = space.memberIds
-      if (visible.has(a) && visible.has(b)) result.push(link(`friends-${space.id}`, a, b, { kind: 'friend', dim: faded(a, b) }))
-    }
-    for (const group of groups) {
-      for (const memberId of group.memberIds) {
-        if (memberId !== me.id && !visible.has(memberId)) continue
-        result.push(link(`member-${group.id}-${memberId}`, group.id, nodeId(memberId), { kind: 'member', dim: Boolean(neighbours) && selectedId !== group.id && selectedId !== nodeId(memberId) }))
-      }
-    }
-    return result
-  }, [db, me, people, groups, neighbours, selectedId, selectedGroup, matchesByPerson])
+  }
 
-  const togglePick = useCallback((id: Id) => setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id])), [])
+  const togglePick = (id: Id) => setPicked((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
 
-  const onActivate = useCallback(
-    (id: string, modifiers: { shift: boolean }) => {
-      if (id === MORE) {
-        setShowAll(true)
-        return
-      }
-      const isPerson = people.some((person) => person.id === id)
-      if (isPerson && (picking || modifiers.shift)) {
+  const onActivate = (id: string, modifiers: { shift: boolean }) => {
+    if (byId.has(id) && (picking || modifiers.shift)) {
         setPicking(true)
         setSelectedId(null)
         togglePick(id)
         return
       }
       setSelectedId((current) => (current === id ? null : id))
-    },
-    [people, picking, togglePick],
-  )
+  }
 
   const stopPicking = () => {
     setPicking(false)
     setPicked([])
   }
 
-  const fitIds = useMemo(() => [ME, ...people.map((person) => person.id), ...groups.map((group) => group.id), ...(hiddenCount > 0 ? [MORE] : [])], [people, groups, hiddenCount])
   const closeCard = () => {
     setSelectedId(null)
+    setHoveredId(null)
+    setHoveredCommunity(null)
     if (explore.focus) explore.set({ focus: null }, { replace: true })
   }
+  useCloseOnEscape(!groupOpen && !sheet.openId && Boolean(selectedId || hoveredId || hoveredCommunity), closeCard)
   const cardKey = !picking && (selectedId === ME || selectedPerson || selectedGroup) ? selectedId : null
   /** Nobody else to show with this filter: the map still shows you, with a docked note beside you. */
-  const alone = people.length === 0 && !picking
-  /** Your network has people in it, but the selected interests hide them all. */
-  const networkFilteredOut = explore.interests.length > 0 && peopleInto(db, me.id, []).some((profile) => network.has(profile.id))
-  /** Space the "just you" card takes at the bottom of the map, as measured. */
-  const [aloneHeight, setAloneHeight] = useState(0)
-  const focus: CanvasFocus | null =
-    !isDesktop && cardKey ? { id: cardKey, lift: PHONE_CARD_LIFT } : explore.focus && explore.focus === selectedId ? { id: explore.focus, zoom: FOCUS_ZOOM } : null
+  const alone = count === 0 && !picking
   const invitees = picked.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
 
   const personCard = (person: Profile) => {
     const relation = relationship(db, me.id, person.id)
-    const theirs = momentsBy(db, person.id)
+    const theirs = results.people.get(person.id) ?? []
     const match = matchesByPerson.get(person.id)
-    const target = match?.target ?? theirs.find((post) => matchesAll(post.interestIds, explore.interests)) ?? theirs[0]
+    const target = match?.target ?? theirs[0]
     const cta = target ? momentCta(db, me.id, target) : null
+    const path = paths.get(person.id)
+    const mutual = [...(neighbours.get(person.id) ?? [])]
+      .filter((id) => neighbours.get(me.id)?.has(id))
+      .flatMap((id) => getProfile(db, id)?.name ?? [])
     return (
       <>
         <div className="flex items-center gap-3 pr-8">
@@ -285,14 +235,30 @@ export function PeopleCanvas() {
             <p className="truncate text-sm text-ink-muted">{person.neighborhood}</p>
           </div>
         </div>
+        <p className="mt-2 text-sm font-semibold text-lavender-ink">
+          {relation.kind === 'friends' ? 'Connected' : relation.kind === 'pending-out' ? 'Request sent' :
+            relation.kind === 'pending-in' ? 'Request waiting for you' : 'No connection yet'}
+        </p>
+        {path && path.length > 2 && <p className="mt-1 text-sm text-ink-muted">
+          {path.length - 1} connections away · {path.slice(1, -1).map((id) => getProfile(db, id)?.name).filter(Boolean).join(' → ')}
+        </p>}
+        {mutual.length > 0 && <p className="mt-1 text-sm text-ink-muted">Mutual connections · {mutual.join(', ')}</p>}
+        {person.interestIds.length > 0 && <p className="mt-2 text-sm text-ink-muted">
+          Interests · {formatInterests(rootsOf(person.interestIds), 3)}
+        </p>}
+        {searching && <p className="mt-1 text-sm text-ink-muted">
+          {theirs.length ? `${theirs.length} ${theirs.length === 1 ? 'moment matches' : 'moments match'} ${formatInterests(explore.interests, 3)}.`
+            : 'Shown as part of an accepted connection path.'}
+        </p>}
         {match ? <p className="mt-2 text-sm font-medium">You and {person.name} both posted about {formatInterests(match.shared, 2)}.</p> :
           <SharedLine mine={me.interestIds} theirs={person.interestIds} className="mt-2" />}
         {theirs.length > 0 && (
-          <ul className="mt-3 flex gap-2" aria-label={`${person.name}'s recent moments`}>
-            {theirs.slice(0, 4).map((moment) => (
-              <li key={moment.id}>
-                <button type="button" onClick={() => sheet.open(moment.id)} aria-label={`Open moment at ${moment.place}`} className="block rounded-xl">
-                  <img src={photoUrl(moment.photo, 128, 128)} alt="" className="size-16 rounded-xl object-cover" />
+          <ul className="mt-3 grid max-h-44 grid-cols-2 gap-2 overflow-y-auto py-0.5" aria-label={`${person.name}'s ${searching ? 'matching' : 'recent'} moments`}>
+            {theirs.map((moment) => (
+              <li key={moment.id} className="min-w-0">
+                <button type="button" onClick={() => sheet.open(moment.id)} aria-label={`Open moment at ${moment.place}: ${moment.caption}`} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line bg-canvas p-1.5 text-left hover:border-lavender">
+                  <img src={photoUrl(moment.photo, 96, 96)} alt="" loading="lazy" className="size-10 shrink-0 rounded-full bg-line object-cover" />
+                  <span className="truncate text-sm font-semibold">{moment.place || moment.caption}</span>
                 </button>
               </li>
             ))}
@@ -305,9 +271,9 @@ export function PeopleCanvas() {
               <MessageCircle size={18} aria-hidden /> Open shared space
             </Link>
           ) : (
-            !match && cta?.to && (
-              <Link to={cta.to} className={buttonClass({ variant: cta.variant })}>
-                <cta.icon size={18} aria-hidden /> {cta.label}
+            !match && (cta?.hintAction || cta?.to) && (
+              <Link to={cta.hintAction?.to ?? cta.to!} className={buttonClass({ variant: cta.variant })}>
+                <cta.icon size={18} aria-hidden /> {cta.hintAction?.label ?? cta.label}
               </Link>
             )
           )}
@@ -331,7 +297,7 @@ export function PeopleCanvas() {
   }
 
   const groupCard = (group: Space) => {
-    const members = group.memberIds.map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
+    const members = group.memberIds.filter((id) => !isBlocked(db, me.id, id)).map((id) => getProfile(db, id)).filter((profile): profile is Profile => Boolean(profile))
     const owner = getProfile(db, group.ownerId)
     const isMember = group.memberIds.includes(me.id)
     const invited = group.invitedIds.includes(me.id)
@@ -380,26 +346,24 @@ export function PeopleCanvas() {
     )
   }
 
-  return (
-    <>
-      <Canvas
-        legend={LEGEND}
-        label="People near you. You are in the middle; people you are connected with come first, then possible matches, and groups sit beside their members. Select a person or group for details."
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onActivate={onActivate}
-        onBackgroundClick={closeCard}
-        fitKey={`${isDesktop}|${interestsKey}|${scope}|${people.length}|${groups.length}`}
-        fitIds={fitIds}
-        focus={focus}
-        inset={isDesktop ? { top: SECOND_ROW, left: cardKey || alone ? DOCK_WIDTH : 0, bottom: picking ? 110 : 44 } : { top: SECOND_ROW, bottom: picking ? 130 : alone ? Math.max(aloneHeight, 84) : 84 }}
-      />
+  const hint = !cardKey && !picking && !hasFocus && count > 0
+  const empty = searching
+        ? { body: 'Nobody has posted a moment matching every selected interest yet.', action: 'Show everything', run: () => explore.set({ interests: [], focus: null }) }
+        : { body: 'Nobody else has joined yet. Invite a friend, and they will appear here.' }
 
-      <div className="no-scrollbar absolute top-[3.75rem] right-16 left-3 z-10 flex items-center gap-2 overflow-x-auto pb-1">
-        <div className="shrink-0">
-          <Segmented label="Who to show" size="sm" value={scope} options={SCOPES} onChange={setScope} />
-        </div>
+  return (
+    <div className="absolute inset-x-0 top-[3.75rem] bottom-0 flex flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line/70 px-3 pb-2 md:px-5">
+        {groups.length > 0 && <select aria-label="Find a shared group" value={selectedGroup?.id ?? ''} onChange={(event) => {
+          const group = groups.find(({ id }) => id === event.currentTarget.value)
+          if (!group) return
+          setSelectedId(group.id)
+          const member = group.memberIds.find((id) => byId.has(id))
+          if (member) setCamera({ id: member })
+        }} className="max-w-40 rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-ink md:max-w-56">
+          <option value="" disabled>Shared groups</option>
+          {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+        </select>}
         {!picking && (
           <Button
             variant="secondary"
@@ -414,77 +378,71 @@ export function PeopleCanvas() {
             New group
           </Button>
         )}
+        <div className="flex min-h-8 w-full min-w-0 items-center md:w-auto md:flex-1">
+          <p className="text-sm font-semibold text-ink" aria-live="polite">
+            {count} {count === 1 ? 'person' : 'people'}{searching ? ` with moments in ${formatInterests(explore.interests, 3)}` : ' · Your network and discoveries'}
+          </p>
+        </div>
       </div>
-
-      {/* Docked like any other card, with the map fitted around it, so it never sits on top of you. */}
-      <DockCard cardKey={alone && !cardKey ? `alone-${scope}` : null} onHeight={setAloneHeight}>
-        {scope === 'network' && networkFilteredOut ? (
-          <EmptyState
-            docked
-            icon={Users}
-            title="Just you so far"
-            body="Nobody in your network matches this filter."
-            action={<Button variant="secondary" onClick={() => explore.set({ interests: [], focus: null })}>Show all interests</Button>}
-          />
-        ) : scope === 'network' ? (
-          <EmptyState
-            docked
-            icon={Users}
-            title="Just you so far"
-            body="Nobody in your network yet. Connect through a moment and they appear here."
-            action={<Button variant="secondary" onClick={() => setScope('everyone')}>Show everyone</Button>}
-          />
-        ) : explore.interests.length > 0 ? (
-          <EmptyState
-            docked
-            icon={Users}
-            title="Just you so far"
-            body="Nobody here matches this filter yet."
-            action={<Button variant="secondary" onClick={() => explore.set({ interests: [], focus: null })}>Show everything</Button>}
-          />
-        ) : (
-          <EmptyState docked icon={Users} title="Just you so far" body="Nobody else has joined yet. Invite a friend, and they will appear here." />
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="relative min-h-0 min-w-0 flex-1">
+          <Canvas
+            compact
+            legend={LEGEND}
+            label={searching ? 'People whose moments match your search and the paths to reach them. Select a person for details.' : 'People near you. Follow connections outward from the center, or select someone new for details.'}
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onActivate={onActivate}
+            onNodeHover={picking ? undefined : setHoveredId}
+            onBackgroundClick={closeCard}
+            legendDescription="Position blends accepted connection paths, neighborhood proximity, and shared interests. Rings guide exploration. Solid lines trace accepted connections."
+            fitKey={`${isDesktop}|${interestsKey}|${me.id}`}
+            initialCenter={DISCOVERY_CENTER}
+            onZoom={(zoom) => setShowCrossLinks(zoom >= CROSS_LINK_ZOOM)}
+            focus={camera}
+            inset={{ bottom: 40 }}
+          >
+            <CommunityRegions regions={groupRegions.length ? [...regions, ...groupRegions] : regions}
+              focused={highlightedCommunity} label={communityLabel} hidden={picking}
+              diameter={spec.me} wide={isDesktop} onRegionHover={picking || selectedId ? undefined : setHoveredCommunity} />
+          </Canvas>
+          {hint && (
+            <CanvasHint>
+              {searching ? 'Select someone to see their matching moments.' : 'Follow connections outward, or select someone new to see what they shared.'}
+            </CanvasHint>
+          )}
+        </div>
+        {(cardKey || alone) && (
+          <section tabIndex={-1} aria-label={cardKey ? 'People map details' : 'People results'} className="explore-panel explore-panel-scroll relative z-10 mx-3 mb-3 max-h-[49%] shrink-0 overflow-y-auto px-4 py-4 focus-visible:outline focus-visible:outline-lavender md:mx-0 md:my-3 md:mr-4 md:max-h-none md:w-[19rem] md:px-5 md:py-5 xl:w-[23rem]">
+            {cardKey && <button type="button" onClick={closeCard} aria-label="Close" className="absolute top-2 right-2 grid size-9 place-items-center rounded-full hover:bg-canvas"><X size={19} aria-hidden /></button>}
+            {selectedId === ME ? (
+              <>
+                <h2 className="pr-8 font-display text-2xl">You are here</h2>
+                <p className="mt-1 text-ink-muted">Solid lines trace accepted connections. Dashed lines show requests waiting for a reply.</p>
+                <Link to="/profile?tab=interests" className={`${buttonClass({ variant: 'secondary' })} mt-3`}>
+                  <UserRoundPen size={18} aria-hidden /> Edit your interests
+                </Link>
+              </>
+            ) : selectedPerson ? personCard(selectedPerson) : selectedGroup ? groupCard(selectedGroup) : (
+              <EmptyState docked icon={Users} title="Just you so far" body={empty.body}
+                action={empty.run && <Button variant="secondary" onClick={empty.run}>{empty.action}</Button>}
+              />
+            )}
+          </section>
         )}
-      </DockCard>
-
+      </div>
       {picking && (
-        <div className="absolute inset-x-3 bottom-3 z-10 mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-3 shadow-lift md:bottom-5" role="region" aria-label="Start a group">
+        <div className="z-10 flex shrink-0 flex-wrap items-center gap-3 border-t border-line/70 bg-surface px-4 py-3 text-ink" role="region" aria-label="Start a group">
           <AvatarStack profiles={invitees} size={32} max={5} />
           <p className="min-w-40 flex-1 font-medium" aria-live="polite">
             {picked.length === 0 ? 'Tap the people you want in the group' : picked.length < MIN_GROUP_PICKS ? 'Pick at least one more person' : `${picked.length} people selected`}
           </p>
-          <Button size="sm" icon={UsersRound} disabled={picked.length < MIN_GROUP_PICKS} onClick={() => setGroupOpen(true)}>
-            Invite as a group
-          </Button>
-          <Button variant="secondary" size="sm" onClick={stopPicking}>
-            Cancel
-          </Button>
+          <Button size="sm" icon={UsersRound} disabled={picked.length < MIN_GROUP_PICKS} onClick={() => setGroupOpen(true)}>Invite as a group</Button>
+          <Button variant="secondary" size="sm" onClick={stopPicking}>Cancel</Button>
         </div>
       )}
-
-      {!cardKey && !picking && people.length > 0 && (
-        <CanvasHint>
-          Your connections come first, then possible matches. Select someone to see who they know.
-        </CanvasHint>
-      )}
-
-      <DockCard cardKey={cardKey} onClose={closeCard}>
-        {selectedId === ME ? (
-          <>
-            <h2 className="pr-8 font-display text-2xl">You are here</h2>
-            <p className="mt-1 text-ink-muted">Solid lines are people you are connected with. Dotted lines are people you could connect with.</p>
-            <Link to="/profile?tab=interests" className={`${buttonClass({ variant: 'secondary' })} mt-3`}>
-              <UserRoundPen size={18} aria-hidden /> Edit your interests
-            </Link>
-          </>
-        ) : selectedPerson ? (
-          personCard(selectedPerson)
-        ) : selectedGroup ? (
-          groupCard(selectedGroup)
-        ) : null}
-      </DockCard>
-
       <GroupSheet open={groupOpen} onClose={() => setGroupOpen(false)} invitees={invitees} onCreated={stopPicking} />
-    </>
+    </div>
   )
 }

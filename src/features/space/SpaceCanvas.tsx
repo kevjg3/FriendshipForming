@@ -12,8 +12,8 @@ import { Photo } from '../../components/ui/Photo'
 import { toast } from '../../components/ui/Toast'
 import type { Id, Moment, Space } from '../../data/types'
 import { act } from '../../lib/act'
-import { useIsDesktop } from '../../lib/hooks'
-import { formatInterests } from '../../lib/interests'
+import { useCloseOnEscape, useIsDesktop } from '../../lib/hooks'
+import { formatInterests, interestName } from '../../lib/interests'
 import { styleFor } from '../../lib/interestStyle'
 import type { Presence } from '../../lib/presence'
 import { overlapScore } from '../../lib/score'
@@ -23,6 +23,7 @@ import { useMomentSheet } from '../explore/useExplore'
 import { AddMomentSheet } from './AddMomentSheet'
 import { addMomentToPlan } from './planActions'
 import { PlanTray, TRAY_HEIGHT } from './PlanTray'
+import { sharedLayout, SHARED_LABEL_WIDTH } from './sharedLayout'
 
 interface SpaceCanvasProps {
   space: Space
@@ -56,6 +57,7 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
   const isDesktop = useIsDesktop()
   const size = isDesktop ? 88 : 74
   const [selectedId, setSelectedId] = useState<Id | null>(null)
+  const [hoveredId, setHoveredId] = useState<Id | null>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [adding, setAdding] = useState(false)
   const tray = useRef<HTMLDivElement>(null)
@@ -65,38 +67,70 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
 
   const placed = useMemo(() => db.spaceNodes.filter((node) => node.spaceId === space.id), [db.spaceNodes, space.id])
   const links = useMemo(() => db.spaceLinks.filter((item) => item.spaceId === space.id), [db.spaceLinks, space.id])
+  const placedMoments = useMemo(() => {
+    const moments = new Map(db.moments.map((moment) => [moment.id, moment]))
+    return placed.flatMap((node) => {
+      const moment = moments.get(node.momentId)
+      return moment ? [{ ...node, moment }] : []
+    })
+  }, [db.moments, placed])
+  const shared = useMemo(() => space.kind === 'pair' ? sharedLayout(placedMoments, links) : null, [space.kind, placedMoments, links])
+  const focusId = !drag && !adding && !sheet.openId ? selectedId ?? hoveredId : null
+  const focus = useMemo(() => {
+    if (!focusId || !shared?.positions.has(focusId)) return null
+    const connected = new Set([focusId])
+    for (const id of connected) {
+      for (const other of shared.neighbors.get(id) ?? []) connected.add(other)
+    }
+    const suggestions = shared.suggestions.filter(({ a, b }) => a === focusId || b === focusId).slice(0, 4)
+    return { connected, suggestions, secondary: new Set(suggestions.flatMap(({ a, b }) => [a, b])) }
+  }, [focusId, shared])
   const plan = planFor(db, space.id)
   const planned = useMemo(() => new Set((plan ? stopsFor(db, plan.id) : []).map((stop) => stop.momentId)), [db, plan])
 
 
   const derived = useMemo<CanvasNode[]>(() => {
-    const result: CanvasNode[] = []
-    for (const node of placed) {
-      const moment = getMoment(db, node.momentId)
-      if (!moment) continue
+    return placedMoments.map(({ moment, x, y }) => {
       const owner = getProfile(db, moment.ownerId)
-      const remote = presence.remote[node.momentId]
-      result.push({
-        id: moment.id, type: 'moment', position: remote ?? { x: node.x, y: node.y }, width: size, height: size, className: '',
+      const remote = presence.remote[moment.id]
+      const related = focus?.connected.has(moment.id)
+      const secondary = focus?.secondary.has(moment.id)
+      return {
+        id: moment.id, type: 'moment', position: remote ?? shared?.positions.get(moment.id) ?? { x, y }, width: size, height: size, className: '',
         draggable: true, zIndex: drag?.id === moment.id ? 40 : 4,
         data: {
           photo: moment.photo, title: moment.ownerId === me.id ? 'You' : (owner?.name ?? 'Someone'), subtitle: moment.place,
-          accent: styleFor(moment.interestIds[0] ?? 'books').color, inPlan: planned.has(moment.id),
+          accent: styleFor(shared?.topics.get(moment.id) || moment.interestIds[0] || 'books').color, inPlan: planned.has(moment.id),
           active: selectedId === moment.id,
+          highlighted: Boolean(focus && moment.id === focusId),
+          dim: Boolean(focus && !related && !secondary), subdued: Boolean(focus && !related && secondary),
+          labelWidth: shared ? SHARED_LABEL_WIDTH : undefined,
         },
-      })
-    }
-    return result
-  }, [db, placed, presence.remote, drag, selectedId, planned, size, me.id])
+      }
+    })
+  }, [db, placedMoments, shared, presence.remote, drag, selectedId, focus, focusId, planned, size, me.id])
 
   const { nodes, onNodesChange, snapBack } = useSyncedNodes(derived)
 
-  // Use a stable order so dragging changes positions without rewiring the map.
   const edges = useMemo<LinkEdge[]>(() => {
-    const result = links.map(item => link(item.id, item.a, item.b, {
+    const result = (shared?.intentional ?? links).map(item => link(item.id, item.a, item.b, {
       kind: 'accepted',
       label: selectedId === item.a || selectedId === item.b ? formatInterests(item.reasonIds, 1) || 'Linked' : undefined,
+      emphasized: Boolean(focus?.connected.has(item.a) && focus.connected.has(item.b)),
+      opacity: focus && !focus.connected.has(item.a) ? 0.35 : undefined,
     }))
+    if (shared) {
+      const visible = new Map([...shared.featured, ...(focus?.suggestions ?? [])].map((item) => [item.id, item]))
+      for (const item of visible.values()) {
+        const incident = focusId === item.a || focusId === item.b
+        const emphasized = focus && (incident || (focus.connected.has(item.a) && focus.connected.has(item.b)))
+        result.push(link(item.id, item.a, item.b, {
+          kind: 'suggested', discovery: true, weight: item.score, emphasized: Boolean(emphasized),
+          opacity: focus && !emphasized ? 0.14 : undefined,
+        }))
+      }
+      return result
+    }
     const ids = placed.map(node => node.momentId).sort()
     for (let index = 1; index < ids.length; index++) {
       const a = ids[index - 1]
@@ -106,11 +140,12 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
       }
     }
     return result
-  }, [placed, links, selectedId])
+  }, [placed, links, selectedId, shared, focus, focusId])
 
   const onNodeDragStart = useCallback<OnNodeDrag>((_, node) => {
     setDrag({ id: node.id, overTray: false })
     setSelectedId(null)
+    setHoveredId(null)
   }, [])
 
   const onNodeDrag = useCallback<OnNodeDrag>(
@@ -157,9 +192,17 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
   const selectedOwner = selected ? getProfile(db, selected.ownerId) : undefined
   const canRemove = Boolean(selected && selectedNode && (selected.ownerId === me.id || selectedNode.addedBy === me.id))
   const addable = useMemo(
-    () => addableMoments(db, space, me.id).sort((a, b) => overlapScore(b.interestIds, space.interestIds) - overlapScore(a.interestIds, space.interestIds)),
-    [db, space, me.id],
+    () => {
+      const interests = shared ? [...space.interestIds, ...placedMoments.flatMap(({ moment }) => moment.interestIds)] : space.interestIds
+      return addableMoments(db, space, me.id).sort((a, b) => overlapScore(b.interestIds, interests) - overlapScore(a.interestIds, interests))
+    },
+    [db, space, me.id, shared, placedMoments],
   )
+  const closeFocus = () => {
+    setSelectedId(null)
+    setHoveredId(null)
+  }
+  useCloseOnEscape(Boolean(focus && !sheet.openId), closeFocus)
 
   const remove = (moment: Moment) => {
     // Keep the node and its links so Undo puts back exactly what was there.
@@ -172,6 +215,11 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
 
   const cardKey = drag ? null : (selected?.id ?? null)
   const status = drag?.overTray ? 'Release to add it to the plan' : null
+  const focusTopic = focus && focusId ? shared?.topics.get(focusId) : undefined
+  const relatedInterests = selected && focus && shared ? [...new Set([
+    ...shared.intentional.filter(({ a, b }) => a === selected.id || b === selected.id).flatMap(({ reasonIds }) => reasonIds),
+    ...focus.suggestions.flatMap(({ shared }) => shared),
+  ])] : []
 
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -181,12 +229,13 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
         edges={edges}
         onNodesChange={onNodesChange}
         onActivate={onActivate}
+        onNodeHover={shared && !drag && !adding && !sheet.openId ? setHoveredId : undefined}
         onNodeDragStart={onNodeDragStart}
         onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
-        onBackgroundClick={() => {
-          setSelectedId(null)
-        }}
+        onBackgroundClick={closeFocus}
+        legend={shared ? ['accepted', 'suggested'] : undefined}
+        legendDescription={shared ? 'Gold lines link moments you connected. Dotted lines show interests the moments share.' : undefined}
         fitKey={`${isDesktop}|${placed.length}`}
         focus={cardKey ? { id: cardKey, lift: isDesktop ? 60 : 130 } : null}
         inset={{ bottom: TRAY_HEIGHT + 28 }}
@@ -196,6 +245,7 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
         <Button variant="secondary" size="sm" icon={Plus} onClick={() => setAdding(true)}>
           Add a moment
         </Button>
+        {focusTopic && <p className="max-w-32 truncate rounded-md bg-canvas/90 px-2 py-1 text-sm font-medium text-lavender-ink">{interestName(focusTopic)}</p>}
         {status && (
           <p className="rounded-full bg-ink px-3 py-1.5 text-sm font-medium text-canvas shadow-soft" aria-live="polite">
             {status}
@@ -209,7 +259,7 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
         </p>
       )}
 
-      <DockCard cardKey={cardKey} onClose={() => setSelectedId(null)} lift={CARD_LIFT}>
+      <DockCard cardKey={cardKey} onClose={closeFocus} lift={CARD_LIFT}>
         {selected && (
           <>
             <div className="flex gap-3 pr-8">
@@ -222,6 +272,7 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
               </div>
             </div>
             <p className="mt-2 line-clamp-2">{selected.caption}</p>
+            {relatedInterests.length > 0 && <p className="mt-2 text-sm text-ink-muted">Shared interests · {formatInterests(relatedInterests, 3)}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" icon={CalendarPlus} disabled={planned.has(selected.id)} onClick={() => addMomentToPlan(space, selected)}>
                 {planned.has(selected.id) ? 'In the plan' : 'Add to plan'}
@@ -246,8 +297,9 @@ export function SpaceCanvas({ space, presence, planOpen = false, onOpenPlan }: S
       <AddMomentSheet
         open={adding}
         onClose={() => setAdding(false)}
-        title="Add a moment to this space"
-        hint="Your posts and saved moments, the ones closest to what you share first."
+        title={shared ? 'Add to your shared constellation' : 'Add a moment to this space'}
+        hint={shared ? 'Bring one of your posts or saved moments into this shared space.' : 'Your posts and saved moments, the ones closest to what you share first.'}
+        circular={Boolean(shared)}
         moments={addable}
         onPick={(moment) => {
           if (!act({ type: 'addSpaceNode', spaceId: space.id, momentId: moment.id, addedBy: me.id })) return

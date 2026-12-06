@@ -67,7 +67,7 @@ function SpaceView({ space }: { space: Space }) {
     <div className="flex h-full flex-col">
       <PageHeader
         title={spaceTitle(db, space, me.id)}
-        subtitle={`${space.kind === 'group' ? `${space.memberIds.length} people · ` : 'Private space · '}You share ${formatInterests(space.interestIds, 3)}`}
+        subtitle={space.kind === 'pair' ? 'Private shared space' : `${space.memberIds.length} people · You share ${formatInterests(space.interestIds, 3)}`}
         backTo="/chats"
         action={
           <div className="flex items-center gap-2">

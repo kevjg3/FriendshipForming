@@ -1,26 +1,25 @@
-import { Camera, ImageUp, LoaderCircle, MapPin, Send } from 'lucide-react'
+import { Camera, ImageUp, LoaderCircle, MapPin, Send, X } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { InterestPicker, mostSpecific } from '../../components/InterestPicker'
 import { PageHeader } from '../../components/PageHeader'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button } from '../../components/ui/Button'
+import { Button, buttonClass } from '../../components/ui/Button'
 import { InterestTag } from '../../components/ui/Chip'
 import { Photo } from '../../components/ui/Photo'
 import { toast } from '../../components/ui/Toast'
-import { SAMPLE_PHOTOS } from '../../data/moments'
 import { NEIGHBORHOODS } from '../../data/taxonomy'
 import type { Moment } from '../../data/types'
 import { actConfirmed } from '../../lib/act'
 import { useSessionDraft } from '../../lib/drafts'
 import { ancestorsOf, getInterest, INTEREST_NAME_MAX } from '../../lib/interests'
-import { MOMENT_EDGE, photoUrl } from '../../lib/photo'
+import { MOMENT_EDGE } from '../../lib/photo'
 import { friendIds, getMoment, getProfile, isBlocked, rankedRoots } from '../../lib/selectors'
 import { getMode, newId, useDb, useMe } from '../../lib/store'
 import { toIsoDate } from '../../lib/time'
 import { cleanupMomentPhoto, preparePhoto } from '../../lib/upload'
-import { momentGraphHref } from '../explore/useExplore'
+import { MAX_MAP_INTERESTS, momentGraphHref } from '../explore/useExplore'
 
 const CAPTION_LIMIT = 140
 const PLACE_LIMIT = 40
@@ -43,38 +42,6 @@ function buildSchema(today: string, placeLimit: number) {
   })
 }
 
-interface SamplePhotosProps {
-  photo: string
-  onPick: (photo: string) => void
-}
-
-/** Sample photos exist only in the demo; real accounts post their own. */
-function SamplePhotos({ photo, onPick }: SamplePhotosProps) {
-  return (
-    <>
-      <p className="mt-3 text-sm text-ink-muted">Or use a sample photo:</p>
-      <ul className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-6">
-        {SAMPLE_PHOTOS.map((sample) => {
-          const chosen = photo === sample.photo
-          return (
-            <li key={sample.photo}>
-              <button
-                type="button"
-                aria-pressed={chosen}
-                aria-label={`Use sample photo: ${sample.label}`}
-                onClick={() => onPick(sample.photo)}
-                className={`block w-full rounded-2xl border-[3px] p-0.5 ${chosen ? 'border-lavender-ink' : 'border-transparent hover:border-line'}`}
-              >
-                <img src={photoUrl(sample.photo, 160, 160)} alt="" loading="lazy" className="aspect-square w-full rounded-xl object-cover" />
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-    </>
-  )
-}
-
 /**
  * Post a moment: a photo, a few words, where and when, and what it is about. Once published it
  * appears on your profile, in other people's feeds, and in the constellation. Tagging it with an
@@ -90,7 +57,9 @@ export default function PostPage() {
   const demo = getMode() === 'demo'
   const today = toIsoDate(new Date())
   const fileInput = useRef<HTMLInputElement>(null)
-  const sourceIds = (params.get('i') ?? '').split(',').filter((id) => getInterest(id)).slice(0, 2)
+  const photoButton = useRef<HTMLButtonElement>(null)
+  const fileDragDepth = useRef(0)
+  const sourceIds = [...new Set((params.get('i') ?? '').split(',').filter((id) => getInterest(id)))].slice(0, MAX_MAP_INTERESTS)
   const topic = params.get('topic')?.trim().slice(0, INTEREST_NAME_MAX) ?? ''
   const stopId = params.get('stop')
   const pastStop = stopId && !recipient ? db.planStops.find(stop => stop.id === stopId) : undefined
@@ -113,14 +82,16 @@ export default function PostPage() {
   const setInterests = (interests: string[]) => setDraft((current) => ({ ...current, interests }))
   const [preparing, setPreparing] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [draggingPhoto, setDraggingPhoto] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
+  const photoBusy = preparing || publishing
   // Interests already in use here come first in the picker.
   const suggested = useMemo(() => rankedRoots(db, me), [db, me])
 
   const clear = (field: Field) => setErrors((current) => ({ ...current, [field]: undefined }))
 
   const onFile = async (file: File | undefined) => {
-    if (!file) return
+    if (!file || photoBusy) return
     setPreparing(true)
     try {
       const nextPhoto = await preparePhoto(file, 'moments', MOMENT_EDGE)
@@ -133,6 +104,13 @@ export default function PostPage() {
       setPreparing(false)
       if (fileInput.current) fileInput.current.value = ''
     }
+  }
+
+  const removePhoto = () => {
+    setPhoto('')
+    clear('photo')
+    photoButton.current?.focus({ preventScroll: true })
+    void cleanupMomentPhoto(photo)
   }
 
   const connected = new Set(friendIds(db, me.id))
@@ -163,14 +141,14 @@ export default function PostPage() {
       neighborhood: parsed.data.neighborhood, date: parsed.data.date, interestIds: parsed.data.interests, activity: draft.activity.trim(), createdAt: Date.now(),
     }
     const failure = demo
-      ? "Couldn't post: this browser's storage is full. Try one of the sample photos, or reset the demo data."
+      ? "Couldn't post: this browser's storage is full. Try a smaller photo or reset the demo data."
       : "Couldn't post. Check your connection and try again."
     setPublishing(true)
     try {
       if (!await actConfirmed({ type: 'postMoment', moment }, failure)) return
       clearDraft()
       toast.success('Your moment is live')
-      navigate(recipient ? `/connect/${encodeURIComponent(target!.id)}?with=${encodeURIComponent(moment.id)}` : momentGraphHref(moment), { replace: Boolean(recipient) })
+      navigate(recipient ? `/connect/${encodeURIComponent(target!.id)}?with=${encodeURIComponent(moment.id)}` : momentGraphHref(moment, { open: true }), { replace: Boolean(recipient) })
     } finally { setPublishing(false) }
   }
 
@@ -181,7 +159,6 @@ export default function PostPage() {
       </p>
     )
   const border = (field: Field) => (errors[field] ? 'border-danger' : 'border-line')
-  const uploaded = photo && !SAMPLE_PHOTOS.some((sample) => sample.photo === photo)
 
   return (
     <div className="flex h-full flex-col">
@@ -192,21 +169,54 @@ export default function PostPage() {
           <div className="space-y-6">
             <fieldset>
               <legend className="font-semibold">Photo</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button id="post-photo" variant="secondary" icon={preparing ? LoaderCircle : ImageUp} disabled={preparing} onClick={() => fileInput.current?.click()} aria-describedby={errors.photo ? 'post-photo-error' : undefined}>
-                  {preparing ? 'Preparing photo…' : uploaded ? 'Choose a different photo' : 'Upload a photo'}
-                </Button>
-                <input ref={fileInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(event) => void onFile(event.target.files?.[0])} />
+              <div
+                className={`mt-2 rounded-2xl border transition-colors ${photo ? 'flex items-center gap-3 p-3' : 'border-dashed'} ${draggingPhoto ? 'border-lavender-ink bg-lavender-soft' : `${border('photo')} bg-surface`}`}
+                onDragEnter={(event) => {
+                  if (!event.dataTransfer.types.includes('Files')) return
+                  event.preventDefault()
+                  fileDragDepth.current += 1
+                  if (!photoBusy) setDraggingPhoto(true)
+                }}
+                onDragOver={(event) => {
+                  if (!event.dataTransfer.types.includes('Files')) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = photoBusy ? 'none' : 'copy'
+                }}
+                onDragLeave={() => {
+                  fileDragDepth.current = Math.max(0, fileDragDepth.current - 1)
+                  if (fileDragDepth.current === 0) setDraggingPhoto(false)
+                }}
+                onDrop={(event) => {
+                  if (!event.dataTransfer.types.includes('Files')) return
+                  event.preventDefault()
+                  fileDragDepth.current = 0
+                  setDraggingPhoto(false)
+                  void onFile(event.dataTransfer.files[0])
+                }}
+              >
+                {photo && (
+                  <div className="w-20 shrink-0 sm:w-24"><Photo photo={photo} alt="Selected photo" width={96} ratio={1} className="rounded-xl" eager /></div>
+                )}
+                <div className={photo ? 'flex flex-wrap items-center gap-1' : undefined}>
+                  <button
+                    ref={photoButton}
+                    id="post-photo"
+                    type="button"
+                    disabled={photoBusy}
+                    onClick={() => fileInput.current?.click()}
+                    aria-invalid={Boolean(errors.photo)}
+                    aria-describedby={errors.photo ? 'post-photo-error' : undefined}
+                    className={photo ? buttonClass({ size: 'sm', variant: 'secondary' }) : 'flex min-h-36 w-full flex-col items-center justify-center gap-1 rounded-2xl px-4 py-5 hover:bg-lavender-soft/40 focus-visible:outline-2 focus-visible:outline-lavender disabled:cursor-wait'}
+                  >
+                    {preparing ? <LoaderCircle size={photo ? 16 : 24} className="motion-safe:animate-spin" aria-hidden /> : <ImageUp size={photo ? 16 : 24} className="text-lavender-ink" aria-hidden />}
+                    <span className="font-semibold">{preparing ? 'Preparing photo…' : photo ? 'Replace photo' : 'Upload a photo'}</span>
+                    {!photo && !preparing && <span className="text-sm text-ink-muted" aria-hidden>or drag it here</span>}
+                  </button>
+                  {photo && <Button size="sm" variant="ghost" icon={X} disabled={photoBusy} onClick={removePhoto}>Remove photo</Button>}
+                </div>
+                <input ref={fileInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden disabled={photoBusy}
+                  onChange={(event) => void onFile(event.target.files?.[0])} />
               </div>
-              {demo && (
-                <SamplePhotos
-                  photo={photo}
-                  onPick={(sample) => {
-                    setPhoto(sample)
-                    clear('photo')
-                  }}
-                />
-              )}
               {errorText('photo')}
               {!demo && <p className="mt-2 text-sm text-ink-muted">Your moment is discoverable by signed-in people. Anyone with its image link can also open the photo.</p>}
             </fieldset>
@@ -297,9 +307,8 @@ export default function PostPage() {
             </label>
 
             <fieldset>
-              <legend className="font-semibold">What is it about?</legend>
-              <p className="mb-2 text-sm text-ink-muted">Pick what it's about, or start something new. A new interest becomes a space anyone can find and post in.</p>
-              <div id="post-interests" tabIndex={-1} className="rounded-card outline-none">
+              <legend className="font-semibold">Interests</legend>
+              <div id="post-interests" tabIndex={-1} className="mt-2 rounded-card outline-none">
                 <InterestPicker
                   key={draftContext}
                   initialQuery={interests.length ? '' : topic}

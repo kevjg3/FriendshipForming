@@ -26,35 +26,38 @@ test('a moment you connected through can be deleted, after the confirm names the
   await expect(page.getByText('Any other galleries I should know?')).toBeVisible()
 })
 
-test('shared maps show automatic lines and let members arrange moments without linking them', async ({ page }) => {
+test('members can add a moment from another interest to the same shared map', async ({ page }) => {
   await page.goto('/space/s-maya-nia?tab=graph')
   await settle(page)
   const before = await storedCount(page, 'spaceLinks')
   await page.getByRole('button', { name: 'Add a moment', exact: true }).click()
-  await page.getByRole('dialog').getByRole('listitem').first().getByRole('button').click()
-  await expect(page.locator('[data-testid^="rf__edge-space-line-"]').first()).toBeAttached()
+  await page.getByRole('dialog').getByRole('button', { name: /Slow Pour/ }).click()
+  await expect(page.getByTestId('rf__node-maya-pour')).toBeAttached()
+  await expect(page.locator('[data-testid^="rf__edge-space-interest-"][data-testid*="maya-pour"]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Link to another' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Unlink from/ })).toHaveCount(0)
   expect(await storedCount(page, 'spaceLinks')).toBe(before)
 })
 
-test('two linked posts can be unlinked from the map card, keeping the keyboard there, and undone', async ({ page }) => {
+test('two linked posts can be unlinked from the map drawer, keeping the keyboard there, and undone', async ({ page }) => {
   await page.goto('/?view=moments&focus=nia-firstfriday')
   await settle(page)
   const before = await storedCount(page, 'spaceLinks')
   const spaces = await storedCount(page, 'spaces')
-  const possible = page.getByTestId('rf__edge-suggested-maya-gallery-nia-firstfriday')
-  await expect(possible).toHaveCount(0)
-  await page.getByRole('button', { name: 'Unlink from Half Light Gallery' }).press('Enter')
+  const linked = page.getByTestId('rf__edge-accepted-nia-firstfriday')
+  await expect(linked).toHaveCount(1)
+  await page.getByTestId('rf__node-nia-firstfriday').getByRole('button').click()
+  const card = page.getByRole('dialog', { name: "Nia's moment" })
+  await card.getByRole('button', { name: 'Unlink from Half Light Gallery' }).press('Enter')
   // The link goes, the space stays, and the pair is a possible connection again.
   expect(await storedCount(page, 'spaceLinks')).toBe(before - 1)
   expect(await storedCount(page, 'spaces')).toBe(spaces)
-  await expect(possible).toHaveCount(1)
-  const card = page.locator('section.paper').filter({ hasText: 'Nia\'s moment' })
+  await expect(linked).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Connect moments' })).toBeVisible()
   expect(await card.evaluate((element) => element.contains(document.activeElement))).toBe(true)
   await page.getByRole('button', { name: 'Undo' }).click()
   expect(await storedCount(page, 'spaceLinks')).toBe(before)
-  await expect(possible).toHaveCount(0)
+  await expect(linked).toHaveCount(1)
   await expect(page.getByText(/This moment is linked to your post at/)).toBeVisible()
 })
 

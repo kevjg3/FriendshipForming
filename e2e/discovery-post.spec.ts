@@ -92,7 +92,7 @@ test('a new topic carries into the composer and an incoming request opens in foc
   await page.goto('/?browse=all')
   await page.getByLabel('Search interests').fill('Urban sketching')
   await page.getByRole('dialog').getByRole('link', { name: 'Post a moment' }).click()
-  await expect(page.getByLabel('Find or start an interest')).toHaveValue('Urban sketching')
+  await expect(page.getByLabel('Search interests')).toHaveValue('Urban sketching')
   await page.goto('/?m=hana-mood')
   await page.getByRole('dialog').getByRole('link', { name: 'Respond to Hana' }).click()
   await expect(page.getByRole('article', { name: 'Request from Hana' })).toBeFocused()
