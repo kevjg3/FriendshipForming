@@ -2,7 +2,7 @@ import { formatInterests, interestName } from './interests'
 
 /** "Books", or "Books and Coffee" for a pair. */
 function named(interests: readonly string[]): string {
-  return formatInterests(interests).replace(' + ', ' and ')
+  return likedList(interests, interests.length)
 }
 
 /** "Books, Coffee and Art": interests as a sentence list. Past `max`, the rest become "+2 more". */

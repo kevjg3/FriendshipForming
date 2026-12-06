@@ -1,22 +1,22 @@
 import { expect, test } from './fixtures'
-import { drag, settle, storedCount } from './helpers'
+import { arrange, drag, settle, storedCount } from './helpers'
 
 test.describe('constellation gestures', () => {
-  test('dragging one interest onto another combines them, and Separate undoes it', async ({ page }) => {
+  test('dragging one interest onto another combines them, and clearing restores the overview', async ({ page }) => {
     await page.goto('/?mode=constellation')
     await settle(page)
     await drag(page, page.getByRole('button', { name: /^Coffee \d+ moments?/ }), page.getByRole('button', { name: /^Books \d+ moments?/ }))
 
     await expect(page).toHaveURL(/i=books%2Ccoffee/)
     await expect(page.getByRole('heading', { name: 'Books + Coffee' })).toBeVisible()
-    await expect(page.getByText(/New overlap found/)).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Interest preview' })).toContainText(/\d+ moments · \d+ people · \d+ can connect/)
 
     // The pair survives switching to the feed: it is one selection, not two screens.
     await page.getByRole('tab', { name: 'Feed' }).click()
     await expect(page.getByText(/where Books and Coffee overlap/)).toBeVisible()
     await page.getByRole('tab', { name: 'Map' }).click()
 
-    await page.getByRole('button', { name: 'Separate', exact: true }).click()
+    await page.getByRole('button', { name: 'Clear combination', exact: true }).click()
     await expect(page).not.toHaveURL(/i=/)
   })
 
@@ -34,8 +34,16 @@ test.describe('constellation gestures', () => {
     await expect(coffee).toBeVisible()
   })
 
+  test('dropping an interest on a pair adds it without replacing either criterion', async ({ page }) => {
+    await page.goto('/?i=books,coffee')
+    await settle(page)
+    await drag(page, page.getByRole('button', { name: /^Art \d+ moments?/ }), page.getByTestId('rf__node-pair'))
+    await expect(page).toHaveURL(/i=books%2Ccoffee%2Cart/)
+    await expect(page.getByRole('heading', { name: 'Books + Coffee + Art' })).toBeVisible()
+  })
+
   test('dragging my moment onto someone else’s previews the shared interest before anything is sent', async ({ page }) => {
-    await page.goto('/?view=moments')
+    await page.goto('/?view=moments&i=books')
     await settle(page)
     const before = await storedCount(page, 'connections')
     await drag(page, page.getByRole('button', { name: /Your moment at Lark & Ladder Café/ }).first(), page.getByTestId('rf__node-alex-corner'))
@@ -50,12 +58,17 @@ test.describe('constellation gestures', () => {
   })
 
   test('an invalid drop explains why and leaves the data untouched', async ({ page }) => {
-    await page.goto('/?view=moments&i=music')
+    await arrange(page, { posts: [
+      { id: 'mine', owner: 'maya', interests: ['books'] },
+      { id: 'match', owner: 'alex', interests: ['books'] },
+      { id: 'unrelated', owner: 'taylor', interests: ['music'] },
+    ] })
+    await page.goto('/?view=moments')
     await settle(page)
     const before = await storedCount(page, 'connections')
-    await drag(page, page.getByRole('button', { name: /Your moment at Lark & Ladder Café/ }).first(), page.locator('.react-flow__node-moment').filter({ hasText: 'Taylor' }).first())
+    await drag(page, page.getByRole('button', { name: /Your moment at mine place/ }), page.getByTestId('rf__node-unrelated'))
 
-    await expect(page.getByRole('alert').filter({ hasText: /do not share an interest/ })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: /do not share an interest/ })).toBeVisible()
     await expect(page).toHaveURL(/view=moments/)
     expect(await storedCount(page, 'connections')).toBe(before)
   })

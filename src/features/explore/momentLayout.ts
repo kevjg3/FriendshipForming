@@ -1,40 +1,24 @@
-import { concentric, distance, fan, ring, type Point } from '../../canvas/geometry'
+import type { Point } from '../../canvas/geometry'
 
-interface LayoutSpec {
-  mineRadius: number
-  rings: { radiusX: number; radiusY: number; capacity: number }[]
-}
-
-/** Give connected photos neighboring slots before filling the map with discovery results. */
-export function momentLayout(mine: string[], others: string[], links: { a: string; b: string }[], spec: LayoutSpec) {
-  const center = { x: 0, y: 0 }
-  const positions = new Map<string, Point>([['me', center]])
-  const ownSlots = mine.length === 2
-    ? fan(center, spec.mineRadius, 2, -Math.PI / 2, Math.PI * 0.78)
-    : ring(center, spec.mineRadius, mine.length, -Math.PI / 4)
-  mine.forEach((id, i) => positions.set(id, ownSlots[i]))
-
-  const anchors = new Map<string, Point[]>()
-  for (const { a, b } of links) {
-    const own = mine.includes(a) ? a : b
-    const other = own === a ? b : a
-    if (!mine.includes(own) || !others.includes(other)) continue
-    anchors.set(other, [...(anchors.get(other) ?? []), positions.get(own)!])
-  }
-
-  // Use the same spaced slots for sparse and full maps. Stop at the first ring with room.
-  const slots: Point[] = []
-  for (const [i, band] of spec.rings.entries()) {
-    if (slots.length >= others.length) break
-    slots.push(...ring(center, band.radiusX, band.capacity, -Math.PI / 5 + i * 0.3, band.radiusY))
-  }
-  const defaults = concentric(center, others.length, spec.rings)
-  const ordered = others.map((id, i) => ({ id, targets: anchors.get(id), fallback: defaults[i] }))
-    .sort((a, b) => (b.targets?.length ?? 0) - (a.targets?.length ?? 0))
-  for (const { id, targets, fallback } of ordered) {
-    const score = (slot: Point) => (targets ?? [fallback]).reduce((sum, target) => sum + distance(slot, target), 0)
-    const best = slots.reduce((index, slot, i) => score(slot) < score(slots[index]) ? i : index, 0)
-    positions.set(id, slots.splice(best, 1)[0])
-  }
-  return positions
+/** Surround the viewer with spaced rows. Offset rows leave room for the two lines below each photo. */
+export function momentLayout(count: number, desktop: boolean): Point[] {
+  const x = desktop ? 222 : 101
+  const y = desktop ? 154 : 87
+  const topLeft = { x: -x, y: -y }
+  const top = { x: 0, y: desktop ? -y : -150 }
+  const topRight = { x, y: -y }
+  const left = { x: -x * (desktop ? 1.46 : 1), y: 0 }
+  const right = { x: -left.x, y: 0 }
+  const bottomLeft = { x: -x, y }
+  const bottom = { x: 0, y }
+  const bottomRight = { x, y }
+  if (count === 0) return []
+  if (count === 1) return desktop ? [top] : [{ x, y: -76 }]
+  if (count === 2) return desktop ? [{ x: -171, y: 0 }, { x: 171, y: 0 }] : [left, right]
+  if (count === 3) return [top, bottomLeft, bottomRight]
+  if (count === 4) return [topLeft, topRight, bottomLeft, bottomRight]
+  if (count === 5) return [top, left, right, bottomLeft, bottomRight]
+  if (count === 6) return [topLeft, top, topRight, bottomLeft, bottom, bottomRight]
+  return count === 7 ? [topLeft, top, topRight, left, right, bottomLeft, bottomRight]
+    : [topLeft, top, topRight, left, right, bottomLeft, bottom, bottomRight]
 }

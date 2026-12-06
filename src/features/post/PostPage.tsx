@@ -20,7 +20,7 @@ import { friendIds, getMoment, getProfile, isBlocked, rankedRoots } from '../../
 import { getMode, newId, useDb, useMe } from '../../lib/store'
 import { toIsoDate } from '../../lib/time'
 import { cleanupMomentPhoto, preparePhoto } from '../../lib/upload'
-import { momentGraphHref } from '../explore/useExplore'
+import { MAX_MAP_INTERESTS, momentGraphHref } from '../explore/useExplore'
 
 const CAPTION_LIMIT = 140
 const PLACE_LIMIT = 40
@@ -90,7 +90,7 @@ export default function PostPage() {
   const demo = getMode() === 'demo'
   const today = toIsoDate(new Date())
   const fileInput = useRef<HTMLInputElement>(null)
-  const sourceIds = (params.get('i') ?? '').split(',').filter((id) => getInterest(id)).slice(0, 2)
+  const sourceIds = [...new Set((params.get('i') ?? '').split(',').filter((id) => getInterest(id)))].slice(0, MAX_MAP_INTERESTS)
   const topic = params.get('topic')?.trim().slice(0, INTEREST_NAME_MAX) ?? ''
   const stopId = params.get('stop')
   const pastStop = stopId && !recipient ? db.planStops.find(stop => stop.id === stopId) : undefined

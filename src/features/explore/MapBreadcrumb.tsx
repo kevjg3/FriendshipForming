@@ -2,7 +2,7 @@ import { ArrowLeft, Images, Users } from 'lucide-react'
 import { Segmented } from '../../components/ui/Segmented'
 import { useIsDesktop } from '../../lib/hooks'
 import { formatInterests } from '../../lib/interests'
-import { useExplore, type GraphView } from './useExplore'
+import { MAX_MAP_INTERESTS, useExplore, type GraphView } from './useExplore'
 
 export type InsideView = Exclude<GraphView, 'interests'>
 
@@ -22,7 +22,7 @@ const PHONE_INSIDE_VIEWS = INSIDE_VIEWS.map(({ value, label }) => ({ value, labe
 export function MapBreadcrumb({ view }: { view: InsideView }) {
   const explore = useExplore()
   const isDesktop = useIsDesktop()
-  const where = explore.interests.length > 0 ? formatInterests(explore.interests) : 'Everyone'
+  const where = explore.interests.length > 0 ? formatInterests(explore.interests, MAX_MAP_INTERESTS) : 'Everyone'
 
   return (
     <nav aria-label="Where you are on the map" className="absolute top-3 right-16 left-3 z-10 flex min-w-0 items-center gap-2">
@@ -36,7 +36,7 @@ export function MapBreadcrumb({ view }: { view: InsideView }) {
         <ArrowLeft size={17} aria-hidden />
         <span className="hidden md:inline">All interests</span>
       </button>
-      <p className="min-w-0 truncate rounded-full bg-surface px-3 py-2 text-sm font-semibold text-ink shadow-soft" aria-live="polite">
+      <p className="min-w-0 truncate rounded-full bg-surface px-3 py-2 text-sm font-semibold text-ink shadow-soft" title={where} aria-live="polite">
         {where}
       </p>
       <div className="shrink-0">

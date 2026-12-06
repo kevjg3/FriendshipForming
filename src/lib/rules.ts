@@ -39,11 +39,12 @@ export function connectVerdict(db: Db, meId: Id, myMomentId: Id, targetMomentId:
   return { ok: true, shared, mode: space ? 'direct' : 'request', spaceId: space?.id ?? null }
 }
 
-export type MergeVerdict = { ok: true; pair: [Id, Id] } | { ok: false; reason: string }
+export const MAX_MAP_INTERESTS = 3
+export type MergeVerdict = { ok: true; interests: Id[] } | { ok: false; reason: string }
 
-/** Two different top-level interests can be combined; a pair must be separated before forming another. */
-export function mergeVerdict(selected: readonly Id[], dragged: Id, target: Id): MergeVerdict {
-  if (dragged === target) return { ok: false, reason: 'Drop it on a different interest.' }
-  if (selected.length >= 2) return { ok: false, reason: 'Separate the current pair before combining another.' }
-  return { ok: true, pair: [target, dragged] }
+/** The drag and selection controls both append a distinct criterion to the current search. */
+export function mergeVerdict(selected: readonly Id[], interest: Id): MergeVerdict {
+  if (selected.includes(interest)) return { ok: false, reason: 'That interest is already selected.' }
+  if (selected.length >= MAX_MAP_INTERESTS) return { ok: false, reason: 'Remove an interest before adding another.' }
+  return { ok: true, interests: [...selected, interest] }
 }

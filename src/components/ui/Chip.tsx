@@ -8,12 +8,13 @@ interface InterestChipProps {
   onToggle: (id: string) => void
   size?: 'md' | 'sm'
   showIcon?: boolean
+  disabled?: boolean
   /** Shown instead of the interest's own name, e.g. its full path in search results. */
   label?: string
 }
 
 /** Toggle chip. Selected chips gain a check mark and tint, so state never relies on colour alone. */
-export function InterestChip({ id, selected, onToggle, size = 'md', showIcon = true, label }: InterestChipProps) {
+export function InterestChip({ id, selected, onToggle, size = 'md', showIcon = true, label, disabled }: InterestChipProps) {
   const style = styleFor(id)
   const Icon = style.icon
   const sizeClass = size === 'md' ? 'min-h-10 px-3.5 text-sm' : 'min-h-9 px-3 text-sm'
@@ -21,8 +22,9 @@ export function InterestChip({ id, selected, onToggle, size = 'md', showIcon = t
     <button
       type="button"
       aria-pressed={selected}
+      disabled={disabled}
       onClick={() => onToggle(id)}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 font-semibold transition ${sizeClass} ${selected ? `${style.border} ${style.text} ${style.soft}` : 'border-line bg-surface text-ink hover:border-ink/25'}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 font-semibold transition disabled:opacity-50 ${sizeClass} ${selected ? `${style.border} ${style.text} ${style.soft}` : 'border-line bg-surface text-ink hover:border-ink/25'}`}
     >
       {selected ? <Check size={15} strokeWidth={2.5} aria-hidden /> : showIcon && <Icon size={15} strokeWidth={2.25} className={style.text} aria-hidden />}
       {label ?? interestName(id)}

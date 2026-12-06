@@ -1,11 +1,12 @@
-import { Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
+import { Background, BackgroundVariant, getViewportForBounds, Panel, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, useStore, type Edge, type NodeChange, type OnNodeDrag } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
 import { ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { IconButton } from '../components/ui/Button'
 import { useElementSize } from '../lib/hooks'
 import { CanvasLegend } from './CanvasLegend'
 import { EDGE_TYPES, type LinkKind } from './edges'
+import type { Point } from './geometry'
 import { labelScaleAt, MIN_FIT_ZOOM } from './labelScale'
 import { CanvasContext, NODE_TYPES, type CanvasNode } from './nodes'
 
@@ -30,6 +31,8 @@ interface CanvasProps {
   fitKey: string
   /** Fit to these nodes instead of everything: on a phone the outer rings are reached by panning. */
   fitIds?: string[]
+  /** Keep a fixed point at the center of the usable map, even with an uneven set of nodes. */
+  fitCenter?: Point
   /**
    * Bring this node into view. `lift` raises it by that many screen pixels (to clear a card docked
    * at the bottom); `zoom` changes the zoom level, otherwise the current one is kept.
@@ -43,6 +46,9 @@ interface CanvasProps {
   onZoom?: (zoom: number) => void
   /** Kinds of line on this map, explained by a "Map key" button beside the zoom controls. */
   legend?: readonly LinkKind[]
+  legendDescription?: string
+  /** The graph has its own space beside or above the surrounding controls. */
+  compact?: boolean
   children?: ReactNode
 }
 
@@ -70,6 +76,9 @@ const FOCUS_DELAY_MS = 620
  * also works from the keyboard); this handler only keeps fixed nodes clickable.
  */
 const KEEP_NODES_CLICKABLE = (): void => undefined
+const ACTIVATE_EDGE = (_: MouseEvent, edge: Edge): void => {
+  if (typeof edge.data?.onLabelClick === 'function') edge.data.onLabelClick()
+}
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -90,8 +99,10 @@ function LabelZoom({ target }: { target: RefObject<HTMLDivElement | null> }) {
   return null
 }
 
-function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, focus, inset, roomAbove = 0, onZoom, legend, children }: CanvasProps) {
+function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDragStart, onNodeDrag, onNodeDragStop, onBackgroundClick, fitKey, fitIds, fitCenter, focus, inset, roomAbove = 0, onZoom, legend, legendDescription, compact, children }: CanvasProps) {
   const flow = useReactFlow()
+  const measured = useNodesInitialized()
+  const canFit = flow.viewportInitialized && (!fitCenter || measured)
   const wrapper = useRef<HTMLDivElement>(null)
   const size = useElementSize(wrapper)
   const fitTargets = useRef(fitIds)
@@ -103,26 +114,38 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
   const sizeRef = useRef(size)
   sizeRef.current = size
   const actions = useMemo(() => ({ activate: onActivate }), [onActivate])
+  const frame = compact ? { top: 8, left: 8, right: 58, bottom: 10 } : EDGE_PADDING
+  const labelRoom = compact ? { top: 22, side: 23, bottom: 52 } : LABEL_ROOM
 
   const fit = () => {
     const targets = fitTargets.current?.map((id) => ({ id }))
     const narrow = sizeRef.current.width < NARROW.width
     const padding = {
-      top: `${EDGE_PADDING.top + LABEL_ROOM.top + roomAboveRef.current + (insetRef.current?.top ?? 0)}px`,
-      left: `${(narrow ? NARROW.left : EDGE_PADDING.left) + LABEL_ROOM.side + (insetRef.current?.left ?? 0)}px`,
-      right: `${(narrow ? NARROW.right : EDGE_PADDING.right) + LABEL_ROOM.side}px`,
-      bottom: `${EDGE_PADDING.bottom + LABEL_ROOM.bottom + (insetRef.current?.bottom ?? 0)}px`,
+      top: `${frame.top + labelRoom.top + roomAboveRef.current + (insetRef.current?.top ?? 0)}px`,
+      left: `${(!compact && narrow ? NARROW.left : frame.left) + labelRoom.side + (insetRef.current?.left ?? 0)}px`,
+      right: `${(!compact && narrow ? NARROW.right : frame.right) + labelRoom.side}px`,
+      bottom: `${frame.bottom + labelRoom.bottom + (insetRef.current?.bottom ?? 0)}px`,
     } as const
-    void flow.fitView({ padding, minZoom: MIN_FIT_ZOOM, maxZoom: MAX_FIT_ZOOM, duration: !prefersReducedMotion() ? 450 : 0, nodes: targets })
+    const duration = prefersReducedMotion() ? 0 : 450
+    if (fitCenter) {
+      const bounds = flow.getNodesBounds(fitTargets.current ?? flow.getNodes())
+      const rx = Math.max(fitCenter.x - bounds.x, bounds.x + bounds.width - fitCenter.x)
+      const ry = Math.max(fitCenter.y - bounds.y, bounds.y + bounds.height - fitCenter.y)
+      const viewport = getViewportForBounds({ x: fitCenter.x - rx, y: fitCenter.y - ry, width: rx * 2, height: ry * 2 },
+        sizeRef.current.width, sizeRef.current.height, MIN_FIT_ZOOM, MAX_FIT_ZOOM, padding)
+      void flow.setViewport(viewport, { duration })
+    } else {
+      void flow.fitView({ padding, minZoom: MIN_FIT_ZOOM, maxZoom: MAX_FIT_ZOOM, duration, nodes: targets })
+    }
   }
 
   useEffect(() => {
-    if (size.width === 0) return
+    if (!canFit || size.width === 0 || size.height === 0) return
     const timer = window.setTimeout(fit, 80)
     return () => window.clearTimeout(timer)
     // Refit only when the layout changes meaningfully, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fitKey, size.width, size.height, inset?.top, inset?.bottom, inset?.left, roomAbove])
+  }, [canFit, fitKey, size.width, size.height, inset?.top, inset?.bottom, inset?.left, roomAbove, compact, fitCenter])
 
   const focusNodeId = focus?.id
   const focusLift = focus?.lift ?? 0
@@ -140,10 +163,10 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
 
   return (
     <div ref={wrapper} className="sky absolute inset-0" style={{
-      '--canvas-clip-top': `${EDGE_PADDING.top + (inset?.top ?? 0)}px`,
-      '--canvas-clip-right': `${size.width < NARROW.width ? NARROW.right : EDGE_PADDING.right}px`,
-      '--canvas-clip-bottom': `${EDGE_PADDING.bottom + (inset?.bottom ?? 0)}px`,
-      '--canvas-clip-left': `${(size.width < NARROW.width ? NARROW.left : EDGE_PADDING.left) + (inset?.left ?? 0)}px`,
+      '--canvas-clip-top': `${frame.top + (inset?.top ?? 0)}px`,
+      '--canvas-clip-right': `${!compact && size.width < NARROW.width ? NARROW.right : frame.right}px`,
+      '--canvas-clip-bottom': `${frame.bottom + (inset?.bottom ?? 0)}px`,
+      '--canvas-clip-left': `${(!compact && size.width < NARROW.width ? NARROW.left : frame.left) + (inset?.left ?? 0)}px`,
     } as CSSProperties}>
       <CanvasContext.Provider value={actions}>
         <ReactFlow
@@ -158,6 +181,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
           onNodeDragStop={onNodeDragStop}
           onPaneClick={onBackgroundClick}
           onNodeClick={KEEP_NODES_CLICKABLE}
+          onEdgeClick={edges.some((edge) => typeof edge.data?.onLabelClick === 'function') ? ACTIVATE_EDGE : undefined}
           onMove={onZoom ? (_, viewport) => onZoom(viewport.zoom) : undefined}
           nodeOrigin={[0.5, 0.5]}
           nodeDragThreshold={4}
@@ -178,7 +202,7 @@ function CanvasInner({ label, nodes, edges, onNodesChange, onActivate, onNodeDra
           <Panel position="top-right" className="!m-3 flex flex-col gap-2">
             <IconButton icon={ZoomIn} label="Zoom in" onClick={() => void flow.zoomIn({ duration: 200 })} />
             <IconButton icon={ZoomOut} label="Zoom out" onClick={() => void flow.zoomOut({ duration: 200 })} />
-            {legend && legend.length > 0 && <CanvasLegend kinds={legend} />}
+            {legend && legend.length > 0 && <CanvasLegend kinds={legend} description={legendDescription} />}
           </Panel>
           <LabelZoom target={wrapper} />
           {children}

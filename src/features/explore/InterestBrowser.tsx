@@ -1,6 +1,6 @@
 import { Plus, Search } from 'lucide-react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { useInterestRing } from './useInterestRing'
+import { useInterestOverview } from './useInterestOverview'
 import { buttonClass } from '../../components/ui/Button'
 import { Sheet } from '../../components/ui/Sheet'
 import { allRoots, childrenOf, interestPath, getInterest, matchesAll, searchInterests, type Interest, INTEREST_NAME_MAX } from '../../lib/interests'
@@ -22,7 +22,7 @@ export function InterestBrowser() {
   const db = useDb()
   const me = useMe()
   const explore = useExplore()
-  const { hidden } = useInterestRing(explore.interests)
+  const { hidden } = useInterestOverview(explore.interests)
   const query = params.get('q') ?? ''
   const count = (id: string) => overlapCount(db, me.id, [id])
   const results = query.trim() ? searchInterests(query, 40) : null

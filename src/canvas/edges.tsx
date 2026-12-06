@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { routeMomentLink, type LabelRoom, type MapObstacle } from './geometry'
 import { labelScaleStepAt } from './labelScale'
 
-export type LinkKind = 'tree' | 'overlap' | 'mine' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
+export type LinkKind = 'tree' | 'overlap' | 'member' | 'suggested' | 'pending' | 'accepted' | 'friend'
 
 export interface LinkData extends Record<string, unknown> {
   kind: LinkKind
@@ -25,8 +25,7 @@ const MAX_OVERLAP_WIDTH = 7
 /** `steady` lines keep their thickness on screen as the map zooms out, like its text does. */
 export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?: string; animated?: boolean; steady?: boolean }> = {
   tree: { stroke: 'var(--color-line)', width: 1.5 },
-  overlap: { stroke: 'color-mix(in srgb, var(--color-line) 70%, var(--color-ink-muted))', width: 2 },
-  mine: { stroke: 'var(--color-line)', width: 1.5 },
+  overlap: { stroke: 'color-mix(in srgb, var(--color-line) 48%, var(--color-ink-muted))', width: 2, steady: true },
   member: { stroke: 'var(--color-line)', width: 1.5, dash: '2 6' },
   suggested: { stroke: 'var(--color-ink)', width: 3, dash: '0.1 8', steady: true },
   pending: { stroke: 'var(--color-lavender)', width: 3, dash: '9 8', animated: true, steady: true },
@@ -37,8 +36,7 @@ export const LINK_STYLE: Record<LinkKind, { stroke: string; width: number; dash?
 /** What each kind of line means, for the map key. */
 export const LINK_MEANING: Record<LinkKind, string> = {
   tree: 'An interest and its topics',
-  overlap: 'Interests that share moments (the number says how many)',
-  mine: 'Your moments',
+  overlap: 'Thicker lines mean more shared moments. Select a line or its count to combine.',
   member: 'Belongs to this group',
   suggested: 'Possible connection (something in common)',
   pending: 'Request waiting for a reply',
@@ -56,7 +54,7 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
   const [path, labelX, labelY] = data?.obstacles || data?.room
     ? routeMomentLink({ x: sourceX, y: sourceY }, { x: targetX, y: targetY }, data.obstacles ?? [], data.room)
     : getStraightPath({ sourceX, sourceY, targetX, targetY })
-  const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.5 + (data?.weight ?? 1) * 0.9) : style.width
+  const width = kind === 'overlap' ? Math.min(MAX_OVERLAP_WIDTH, 1.3 + Math.log2(1 + (data?.weight ?? 1)) * 1.35) : style.width
   const zoomScale = useStore((state) => labelScaleStepAt(state.transform[2]))
   const scale = style.steady ? zoomScale : 1
   const dash = style.dash?.split(' ').map((part) => Number(part) * scale)
@@ -78,7 +76,7 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
           // One full dash and gap, so the moving dashes loop without a jump.
           '--dash-shift': dash && `${-dash.reduce((sum, part) => sum + part, 0)}px`,
         } as CSSProperties}
-        interactionWidth={0}
+        interactionWidth={data?.onLabelClick ? 18 : 0}
       />
       {label && !data?.dim && (
         <EdgeLabelRenderer>
@@ -89,7 +87,10 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
             {data?.onLabelClick ? (
               <button
                 type="button"
-                onClick={data.onLabelClick}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  data.onLabelClick?.()
+                }}
                 title={data.labelHint}
                 aria-label={data.labelHint}
                 className="map-steady min-h-7 rounded-full border border-line bg-surface px-2.5 text-sm font-semibold text-ink tabular-nums shadow-soft hover:border-lavender hover:bg-lavender-soft"
@@ -111,5 +112,5 @@ function LinkEdgeView({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProp
 export const EDGE_TYPES = { link: LinkEdgeView }
 
 export function link(id: string, source: string, target: string, data: LinkData): LinkEdge {
-  return { id, source, target, type: 'link', data, focusable: false, selectable: false }
+  return { id, source, target, type: 'link', data, focusable: false, selectable: false, className: data.onLabelClick ? 'cursor-pointer' : undefined }
 }

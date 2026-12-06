@@ -1,21 +1,23 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Id, Moment } from '../../data/types'
 import { rootOf, rootsOf } from '../../lib/interests'
+import { MAX_MAP_INTERESTS, mergeVerdict } from '../../lib/rules'
+
+export { MAX_MAP_INTERESTS }
 
 export type ExploreMode = 'constellation' | 'feed' | 'stream'
 export type GraphView = 'interests' | 'moments' | 'people'
 
 const MODES: ExploreMode[] = ['constellation', 'feed', 'stream']
 const VIEWS: GraphView[] = ['interests', 'moments', 'people']
-const MAX_SELECTED = 2
 
 export interface ExploreState {
   mode: ExploreMode
   view: GraphView
-  /** Selected interests (at most two). A pair means "where these overlap". */
+  /** A moment must match every selected interest. */
   interests: Id[]
-  /** A moment or person the graph should centre on and pulse. */
+  /** A moment or person to reveal and highlight when the graph opens. */
   focus: Id | null
 }
 
@@ -29,7 +31,7 @@ function parse(params: URLSearchParams): ExploreState {
   return {
     mode: mode && MODES.includes(mode) ? mode : legacyMap ? 'constellation' : 'feed',
     view: view && VIEWS.includes(view) ? view : 'interests',
-    interests: (params.get('i') ?? '').split(',').filter((id) => rootOf(id) !== null).slice(0, MAX_SELECTED),
+    interests: [...new Set((params.get('i') ?? '').split(',').filter((id) => rootOf(id) !== null))].slice(0, MAX_MAP_INTERESTS),
     focus: params.get('focus'),
   }
 }
@@ -56,7 +58,7 @@ export function postInterestHref(ids: readonly string[]): string {
 
 /** Where a moment lives in the constellation. */
 export function momentGraphHref(moment: Moment): string {
-  return exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_SELECTED), focus: moment.id })
+  return exploreHref({ view: 'moments', interests: rootsOf(moment.interestIds).slice(0, MAX_MAP_INTERESTS), focus: moment.id })
 }
 
 /**
@@ -66,6 +68,8 @@ export function momentGraphHref(moment: Moment): string {
 export function useExplore() {
   const [params, setParams] = useSearchParams()
   const state = useMemo(() => parse(params), [params])
+  const selectionParams = useRef({ rendered: params, pending: params })
+  if (selectionParams.current.rendered !== params) selectionParams.current = { rendered: params, pending: params }
 
   const set = useCallback(
     (patch: ExplorePatch, options: { replace?: boolean } = {}) => {
@@ -74,15 +78,18 @@ export function useExplore() {
     [setParams],
   )
 
-  /** Toggle an interest by its top-level interest. Choosing a third replaces the one picked first. */
+  /** Toggle a top-level interest without silently dropping an existing criterion. */
   const toggleInterest = useCallback(
     (rootId: Id) => {
-      setParams((current) => {
-        const now = parse(current)
-        const without = now.interests.filter((id) => rootOf(id) !== rootId)
-        const interests = without.length < now.interests.length ? without : [...now.interests, rootId].slice(-MAX_SELECTED)
-        return serialize({ ...now, interests, focus: null }, current)
-      }, { replace: true })
+      // React Router can still be rendering the first URL when two chips are clicked in quick succession.
+      const current = selectionParams.current.pending
+      const now = parse(current)
+      const without = now.interests.filter((id) => rootOf(id) !== rootId)
+      const verdict = mergeVerdict(now.interests, rootId)
+      const interests = without.length < now.interests.length ? without : verdict.ok ? verdict.interests : now.interests
+      const next = serialize({ ...now, interests, focus: null }, current)
+      selectionParams.current.pending = next
+      setParams(next, { replace: true })
     },
     [setParams],
   )

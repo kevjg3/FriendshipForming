@@ -1,5 +1,5 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
-import { CalendarCheck, Check, Link2, Users } from 'lucide-react'
+import { CalendarCheck, Check, Clock, Link2, Users } from 'lucide-react'
 import { createContext, useContext, type CSSProperties, type MouseEvent } from 'react'
 import { interestName } from '../lib/interests'
 import { styleFor } from '../lib/interestStyle'
@@ -45,6 +45,10 @@ interface MergedData extends NodeState {
   b: string
   count: number
 }
+interface ClusterData extends NodeState {
+  interests: string[]
+  count: number
+}
 interface TopicData extends NodeState {
   interestId: string
   count: number
@@ -61,15 +65,16 @@ export interface MomentData extends NodeState {
   tag?: string
   /** Hide the label under the node (used where nodes sit close together). */
   quiet?: boolean
-  labelAbove?: boolean
   /** Keep the second label line even when zoomed out (when it is the reason to pick this node). */
   keepSubtitle?: boolean
-  compactCaption?: boolean
   /** Widest the label may be on screen, in flow units: the space to the next node in a row. */
   labelWidth?: number
   inPlan?: boolean
   /** Spoken name when the visible label is shortened (e.g. only the shared interest on a phone). */
   ariaLabel?: string
+  /** Identifies a photo that can receive a post dragged from outside the canvas. */
+  discoveryTarget?: boolean
+  relation?: 'friend' | 'pending'
 }
 interface PersonData extends NodeState {
   match?: boolean
@@ -78,6 +83,7 @@ interface PersonData extends NodeState {
   me?: boolean
   relation?: 'friend' | 'pending' | 'none'
   picked?: boolean
+  detail?: string
 }
 interface GroupData extends NodeState {
   name: string
@@ -87,11 +93,6 @@ interface GroupData extends NodeState {
   /** Put the name above the hull (for groups on the top edge), so it points away from the people. */
   labelAbove?: boolean
 }
-interface MoreData extends NodeState {
-  destination: 'feed' | 'people'
-  count: number
-}
-
 export type CanvasNode = Node<Record<string, unknown>>
 
 interface CanvasActions {
@@ -141,10 +142,25 @@ function stateClass(data: NodeState): string {
 
 const BUTTON = 'flex size-full cursor-[inherit] flex-col items-center justify-center rounded-full outline-offset-4'
 
-function MatchBadge({ count }: { count?: number }) {
+function MatchBadge() {
   return (
-    <span aria-hidden className={`map-steady pointer-events-none absolute left-1/2 z-[1] inline-flex w-max -translate-x-1/2 items-center gap-1 rounded-full border border-lavender bg-surface px-1.5 text-sm leading-tight font-semibold text-lavender-ink ${count === undefined ? 'bottom-[8%]' : 'top-full -mt-1 origin-top'}`}>
-      <Link2 size={13} aria-hidden /> {count === undefined ? 'Match' : `${count} ${count === 1 ? 'match' : 'matches'}`}
+    <span aria-hidden className="map-steady pointer-events-none absolute bottom-[8%] left-1/2 z-[1] inline-flex w-max -translate-x-1/2 items-center gap-1 rounded-full border border-lavender bg-surface px-1.5 text-sm leading-tight font-semibold text-lavender-ink">
+      <Link2 size={13} aria-hidden /> Match
+    </span>
+  )
+}
+
+function DiscoveryBadge({ relation, match }: { relation?: 'friend' | 'pending'; match?: boolean }) {
+  if (!relation && !match) return null
+  const Icon = relation === 'friend' ? Check : relation === 'pending' ? Clock : Link2
+  const label = relation === 'friend' ? 'Connected' : relation === 'pending' ? 'Pending request' : 'Can connect'
+  return (
+    <span
+      aria-hidden
+      title={label}
+      className={`map-steady pointer-events-none absolute -top-1 -right-1 grid size-6 origin-bottom-left place-items-center rounded-full border-2 border-canvas ${relation === 'friend' ? 'bg-star text-sky' : 'bg-lavender-soft text-lavender-ink'}`}
+    >
+      <Icon size={14} strokeWidth={2.5} />
     </span>
   )
 }
@@ -164,7 +180,6 @@ function InterestNode({ id, data }: NodeProps<Node<InterestData>>) {
         <span className="map-text line-clamp-2 max-w-full px-1 font-display leading-tight break-words" style={fit(name.base, name.cap)}>{interestName(data.interestId)}</span>{' '}
         <span className="map-text whitespace-nowrap text-ink-muted" style={fit('10px', '15cqw')}>{countLabel}</span>
       </button>
-      {Boolean(data.matchCount) && !data.active && <MatchBadge count={data.matchCount} />}
       {/* Hidden on the open interest: its topic pills ring the top of the circle, and its sheet names it. */}
       {data.mine && !data.active && (
         <span className="map-steady pointer-events-none absolute -top-2.5 left-1/2 origin-bottom -translate-x-1/2 rounded-full bg-canvas px-1.5 text-sm leading-tight font-medium text-ink-muted" aria-hidden>
@@ -195,12 +210,32 @@ function MergedNode({ id, data }: NodeProps<Node<MergedData>>) {
         </svg>
         <LeftIcon size={22} className={`absolute top-1/2 left-[16%] -translate-y-1/2 ${left.text}`} aria-hidden />
         <RightIcon size={22} className={`absolute top-1/2 right-[16%] -translate-y-1/2 ${right.text}`} aria-hidden />
-        <span className="absolute inset-0 flex flex-col items-center justify-center text-sky">
-          <span className="font-display text-3xl leading-none">{data.count}</span>{' '}
-          <span className="map-text font-semibold" style={fit('12px', '9cqw')}>{data.count === 1 ? 'moment' : 'moments'}</span>
-        </span>
+        <span className="absolute inset-0 flex items-center justify-center font-display text-4xl leading-none text-sky tabular-nums">{data.count}</span>
       </button>
-      <span className="map-steady pointer-events-none absolute top-full left-1/2 mt-2 w-max origin-top -translate-x-1/2 rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
+      <span title={label} className="map-steady pointer-events-none absolute top-full left-1/2 mt-2 w-max max-w-48 origin-top -translate-x-1/2 truncate rounded-full bg-ink px-3 py-1 text-sm font-semibold text-canvas">{label}</span>
+      <Anchors />
+    </div>
+  )
+}
+
+function ClusterNode({ id, data }: NodeProps<Node<ClusterData>>) {
+  const names = data.interests.map(interestName)
+  return (
+    <div className={`${stateClass(data)} size-full rounded-3xl`}>
+      <button
+        type="button"
+        onClick={useActivate(id)}
+        aria-label={`${data.count} ${data.count === 1 ? 'moment' : 'moments'} matching all of ${names.join(', ')}`}
+        className="flex size-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-lavender bg-surface px-3 text-ink shadow-lift"
+      >
+        <span className="flex max-w-full flex-wrap justify-center gap-1.5">
+          {data.interests.map((interest) => {
+            const style = styleFor(interest)
+            return <span key={interest} className={`max-w-[10rem] truncate rounded-full border px-2 py-0.5 text-base font-semibold ${style.border} ${style.text}`}>{interestName(interest)}</span>
+          })}
+        </span>
+        <span className="rounded-full bg-star px-3 py-1 font-semibold text-sky tabular-nums">{data.count} {data.count === 1 ? 'moment' : 'moments'}</span>
+      </button>
       <Anchors />
     </div>
   )
@@ -237,13 +272,14 @@ function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
       <button
         type="button"
         onClick={useActivate(id)}
+        data-discovery-target={data.discoveryTarget ? id : undefined}
         aria-label={data.ariaLabel ?? `${data.title}${data.subtitle ? `, ${data.subtitle}` : ''}${data.match ? ', Match' : ''}${data.mine ? ' (your moment)' : data.tag ? `, ${data.tag}` : ''}`}
         className={`${BUTTON} overflow-hidden border-[3px] bg-line shadow-soft`}
-        style={{ ...(data.compactCaption ? { width: '78%', height: '78%', marginLeft: '11%' } : {}), borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
+        style={{ borderColor: data.mine ? 'var(--color-ink)' : data.accent }}
       >
         <img src={photoUrl(data.photo, size * 2, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
       </button>
-      {data.match && <MatchBadge />}
+      {data.discoveryTarget ? <DiscoveryBadge relation={data.relation} match={data.match} /> : data.match && <MatchBadge />}
       {data.tag && (
         <span className="map-steady pointer-events-none absolute -top-1 -right-1 origin-bottom-left rounded-full bg-ink px-1.5 py-0.5 text-sm font-semibold text-canvas">{data.tag}</span>
       )}
@@ -253,7 +289,7 @@ function MomentNode({ id, data, width }: NodeProps<Node<MomentData>>) {
         </span>
       )}
       {!data.quiet && (
-        <span className={data.labelAbove ? LABEL_ABOVE : LABEL} style={data.labelWidth ? { ...(data.compactCaption ? { top: '78%', marginTop: 0 } : {}), maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
+        <span className={LABEL} style={data.labelWidth ? { maxWidth: `calc(${data.labelWidth}px / var(--label-scale, 1))` } : undefined}>
           <span className={`block truncate text-sm ${data.mine && !data.tag ? 'text-ink-muted' : 'font-semibold'}`}>{data.title}</span>
           {data.subtitle && <span className={`${data.keepSubtitle ? '' : 'node-sub'} block truncate text-sm text-ink-muted`}>{data.subtitle}</span>}
         </span>
@@ -276,7 +312,7 @@ function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
   const relation = data.me ? 'you' : data.relation === 'friend' ? 'connected' : data.relation === 'pending' ? 'request pending' : 'not connected yet'
   return (
     <div className={`${stateClass(data)} size-full rounded-full`}>
-      <button type="button" onClick={useActivate(id)} aria-label={`${data.name}, ${relation}${data.match ? ', Match' : ''}${data.picked ? ', selected' : ''}`} className={`${BUTTON} ${ring} bg-line`}>
+      <button type="button" onClick={useActivate(id)} aria-label={`${data.name}, ${relation}${data.detail ? `, ${data.detail}` : ''}${data.match ? ', Match' : ''}${data.picked ? ', selected' : ''}`} className={`${BUTTON} ${ring} bg-line`}>
         {data.avatar ? (
           <img src={avatarUrl(data.avatar, size * 2)} alt="" draggable={false} className="pointer-events-none size-full rounded-full object-cover" />
         ) : (
@@ -285,18 +321,23 @@ function PersonNode({ id, data, width }: NodeProps<Node<PersonData>>) {
           </span>
         )}
       </button>
-      {data.match && !data.picked && <MatchBadge />}
+      {data.detail && !data.picked
+        ? <DiscoveryBadge relation={data.relation === 'none' ? undefined : data.relation} match={data.match} />
+        : data.match && !data.picked && <MatchBadge />}
       {data.picked && (
         <span className="pointer-events-none absolute -top-1 -right-1 flex size-6 items-center justify-center rounded-full bg-lavender-ink text-surface">
           <Check size={14} strokeWidth={3} aria-hidden />
         </span>
       )}
-      {data.relation === 'friend' && !data.picked && (
+      {data.relation === 'friend' && !data.picked && !data.detail && (
         <span className="pointer-events-none absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-star text-sky" title="Connected">
           <Check size={12} strokeWidth={3} aria-hidden />
         </span>
       )}
-      <span className={`${LABEL} text-sm font-semibold`}>{data.me ? 'You' : data.name}</span>
+      <span className={`${LABEL} text-sm font-semibold`}>
+        {data.me ? 'You' : data.name}
+        {data.detail && <span className="block truncate font-medium text-ink-muted">{data.detail}</span>}
+      </span>
       <Anchors />
     </div>
   )
@@ -331,29 +372,13 @@ function GhostNode() {
   return <div className="pointer-events-none size-full rounded-full border-2 border-dashed border-ink/25" aria-hidden />
 }
 
-/** Stand-in for everything that did not fit on screen. */
-function MoreNode({ id, data }: NodeProps<Node<MoreData>>) {
-  const feed = data.destination === 'feed'
-  const label = feed ? 'See all matching moments in Feed' : `Show ${data.count} more ${data.count === 1 ? 'person' : 'people'}`
-  return (
-    <div className={`${stateClass(data)} size-full rounded-full`}>
-      <button type="button" onClick={useActivate(id)} aria-label={label} title={label} className={`${BUTTON} node-fit border-2 border-dashed border-ink/40 bg-surface font-semibold`}>
-        <span className="map-text" style={fit('14px', '42cqw')}>{feed ? 'Feed' : `+${data.count}`}</span>
-        {/* The primary line stays visible when the map is zoomed out. */}
-        <span className="node-sub map-text font-medium text-ink-muted" style={fit('12px', '20cqw')}>{feed ? 'View all' : data.count === 1 ? 'person' : 'people'}</span>
-      </button>
-      <Anchors />
-    </div>
-  )
-}
-
 export const NODE_TYPES = {
   interest: InterestNode,
   merged: MergedNode,
+  cluster: ClusterNode,
   topic: TopicNode,
   moment: MomentNode,
   person: PersonNode,
   group: GroupNode,
   ghost: GhostNode,
-  more: MoreNode,
 }

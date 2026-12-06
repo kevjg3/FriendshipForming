@@ -34,7 +34,9 @@ test('posting a moment validates the form, then shows it in the constellation, t
   await expect(page.getByText('Your moment is live')).toBeVisible()
   await expect(page).toHaveURL(/view=moments/)
   expect(await storedCount(page, 'moments')).toBe(before + 1)
-  await expect(page.getByRole('button', { name: /^Your moment at Second Story Books/ })).toBeVisible()
+  const detail = page.getByRole('region', { name: 'Moment details' })
+  await expect(detail.getByRole('heading', { name: 'Your moment' })).toBeVisible()
+  await expect(detail.getByText(/Second Story Books/)).toBeVisible()
 
   await page.goto('/profile')
   await expect(page.getByRole('button', { name: /Second Story Books/ }).first()).toBeVisible()
@@ -112,7 +114,7 @@ test('when a filter matches nobody else, the message sits beside you on the map 
 
   for (const [view, message] of [
     ['moments', 'Other people’s moments under Rock climbing show up here when they post.'],
-    ['people', 'Nobody here matches this filter yet.'],
+    ['people', 'Nobody has posted a moment matching every selected interest yet.'],
   ] as const) {
     await page.goto(`/?view=${view}&i=rock-climbing`)
     await settle(page)

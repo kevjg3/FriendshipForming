@@ -1,14 +1,14 @@
-import { Clapperboard, Heart, LayoutGrid, Network, Search, X } from 'lucide-react'
+import { Clapperboard, Heart, LayoutGrid, Network, Search } from 'lucide-react'
 import { demoMenu } from '../../app/ui'
 import { JourneyGuide } from '../../components/JourneyGuide'
 import { Logo } from '../../app/Logo'
 import { Avatar } from '../../components/ui/Avatar'
 import { InterestChip } from '../../components/ui/Chip'
 import { Segmented } from '../../components/ui/Segmented'
-import { formatInterests, rootOf } from '../../lib/interests'
+import { rootOf } from '../../lib/interests'
 import { rankedRoots } from '../../lib/selectors'
 import { getMode, useDb, useMe } from '../../lib/store'
-import { useExplore, type ExploreMode } from './useExplore'
+import { MAX_MAP_INTERESTS, useExplore, type ExploreMode } from './useExplore'
 
 /** Interest chips shown before "All interests": a short row, so the views and the moments come first. */
 const MAX_CHIPS = 6
@@ -25,7 +25,7 @@ const MODES = [
  */
 const MODE_CAPTIONS: Record<ExploreMode, string | null> = {
   feed: null,
-  constellation: 'Look for a match to connect one of your moments.',
+  constellation: null,
   stream: 'One photo at a time. Swipe, or use the arrow keys.',
 }
 
@@ -34,7 +34,7 @@ const PHONE_MODES = MODES.map(({ value, label }) => ({ value, label }))
 
 /**
  * Explore's controls. The interest chips are the same selection the constellation shows as a
- * merged pair, so choosing two chips is the tap alternative to dragging two clusters together.
+ * intersection, so choosing chips is the tap alternative to dragging clusters together.
  */
 export function ExploreHeader() {
   const me = useMe()
@@ -84,9 +84,8 @@ export function ExploreHeader() {
           )}
         </button>
       </div>
-      {/* The map's line is laptop-only: on a phone the first-visit tip says it, and the map needs the height. */}
       {MODE_CAPTIONS[explore.mode] && (
-        <p className={`mx-4 mt-1.5 text-sm text-ink-muted md:mx-6 ${explore.mode === 'constellation' ? 'hidden md:block' : ''}`}>{MODE_CAPTIONS[explore.mode]}</p>
+        <p className="mx-4 mt-1.5 text-sm text-ink-muted md:mx-6">{MODE_CAPTIONS[explore.mode]}</p>
       )}
       <div className="mx-4 mt-2 empty:hidden md:mx-6">
         {/* On the map the guide folds into a pill, so the canvas keeps the room. */}
@@ -103,17 +102,8 @@ export function ExploreHeader() {
             <Heart size={15} aria-hidden /> For you
           </button>
           {chipIds.map((id) => (
-            <InterestChip key={id} id={id} selected={selectedRoots.has(id)} onToggle={explore.toggleInterest} />
+            <InterestChip key={id} id={id} selected={selectedRoots.has(id)} onToggle={explore.toggleInterest} disabled={!selectedRoots.has(id) && explore.interests.length >= MAX_MAP_INTERESTS} />
           ))}
-          {explore.interests.length === 2 && (
-            <button
-              type="button"
-              onClick={() => explore.set({ interests: [], focus: null })}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-lavender-soft px-3.5 text-sm font-semibold text-lavender-ink hover:brightness-95"
-            >
-              <X size={15} aria-hidden /> Separate {formatInterests(explore.interests)}
-            </button>
-          )}
         </div>
         {/* Icon-only on a phone, so a selected chip is never hidden behind it. */}
         <button
