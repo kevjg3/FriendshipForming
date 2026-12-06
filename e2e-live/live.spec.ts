@@ -231,6 +231,27 @@ test('a missing space or profile never mentions the demo to someone with a real 
 
 const SAVE = 'https://mock.supabase.test/rest/v1/rpc/apply_changes'
 
+test('onboarding does not flag a new interest as a duplicate while it is saving', async ({ page }) => {
+  const api = await backend(page)
+  api.tables.profiles = api.tables.profiles.filter((profile) => profile.id !== ME)
+  const { promise: held, resolve: release } = Promise.withResolvers<void>()
+  await page.route(SAVE, async (route) => { await held; await route.fallback() })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create interest', exact: true }).click()
+  await page.getByLabel('Interest name', { exact: true }).fill('Basketball')
+  await page.getByRole('button', { name: 'Create', exact: true }).click()
+  try {
+    await expect(page.getByRole('button', { name: 'Creating…' })).toBeDisabled()
+    await expect(page.getByText('“Basketball” already exists.')).toHaveCount(0)
+    await expect(page.getByRole('list', { name: 'Similar interests' }).getByRole('button', { name: 'Basketball' })).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('button', { name: 'Remove Basketball', exact: true })).toBeVisible()
+  expect(api.tables.interests.filter((row) => row.id === 'basketball')).toHaveLength(1)
+})
+
 /** Chess is yours; Film is someone else's. */
 async function interestsBackend(page: Page, mine: string[]) {
   const api = await backend(page)
